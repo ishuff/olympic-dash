@@ -84,7 +84,21 @@
     var g = window.__tg && window.__tg.beat && window.__tg.beat(); if (g) return g; var r = window.__od.race(); if (!r || document.getElementById('hud').hidden) return null; var h = r.hits || [], run = 0, i = h.length; while (i && h[i - 1]) { run++; i--; }
     return { world: r.mode === 'all' ? (r.qs[Math.max(0, r.i)].season === 'W' ? 'winter' : 'summer') : r.mode, e: Math.min(3, 1 + (run > 1 ? run - 1 : 0)), n: h.length, kind: h.length ? (h[h.length - 1] ? (run % 3 ? 1 : 2) : -1) : 0 };
   }
-  function wake() { if (!on) return; if (!band) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* older phones */ } band = new Band(new C()); } if (band.c.state !== 'running' && !document.hidden) band.c.resume(); }
+  // An iPhone on silent mutes a web page's own sounds unless the page says it is playing music. Newer ones take the word 'playback'; older ones
+  // need a sound file playing, so a silent one loops. Only while the sound is on: muted, the phone's other music is left alone.
+  var still = null;
+  function voice(up) {
+    try { if (navigator.audioSession) { navigator.audioSession.type = up ? 'playback' : 'auto'; return; } } catch (e) { /* older phones */ }
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+    if (!up) { if (still) still.pause(); return; }
+    if (!still) { var n = 4000, d = new DataView(new ArrayBuffer(44 + n)), w = function (at, t) { for (var i = 0; i < 4; i++) d.setUint8(at + i, t.charCodeAt(i)); }; w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); for (var i = 0; i < n; i++) d.setUint8(44 + i, 128);
+      still = new Audio(URL.createObjectURL(new Blob([d.buffer], { type: 'audio/wav' }))); still.loop = true; still.setAttribute('playsinline', ''); }
+    if (still.paused) { var p = still.play(); if (p) p.catch(function () { /* the next tap tries again */ }); }
+  }
+  function wake() {
+    if (!on || document.hidden) return; if (!band) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; voice(true); band = new Band(new C()); } else voice(true);
+    if (band.c.state !== 'running') { var p = band.c.resume(); if (p) p.catch(function () { /* the next tap tries again */ }); }
+  }
   function fade(v, s) { var g = band.out.gain, t = band.c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(v, t + s); }
   function tick() {
     var g = now(); b.hidden = !g; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
@@ -93,7 +107,7 @@
   }
   function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
   window.__music = { Band: Band, now: now, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
-  if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); wake(); tick(); };
-  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) band.c.suspend(); else if (on) band.c.resume(); });
+  if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);
 })();

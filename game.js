@@ -37,11 +37,33 @@
   function place(list, i) { return 1 + list.filter(function (r) { return r.s > list[i].s; }).length; }   // equal scores share a place
 
   /* ---------- questions ---------- */
-  var ready = fetch('questions.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
-    bank = d.questions.filter(function (q) { return q && q.q && Array.isArray(q.a) && q.a.length === 4; }); window.__od.count = bank.length;
-  });
+  // The bank keeps growing while people play. An open page looks for new or mended questions every few minutes and takes them in quietly; a look that
+  // fails changes nothing. The list itself is never replaced, because Race together holds the same one.
+  function more(d) {
+    var by = {}; bank.forEach(function (q) { by[q.id] = q; });
+    (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
+    window.__od.count = bank.length;
+  }
+  function look() { return fetch('questions.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(more); }
+  var ready = look(), looked = Date.now();
+  setInterval(function () { if (document.hidden || Date.now() - looked < 150000) return; looked = Date.now(); look().catch(function () { /* next time */ }); }, 5000);
+  // How stale each question is on this phone. New ones first, in any order. Once a level has all been seen, any of the half seen longest ago may
+  // come back, drawn at random: always taking the single oldest would replay the whole level in the same order.
+  function stale(seen) {
+    var at = {}, groups = {}, cost = {}; seen.forEach(function (id, i) { at[id] = i + 1; });
+    bank.forEach(function (q) { var g = q.season + q.level; (groups[g] = groups[g] || []).push(q); });
+    Object.keys(groups).forEach(function (g) { groups[g].filter(function (q) { return at[q.id]; }).sort(function (a, b) { return at[b.id] - at[a.id]; }).forEach(function (q, i) { cost[q.id] = i < groups[g].length / 2 ? 75 + 60 * Math.random() : 25 + 20 * Math.random(); }); });
+    return cost;
+  }
+  function remember(ids) { store.set('seen', store.get('seen', []).filter(function (id) { return ids.indexOf(id) < 0; }).concat(ids).slice(-bank.length)); }
+  // The four answers in random places, and the right one never where it was the last time this question came up.
+  function deal(q) {
+    var opts = shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; })), spots = store.get('spots', {}), i = opts.findIndex(function (o) { return o.ok; });
+    if (spots[q.id] === i) { var j = (i + 1 + Math.floor(Math.random() * 3)) % 4, t = opts[i]; opts[i] = opts[j]; opts[j] = t; i = j; }
+    spots[q.id] = i; store.set('spots', spots); return opts;
+  }
   function choose(mode) {
-    var seen = store.get('seen', []), age = {}; seen.forEach(function (id, i) { age[id] = i + 1; });
+    var old = stale(store.get('seen', []));
     var slots = LADDER.map(function (lv, i) { return { lv: lv, i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
     slots.forEach(function (s) { s.ca = cas.indexOf(s.i) >= 0; });
     if (mode === 'all') { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
@@ -51,13 +73,13 @@
       var best = null, bc = Infinity;
       shuffle(pool.slice()).forEach(function (q) {
         if (used[q.id]) return;
-        var c = Math.abs(q.level - s.lv) * 60 + (!!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (age[q.id] ? 30 + 130 * age[q.id] / seen.length : 0);
+        var c = Math.abs(q.level - s.lv) * 60 + (!!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0);
         if (c < bc) { bc = c; best = q; }
       });
       if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;
     });
     out = out.filter(Boolean); var ids = out.map(function (q) { return q.id; });
-    store.set('seen', seen.filter(function (id) { return ids.indexOf(id) < 0; }).concat(ids).slice(-Math.max(28, Math.floor(bank.length * 0.7))));
+    remember(ids);
     return out;
   }
 
@@ -153,8 +175,7 @@
   }
   function nextQuestion() {
     race.i++; if (race.i >= 7) return finish();
-    var q = race.qs[race.i], box = $('choices'), opts = shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; }));
-    if (opts.every(function (o) { return /^\d+$/.test(o.t); })) opts.sort(function (a, b) { return a.t - b.t; });      // years and counts read best in order
+    var q = race.qs[race.i], box = $('choices'), opts = deal(q);
     $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = q.q; $('q').className = q.q.length > 84 ? 'long' : ''; box.textContent = '';
     box.className = opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); });
@@ -233,6 +254,6 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: function () { return bank; }, store: store, shuffle: shuffle, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: function () { return bank; }, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); show('home'); layout(true); requestAnimationFrame(loop); refresh();
 })();

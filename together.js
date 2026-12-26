@@ -98,15 +98,15 @@
 
   function nextLevel(i, run, gap, w) { return Pace.level(i, run, gap, CATCH_UP ? TAILWIND[w || world] : null); }
   function pick() {
-    var gap = behind(), i = race.used.length, run = race.me.plan.seg[race.me.plan.seg.length - 1].run, lv = nextLevel(i, run, gap), se = race.world === 'winter' ? 'W' : 'S', seen = store.get('seen', []), age = {}, topics = {}, answers = {}, by = {}, best = null, bc = Infinity; seen.forEach(function (id, n) { age[id] = n + 1; });
+    var gap = behind(), i = race.used.length, run = race.me.plan.seg[race.me.plan.seg.length - 1].run, lv = nextLevel(i, run, gap), se = race.world === 'winter' ? 'W' : 'S', old = KIT.stale(store.get('seen', [])), topics = {}, answers = {}, by = {}, best = null, bc = Infinity;
     bank.forEach(function (q) { by[q.id] = q; }); race.used.slice(-14).forEach(function (id) { if (by[id]) { topics[by[id].topic] = 1; answers[by[id].a[0]] = 1; } });
-    KIT.shuffle(bank.slice()).forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(q.level - lv) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (age[q.id] ? 30 + 130 * age[q.id] / seen.length : 0); if (c < bc) { bc = c; best = q; } });
+    KIT.shuffle(bank.slice()).forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(q.level - lv) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (old[q.id] || 0); if (c < bc) { bc = c; best = q; } });
     if (!best) { race.used = []; return pick(); }                                             // every question asked: begin again
-    store.set('seen', seen.filter(function (id) { return id !== best.id; }).concat(best.id).slice(-Math.max(28, Math.floor(bank.length * 0.7)))); race.used.push(best.id);
+    KIT.remember([best.id]); race.used.push(best.id);
     return { q: best, wind: lv < Pace.level(i, run, 0, null), hard: run >= Pace.RUN && best.level === 3, lv: lv, gap: gap };
   }
   function question(back) {
-    if (mode !== 'race' || race.done || !bank.length) return; ask = back || pick(); var q = ask.q, box = $('tgchoices'), opts = KIT.shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; })); if (opts.every(function (o) { return /^\d+$/.test(o.t); })) opts.sort(function (a, b) { return a.t - b.t; });
+    if (mode !== 'race' || race.done || !bank.length) return; ask = back || pick(); var q = ask.q, box = $('tgchoices'), opts = KIT.deal(q);
     $('tgq').textContent = q.q; $('tgq').className = q.q.length > 84 ? 'long' : ''; $('tgwind').hidden = !ask.wind; $('tghard').hidden = !ask.hard || ask.wind; box.textContent = ''; box.className = opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); }); ask.opts = opts; ask.open = true; keep(); paint(); $('tgq').focus({ preventScroll: true });
   }
