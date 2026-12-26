@@ -76,7 +76,7 @@
   function begin(d) {
     race = { id: d.id, world: d.world, startAt: d.startAt, off: off, lanes: d.players.map(function (p) { return { id: p.id, n: p.n }; }), ev: [], done: 0, used: [], cut: false }; setup(); question.first = false; mode = 'race'; news(d); keep(); paint();
   }
-  function setup() {
+  function setup() { window.__od.tab = 'together';
     world = race.world; sky = race.id % 3; race.metres = Pace.WORLDS[world].metres; race.V = race.metres / Pace.WORLDS[world].limit;
     race.boats = race.lanes.map(function (l, i) { return fresh({ id: l.id, name: l.n, lane: i, own: l.id === me, ev: l.id === me ? race.ev : [], shown: 0, err: 0, left: false, away: false }); });
     race.me = race.boats.filter(function (b) { return b.own; })[0]; view.clear(); cam = 0;

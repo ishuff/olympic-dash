@@ -112,11 +112,28 @@
   function drawLeads() {
     document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append('Leader', el('b', '', r.n + ', ' + m(r.s))); } });
   }
-  function openBoard(mode) { tabMode = mode || (race && race.mode) || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
-  function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : 'No races here yet. The top step is open.'; }
+  function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
+  function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
+  // Wins in Race together, counted the way we keep score at the table: four strokes, and the fifth across them.
+  function gates(n) {
+    var box = el('div', 'gates'); box.setAttribute('aria-hidden', 'true');
+    for (; n > 0; n -= 5) { var k = Math.min(n, 5), d = ''; for (var i = 0; i < Math.min(k, 4); i++) d += 'M' + (3 + i * 6 + (i % 2 ? 0.6 : 0)) + ' ' + (2 + (i % 3) * 0.7) + 'l' + (i % 2 ? -0.7 : 0.5) + ' 14'; if (k === 5) d += 'M0.500 13.500L24.500 4';
+      var v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); v.setAttribute('viewBox', '-1 0 27 18'); p.setAttribute('d', d); v.append(p); box.append(v); }
+    return box;
+  }
+  function drawWins(ol) {
+    var list = rows('together');
+    list.forEach(function (r, i) {
+      var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}, c = function (ms) { var s = Math.floor(ms / 100); return Math.floor(s / 600) + ':' + ('0' + Math.floor(s / 10) % 60).slice(-2) + '.' + s % 10; };
+      who.append(el('div', 'tn', r.n)); if (r.s) who.append(gates(r.s));
+      if (b.summer || b.winter) { var t = el('small', '', 'Best: '); if (b.summer) t.append(el('span', '', 'rowing ' + c(b.summer))); if (b.summer && b.winter) t.append(', '); if (b.winter) t.append(el('span', '', 'skiing ' + c(b.winter))); who.append(t); }
+      var w = el('div', 'wins'); w.append(el('b', '', r.s), el('span', '', (r.s === 1 ? 'win in ' : 'wins in ') + r.q)); li.append(el('span', 'pl', place(list, i)), who, w); ol.append(li);
+    });
+  }
   function drawBoard() {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.mode === tabMode); });
     var list = rows(tabMode), pod = $('podium'), ol = $('rows'); pod.textContent = ''; ol.textContent = '';
+    var wins = tabMode === 'together'; ol.className = wins ? 'tally' : ''; pod.hidden = wins; $('bwhat').textContent = wins ? 'Wins in Race together, both seasons. A race counts when at least two people start it.' : 'Best race for each player, out of 1,000 m.'; if (wins) return drawWins(ol);
     [1, 0, 2].forEach(function (i) {
       var r = list[i], pl = r ? place(list, i) : i + 1, d = el('div', 'step p' + pl + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
       d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][pl - 1] : ''), pl)); pod.append(d);
@@ -148,7 +165,7 @@
   function callout(big, small) { var c = $('callout'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
 
   /* ---------- the race ---------- */
-  function start(mode) {
+  function start(mode) { window.__od.tab = null;
     if (start.busy) return; start.busy = true; $('name').blur(); window.scrollTo(0, 0);
     ready.then(function () {
       var qs = choose(mode); if (qs.length < 7) throw 0;
@@ -239,7 +256,7 @@
   $('closeboard').onclick = function () { $('board').hidden = true; };
   $('board').addEventListener('click', function (e) { if (e.target === $('board')) $('board').hidden = true; });
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tabMode = b.dataset.mode; drawBoard(); note(true); }; });
-  document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(); }; });
+  document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(b.dataset.tab); }; });
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
