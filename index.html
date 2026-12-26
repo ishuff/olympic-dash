@@ -1,14 +1,90 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<title>Olympic Dash</title>
-<style>
-body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#2b2f4a;background:linear-gradient(#f7d9c4,#c9b7d6 60%,#eef1f6)}
-h1{font-weight:300;letter-spacing:.04em;margin:0}
-</style>
+<title>Olympic Dash: a family trivia race</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Seven questions. One race. How far can you go?">
+<meta name="theme-color" content="#3f5f8c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Olympic Dash">
+<meta name="format-detection" content="telephone=no">
+<meta property="og:title" content="Olympic Dash">
+<meta property="og:description" content="Seven questions. One race. How far can you go?">
+<meta property="og:image" content="https://ishuff.github.io/olympic-dash/share.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
-<body><h1>Olympic Dash</h1><p>The course is being groomed. Back very soon.</p></body>
+<body>
+<div id="stage">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div id="fade"></div>
+
+  <header id="hud" hidden>
+    <div class="hudrow"><span id="qno"></span><span id="metres"></span></div>
+    <div id="course" aria-hidden="true"><i class="done"></i><b class="m bronze" style="left:37.5%"></b><b class="m silver" style="left:50%"></b><b class="m gold" style="left:75%"></b><em class="rival" hidden></em><em class="me"></em></div>
+  </header>
+
+  <div id="title"><h1><span>Olympic</span><span>Dash</span></h1><p>Seven questions. How far can you go?</p></div>
+  <div id="callout" aria-hidden="true"></div>
+
+  <main id="panel">
+    <section id="home">
+      <form id="who" autocomplete="off">
+        <label for="name">Your first name or nickname</label>
+        <input id="name" type="text" maxlength="14" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" autocomplete="off">
+      </form>
+      <p id="hello" hidden><span>Racing as <strong id="heroname"></strong></span><button type="button" class="link" id="change">Change player</button></p>
+      <p id="nudge" role="alert" hidden>Add a name first, so the family knows who it was.</p>
+      <div id="modes">
+        <button type="button" class="mode" data-mode="all"><span><strong>All Olympics</strong><small>Summer and Winter</small></span><span class="lead"></span></button>
+        <button type="button" class="mode" data-mode="winter"><span><strong>Winter</strong><small>Down the mountain</small></span><span class="lead"></span></button>
+        <button type="button" class="mode" data-mode="summer"><span><strong>Summer</strong><small>Across the lake</small></span><span class="lead"></span></button>
+      </div>
+      <div class="foot"><button type="button" class="link" data-open="board">Family standings</button><button type="button" class="link" data-act="share">Share the link</button></div>
+    </section>
+
+    <section id="ask" hidden>
+      <div id="clock" aria-hidden="true"><i></i></div>
+      <h2 id="q" tabindex="-1"></h2>
+      <div id="choices"></div>
+    </section>
+
+    <section id="told" hidden>
+      <p id="verdict" role="status"></p>
+      <p id="answer"></p>
+      <p id="fact"></p>
+      <button type="button" class="primary" id="next">Next question</button>
+    </section>
+
+    <section id="result" hidden>
+      <div class="bigrow"><div id="medal" aria-hidden="true"></div><div><p id="total"></p><p id="summary"></p></div></div>
+      <div id="pips" aria-hidden="true"></div>
+      <p id="standing" role="status"></p>
+      <button type="button" class="primary" id="again">Race again</button>
+      <div class="pair"><button type="button" class="second" data-open="board">Standings</button><button type="button" class="second" data-act="share">Share</button></div>
+      <div class="foot"><button type="button" class="link" data-act="home">Choose another race</button><button type="button" class="link" data-act="newplayer">Change player</button></div>
+    </section>
+  </main>
+
+  <aside id="board" hidden role="dialog" aria-modal="true" aria-label="Family standings">
+    <div class="boardin">
+      <div class="bhead"><h2>Family standings</h2><button type="button" class="link" id="closeboard">Close</button></div>
+      <div id="tabs" role="tablist"><button type="button" role="tab" data-mode="all">All</button><button type="button" role="tab" data-mode="winter">Winter</button><button type="button" role="tab" data-mode="summer">Summer</button></div>
+      <p id="bnote" role="status"></p>
+      <div id="podium"></div>
+      <ol id="rows"></ol>
+      <p class="credit">Best race for each player, out of 1,000 m. Olympic results data: moderndive/olympicAthletes, CC BY 4.0. A family game, not connected with the Olympic movement.</p>
+    </div>
+  </aside>
+  <div id="toast" role="status" hidden></div>
+</div>
+<noscript>Olympic Dash needs JavaScript to run.</noscript>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
 </html>

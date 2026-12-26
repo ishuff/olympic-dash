@@ -1,0 +1,234 @@
+/* Olympic Dash: the race, the scoring and the family standings. */
+(function () {
+  'use strict';
+
+  var BOARD = 'https://script.google.com/macros/s/AKfycby6DTvqGC2q5fSQeGQ5HZry74q2S4nP4LaUDB8UmoweMhZXw6Z0FNtHKYHkIbPqqYXs/exec';
+  // A right answer is worth 125 m, plus up to 17.8 m for speed. Seven right always beats six right, however quick.
+  // The scoreboard checks this range, so change backend/Code.js too if these change.
+  var STEP = 125, QUICK = 17.8, SECONDS = 24, GRACE = 3;
+  var LADDER = [1, 1, 2, 1, 2, 2, 3];                       // the same climb in difficulty every race
+  var LINES = [{ at: 375, kind: 'bronze' }, { at: 500, kind: 'silver' }, { at: 750, kind: 'gold' }];
+  var MODE = { all: 'All Olympics', winter: 'Winter', summer: 'Summer' };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('stage'), reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('od_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('od_' + k, JSON.stringify(v)); } catch (e) { /* private browsing: play on without saving */ } }
+  };
+  var player = store.get('name', ''), boards = store.get('boards', null), bank = [], race = null, tabMode = 'all', screen = 'home', seenBoard = false;
+  if (typeof player !== 'string') player = '';
+
+  var scene = new Scene($('scene'), { reduced: reduced });
+  window.__od = { scene: scene, race: function () { return race; } };       // for testing
+
+  /* ---------- small helpers ---------- */
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+  function clean(s) { return String(s || '').replace(/[<>&"'`\\\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14).trim(); }
+  function m(n) { return Math.round(n).toLocaleString('en-CA') + '\u00a0m'; }
+  function nth(n) { var t = n % 100, u = n % 10; return n + (t > 10 && t < 14 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th'); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function leaf() { var n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '-2100 -2150 4200 4200'); p.setAttribute('d', Scene.LEAF); s.append(p); return s; }
+  function medalFor(s) { var k = null; LINES.forEach(function (l) { if (s >= l.at) k = l.kind; }); return k; }
+  function rows(mode) { return (boards && Array.isArray(boards[mode]) ? boards[mode] : []).filter(function (r) { return r && r.n && isFinite(r.s); }); }
+
+  /* ---------- questions ---------- */
+  var ready = fetch('questions.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
+    bank = d.questions.filter(function (q) { return q && q.q && Array.isArray(q.a) && q.a.length === 4; }); window.__od.count = bank.length;
+  });
+  function choose(mode) {
+    var seen = store.get('seen', []), age = {}; seen.forEach(function (id, i) { age[id] = i + 1; });
+    var slots = LADDER.map(function (lv, i) { return { lv: lv, i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
+    slots.forEach(function (s) { s.ca = cas.indexOf(s.i) >= 0; });
+    if (mode === 'all') { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
+    var topics = {}, answers = {}, used = {}, out = [], pool = bank.filter(function (q) { return mode === 'all' || q.season === (mode === 'winter' ? 'W' : 'S'); });
+    // Fill the hardest places first. Every wish has a cost: a question seen lately costs more than one a step easier.
+    slots.slice().sort(function (a, b) { return b.lv - a.lv; }).forEach(function (s) {
+      var best = null, bc = Infinity;
+      shuffle(pool.slice()).forEach(function (q) {
+        if (used[q.id]) return;
+        var c = Math.abs(q.level - s.lv) * 60 + (!!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (age[q.id] ? 30 + 130 * age[q.id] / seen.length : 0);
+        if (c < bc) { bc = c; best = q; }
+      });
+      if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;
+    });
+    out = out.filter(Boolean); var ids = out.map(function (q) { return q.id; });
+    store.set('seen', seen.filter(function (id) { return ids.indexOf(id) < 0; }).concat(ids).slice(-Math.max(28, Math.floor(bank.length * 0.7))));
+    return out;
+  }
+
+  window.__od.choose = choose;
+
+  /* ---------- standings: only real results, kept on the phone until they arrive ---------- */
+  function call(body) {
+    var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
+    var opt = body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : { cache: 'no-store' };
+    if (ctl) opt.signal = ctl.signal;
+    return fetch(BOARD, opt).then(function (r) { if (!r.ok) throw new Error('offline'); return r.json(); }).then(function (d) {
+      clearTimeout(timer); if (d && d.boards) { boards = d.boards; seenBoard = true; store.set('boards', boards); drawLeads(); if (!$('board').hidden) drawBoard(); } return d;
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+  var sending = null;
+  function flush() {
+    if (sending) return sending.then(function () { return store.get('unsent', []).length ? flush() : true; });
+    var step = function () {
+      var q = store.get('unsent', []); if (!q.length) return Promise.resolve(true);
+      return call(q[0]).then(function (d) {
+        if (!d || (!d.ok && d.error === 'try again')) return false;            // busy: keep it for the next visit
+        var id = q[0].id; store.set('unsent', store.get('unsent', []).filter(function (r) { return r.id !== id; })); return step();
+      });
+    };
+    sending = step().catch(function () { return false; }).then(function (ok) { sending = null; return ok; });
+    return sending;
+  }
+  function refresh() { return (store.get('unsent', []).length ? flush() : call()).catch(function () { return false; }); }
+
+  function drawLeads() {
+    document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append('Leader', el('b', '', r.n + ', ' + m(r.s))); } });
+  }
+  function openBoard(mode) { tabMode = mode || (race && race.mode) || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
+  function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : 'No races here yet. The top step is open.'; }
+  function drawBoard() {
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.mode === tabMode); });
+    var list = rows(tabMode), pod = $('podium'), ol = $('rows'); pod.textContent = ''; ol.textContent = '';
+    [1, 0, 2].forEach(function (i) {
+      var r = list[i], d = el('div', 'step p' + (i + 1) + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
+      d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][i] : ''), i + 1)); pod.append(d);
+    });
+    list.slice(3).forEach(function (r, i) { var li = el('li', same(r.n, player) ? 'mine' : ''); li.append(el('span', '', i + 4), el('span', '', r.n), el('span', '', m(r.s))); ol.append(li); });
+  }
+
+  /* ---------- screens ---------- */
+  function show(id) {
+    screen = id; ['home', 'ask', 'told', 'result'].forEach(function (s) { $(s).hidden = s !== id; });
+    stage.classList.toggle('athome', id === 'home'); $('hud').hidden = id === 'home' || id === 'result'; layout();
+  }
+  function layout(now) { // the landscape takes whatever height the words leave
+    scene.resize(); var H = scene.H || 664, p = $('panel').offsetHeight, room = scene.world === 'winter' ? 46 : 40;
+    scene.setGround(Math.max(Math.min(H * 0.30, 190), Math.min(H - p - room, H * 0.70)), now);
+  }
+  function setWorld(world) {
+    var skies = Scene.SKIES[world], last = store.get('sky_' + world, -1), i = (last + 1 + Math.floor(Math.random() * (skies.length - 1))) % skies.length; store.set('sky_' + world, i);
+    applyWorld(world, i);
+  }
+  function applyWorld(world, i) {
+    scene.setWorld(world, i, 1 + Math.floor(Math.random() * 900)); stage.classList.toggle('light', scene.pal.ink === 'light');
+    document.querySelector('meta[name=theme-color]').content = scene.pal.sky[0]; document.body.style.background = scene.pal.sky[0]; $('fade').style.background = scene.pal.near;
+  }
+  function fadeThrough(fn) { var f = $('fade'); f.classList.add('on'); setTimeout(function () { fn(); requestAnimationFrame(function () { requestAnimationFrame(function () { f.classList.remove('on'); }); }); }, 290); }
+  function drawPlayer() { var on = !!player; $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
+  function takeName() { if (player) return true; var n = clean($('name').value); if (!n) { $('who').classList.add('missing'); $('nudge').hidden = false; $('name').focus(); layout(); return false; } player = n; store.set('name', n); return true; }
+  function toast(text, long) { var t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, long ? 12000 : 2600); }
+  function callout(big, small) { var c = $('callout'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
+
+  /* ---------- the race ---------- */
+  function start(mode) {
+    if (start.busy) return; start.busy = true; $('name').blur(); window.scrollTo(0, 0);
+    ready.then(function () {
+      var qs = choose(mode); if (qs.length < 7) throw 0;
+      fadeThrough(function () {
+        race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode) };
+        setWorld(mode === 'all' ? pick(['winter', 'summer']) : mode);
+        var lead = rows(mode).filter(function (r) { return Array.isArray(r.g) && r.g.length === 7; })[0];
+        race.ghost = lead ? { name: same(lead.n, player) ? 'Your best' : lead.n, g: lead.g.map(Number) } : null;
+        if (race.ghost) scene.setGhost({ name: race.ghost.name, d: 0 });
+        drawCourse(0); nextQuestion(); layout(true); start.busy = false;
+        if (!store.get('told', 0)) { store.set('told', 1); callout('', 'Right answers carry you forward'); }
+        else if (race.ghost) callout('', 'Racing ' + (race.ghost.name === 'Your best' ? 'your own best' : race.ghost.name) + ', ' + m(lead.s));
+      });
+    }).catch(function () { start.busy = false; toast('The questions did not load. Check the connection and try again.'); setTimeout(function () { location.reload(); }, 2600); });
+  }
+  function bestOf(mode) { var pb = store.get('pb', {}), k = player.toLowerCase() + '|' + mode, on = rows(mode).filter(function (r) { return same(r.n, player); })[0]; return Math.max(pb[k] || 0, on ? on.s : 0); }
+  function drawCourse(ms) {
+    var c = $('course'), me = c.querySelector('.me'), done = c.querySelector('.done'), rv = c.querySelector('.rival'), from = drawCourse.d || 0, to = race.dist, t0 = performance.now(); if (!ms) from = to; drawCourse.d = to;
+    var g = race.ghost, gf = g ? (race.hits.length > 1 && ms ? g.g[race.hits.length - 2] : 0) : 0, gt = g && race.hits.length ? g.g[race.hits.length - 1] : 0; rv.hidden = !g;
+    (function tick(now) {
+      var u = ms ? Math.min(1, Math.max(0, (now - t0) / ms)) : 1, e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2, d = from + (to - from) * e;
+      me.style.left = done.style.width = d / 10 + '%'; $('metres').textContent = m(d); if (g) rv.style.left = (gf + (gt - gf) * e) / 10 + '%'; if (u < 1 && race && drawCourse.d === to) requestAnimationFrame(tick);
+    })(t0);
+  }
+  function nextQuestion() {
+    race.i++; if (race.i >= 7) return finish();
+    var q = race.qs[race.i], box = $('choices'), opts = shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; }));
+    if (opts.every(function (o) { return /^\d+$/.test(o.t); })) opts.sort(function (a, b) { return a.t - b.t; });      // years and counts read best in order
+    $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = q.q; $('q').className = q.q.length > 84 ? 'long' : ''; box.textContent = '';
+    box.className = opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
+    opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); });
+    race.opts = opts; race.open = true; race.used = -0.7; scene.pose('glide'); $('clock').className = ''; clock(0); show('ask'); $('q').focus({ preventScroll: true });
+  }
+  function clock(t) { $('clock').firstElementChild.style.transform = 'scaleX(' + Math.max(0, 1 - t / SECONDS) + ')'; if (SECONDS - t < 6) $('clock').className = 'late'; }
+  function answer(ok, b) {
+    if (!race || !race.open) return; race.open = false; var t = Math.max(0, race.used), q = race.qs[race.i], gain = 0, before = race.dist;
+    race.opts.forEach(function (o) { o.b.classList.add(o.ok ? 'right' : o.b === b ? 'wrong' : 'dim'); o.b.disabled = true; });
+    if (ok) { gain = STEP + QUICK * Math.min(1, Math.max(0, (SECONDS - t) / (SECONDS - GRACE))); race.right++; }
+    race.dist += gain; race.hits.push(ok); race.splits.push(Math.round(race.dist));
+    if (race.ghost) scene.setGhost({ name: race.ghost.name, d: race.ghost.g[race.i] });
+    if (ok) scene.surge(before, gain, LINES); else scene.stumble();
+    drawCourse(reduced ? 0 : 2700);
+    var line = LINES.filter(function (l) { return before < l.at && race.dist >= l.at; }).pop(); $('told').classList.toggle('good', ok);
+    $('verdict').textContent = ok ? 'Right.' + gap() : b ? 'Not this time. The answer is' : 'Out of time. The answer is';
+    $('answer').textContent = q.a[0]; $('fact').textContent = q.fact || ''; $('fact').hidden = !q.fact; $('next').textContent = race.i === 6 ? 'To the finish' : 'Next question';
+    if (ok) callout('+' + Math.round(gain) + '\u00a0m', line ? line.kind[0].toUpperCase() + line.kind.slice(1) + ' line passed' : '');
+    var r = race; setTimeout(function () { if (race === r) { show('told'); $('next').focus({ preventScroll: true }); } }, ok ? 650 : 1050);
+  }
+  function gap() { if (!race.ghost) return ''; var d = Math.round(race.dist - race.ghost.g[race.i]), own = race.ghost.name === 'Your best' ? 'your best' : race.ghost.name; return d ? ' ' + m(Math.abs(d)) + (d > 0 ? ' ahead of ' : ' behind ') + own + '.' : ' Level with ' + own + '.'; }
+  function finish() {
+    var score = Math.round(race.dist), kind = medalFor(score), r = race, pb = store.get('pb', {}), key = player.toLowerCase() + '|' + race.mode, record = score > race.prev;
+    race.done = true; scene.finish(kind === 'gold'); scene.setGhost(null);
+    if (record) { pb[key] = score; store.set('pb', pb); }
+    var md = $('medal'); md.className = kind || 'none'; md.textContent = kind ? '' : race.right + '/7'; if (kind) md.append(leaf());
+    $('total').textContent = m(score); race.score = score;
+    $('summary').textContent = (race.right === 7 ? 'A perfect race' : kind ? kind[0].toUpperCase() + kind.slice(1) + ' medal' : 'Finished') + ', ' + race.right + ' of 7 right';
+    var pips = $('pips'); pips.textContent = ''; race.hits.forEach(function (h) { pips.append(el('i', h ? 'hit' : '')); });
+    var lead = record && race.prev ? 'Personal best, up ' + m(score - race.prev) + '. ' : record && score ? 'Your first mark in this race. ' : race.prev ? 'Your best is ' + m(race.prev) + '. ' : '';
+    var st = $('standing'); st.textContent = lead + 'Sending your result\u2026'; show('result');
+    var q = store.get('unsent', []); q.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: player, mode: race.mode, score: score, right: race.right, splits: race.splits }); store.set('unsent', q.slice(-40));
+    var who = player; flush().then(function (ok) {
+      if (race !== r || screen !== 'result') return; st.textContent = '';
+      if (!ok) { st.textContent = lead + 'No connection just now: your result is saved here and will be sent next time.'; layout(); return; }
+      var list = rows(r.mode), at = list.findIndex(function (x) { return same(x.n, who); }); st.append(lead); if (at < 0) { layout(); return; }
+      if (list.length === 1) st.append(el('b', '', 'You set the pace for the family.'));
+      else if (at === 0) st.append(el('b', '', '1st in the family.')); else st.append(el('b', '', nth(at + 1) + ' of ' + list.length + ' in the family'), ', ' + m(list[at - 1].s - list[at].s) + ' behind ' + list[at - 1].n + '.');
+      layout();
+    });
+  }
+  function home(clear) { fadeThrough(function () { race = null; if (clear) { player = ''; store.set('name', ''); } scene.reset(); drawPlayer(); drawLeads(); show('home'); layout(true); refresh(); }); }
+  function share() {
+    var url = location.origin + location.pathname, s = race && race.done ? 'I went ' + Math.round(race.score) + ' m in Olympic Dash (' + MODE[race.mode] + '). Can you beat me?' : 'Olympic Dash: seven questions, one race. Come and play.';
+    if (navigator.share) { navigator.share({ title: 'Olympic Dash', text: s, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(s + ' ' + url, url); }); } else copy(s + ' ' + url, url);
+  }
+  function copy(text, url) {
+    var old = function () { var a = el('textarea'); a.value = text; a.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; document.body.append(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); toast(ok ? 'Link copied' : url, !ok); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('Link copied'); }, old); else old();
+  }
+
+  /* ---------- wiring ---------- */
+  document.querySelectorAll('.mode').forEach(function (b) { b.onclick = function () { if (takeName()) start(b.dataset.mode); }; });
+  $('who').onsubmit = function (e) { e.preventDefault(); if (takeName()) { $('name').blur(); drawPlayer(); } };
+  $('name').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); });
+  $('name').addEventListener('input', function () { $('who').classList.remove('missing'); $('nudge').hidden = true; });
+  $('change').onclick = function () { player = ''; store.set('name', ''); drawPlayer(); $('name').focus(); };
+  $('next').onclick = function () { if (race && !race.open && screen === 'told') nextQuestion(); };
+  $('again').onclick = function () { start(race.mode); };
+  $('closeboard').onclick = function () { $('board').hidden = true; };
+  $('board').addEventListener('click', function (e) { if (e.target === $('board')) $('board').hidden = true; });
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tabMode = b.dataset.mode; drawBoard(); note(true); }; });
+  document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(); }; });
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
+  window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
+  if (window.ResizeObserver) new ResizeObserver(function () { layout(); }).observe($('panel'));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); });
+
+  var last = 0;
+  function loop(now) { // the question clock stops while the page is hidden
+    requestAnimationFrame(loop); var dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
+    if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= SECONDS) answer(false, null); }
+    if ($('board').hidden) scene.frame(now);
+  }
+  var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
+  if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
+  drawPlayer(); drawLeads(); show('home'); layout(true); requestAnimationFrame(loop); refresh();
+})();
