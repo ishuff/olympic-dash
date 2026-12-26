@@ -235,6 +235,7 @@
     this.reset(); this.resize();
   }
   Scene.SKIES = SKIES; Scene.MEDAL = MEDAL; Scene.LEAF = LEAF_D;
+  Scene.kit = { rng: rng, hash: hash, lerp: lerp, clamp: clamp, mod: mod, rgba: rgba, smooth: smooth, tile: makeTile, poly: poly, limb: limb, spruce: spruce, windPine: windPine, range: range, RED: RED, CREAM: CREAM, FONT: FONT };   // for above.js
   var S = Scene.prototype;
 
   S.reset = function () { this.cam = 0; this.vel = 0; this.gates = []; this.parts = []; this.trail = []; this.move = null; this.finishX = null; this.finished = false; this.ghost = null; this.dist = 0; this.wT = 'glide'; this.wob = 0; };

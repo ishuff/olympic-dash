@@ -14,7 +14,7 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Three slow seconds, then back to speed';
 
-  var root = $('tg'), view = null, me = store.get('id', ''), mode = 'off', world = 'summer', sky = 0, room = [], race = null, off = null, rtt = 1e9, lost = 0, queue = [], busy = false, timer = 0, overAt = 0, cam = 0, last = 0, drawn = 0, ask = null, bank = [], lock = null;
+  var root = $('tg'), view = null, me = store.get('id', ''), mode = 'off', world = 'summer', sky = 0, room = [], race = null, off = null, rtt = 1e9, lost = 0, queue = [], busy = false, timer = 0, overAt = 0, calm = 0, cam = 0, last = 0, drawn = 0, ask = null, bank = [], lock = null;
   if (!/^[a-z0-9]{8,16}$/.test(me)) { me = (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 12); while (me.length < 12) me += '7'; store.set('id', me); }
   var now = function () { return clock() + (race && race.off !== undefined ? race.off : off || 0); };          // the room's own time
   var T = function () { return race ? now() - race.startAt : 0; };
@@ -114,12 +114,12 @@
     if (ok) say('Faster', ''); else say(WORDS[race.world].slip, SLOW); var r = race; after(ok ? HOLD.right : HOLD.wrong, function () { if (race === r && mode === 'race') question(); });
   }
   function finish() {
-    race.done = race.me.F; race.me.in = true; ask = null; mode = 'done'; keep(); queue.push({ room: 'row', id: me, race: race.id, ev: race.ev, done: race.done }); pull(); paint(); say(race.boats.length > 1 ? nth(order(T()).indexOf(race.me) + 1) : 'Finished', time(race.done));
+    race.done = race.me.F; race.me.in = true; ask = null; mode = 'done'; calm = performance.now() + 1000; keep(); queue.push({ room: 'row', id: me, race: race.id, ev: race.ev, done: race.done }); pull(); paint(); say(race.boats.length > 1 ? nth(order(T()).indexOf(race.me) + 1) : 'Finished', time(race.done));
   }
-  function timeUp() { ask = null; mode = 'done'; race.out = true; keep(); paint(); }
+  function timeUp() { ask = null; mode = 'done'; calm = performance.now() + 1000; race.out = true; keep(); paint(); }
 
   /* ---------- words on the screen ---------- */
-  function say(big, small) { var c = $('tgcall'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
+  function say(big, small) { if (view) view.hush = view.t + 1.8; var c = $('tgcall'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
   function dot(lane, own) { var i = el('i', 'dot'); i.style.background = Above.vest(world, sky, lane, own); return i; }
   function dress() { var s = Above.skin(world, sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
   function paint() {
@@ -169,6 +169,7 @@
   function count(t) { var c = $('tgcountdown'), s = Math.ceil(-t / 1000), txt = t >= 0 || s > 3 ? '' : String(s), g = $('tgready'), ready = t < 0; if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('go'); void c.offsetWidth; if (txt) c.classList.add('go'); } if (g.hidden === ready) { g.hidden = !ready; $('tgbody').hidden = ready; } if (ready) g.querySelector('b').textContent = 'Starts in ' + s; }
 
   /* ---------- wiring ---------- */
+  root.addEventListener('click', function (e) { if (performance.now() < calm) { e.stopPropagation(); e.preventDefault(); } }, true);
   $('together').onclick = enter; $('tgstart').onclick = function () { $('tgstart').disabled = true; act({ room: 'start', id: me }); };
   root.querySelectorAll('[data-world]').forEach(function (b) { b.onclick = function () { if (world === b.dataset.world) return; world = b.dataset.world; paint(); act({ room: 'world', id: me, world: world }); }; });
   root.querySelectorAll('[data-leave]').forEach(function (b) { b.onclick = leave; }); $('tgagain').onclick = again; $('tgx').onclick = function () { if (mode === 'done') leave(); else $('tgquit').hidden = false; }; $('tgstay').onclick = function () { $('tgquit').hidden = true; };

@@ -8,7 +8,7 @@
 #fade { z-index: 5; } #toast { z-index: 6; }
 #tghud, #tghead { position: absolute; top: calc(var(--top) + 8px); left: 0; right: 0; margin: auto; width: min(100% - 28px, 560px); }
 #tghud .row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; font-weight: 600; font-variant-numeric: tabular-nums; padding-right: 40px; } #tgplace { font-size: 25px; line-height: 1.15; white-space: nowrap; } #tgclock { font-size: 21px; } #tgm { font-size: 19px; text-align: right; }
-#tghud, #tghead { color: var(--ink); } #tghead { text-shadow: 0 1px 8px rgba(10, 20, 45, .45); } .dark #tghead { text-shadow: 0 0 10px #fff, 0 0 4px #fff; } .dark #tgcall, .dark #tgcountdown { color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 14px #fff, 0 0 30px #fff; }
+#tghud, #tghead { color: #fff; } #tghead { text-shadow: 0 1px 8px rgba(10, 20, 45, .45); } .dark #tgcall, .dark #tgcountdown { color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 14px #fff, 0 0 30px #fff; }
 #tgx { position: absolute; right: -10px; top: -7px; width: 44px; height: 44px; font-size: 24px; font-weight: 400; line-height: 1; padding: 0; }
 #tghead { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 0; } #tghead h2 { font-size: 25px; font-weight: 600; } #tgcount { font-size: 17px; font-weight: 500; }
 #tgcall { position: absolute; left: 0; right: 0; top: calc(var(--top) + 84px); text-align: center; font-size: 34px; line-height: 1.1; font-weight: 600; color: #fff; text-shadow: 0 0 3px var(--veil), 0 1px 12px var(--veil), 0 0 20px var(--veil); opacity: 0; pointer-events: none; }
