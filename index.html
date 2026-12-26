@@ -17,7 +17,8 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="together.css?v=2">
 </head>
 <body>
 <div id="stage">
@@ -44,6 +45,7 @@
         <button type="button" class="mode" data-mode="all"><span><strong>All Olympics</strong><small>Summer and Winter</small></span><span class="lead"></span></button>
         <button type="button" class="mode" data-mode="winter"><span><strong>Winter</strong><small>Down the mountain</small></span><span class="lead"></span></button>
         <button type="button" class="mode" data-mode="summer"><span><strong>Summer</strong><small>Across the lake</small></span><span class="lead"></span></button>
+        <button type="button" id="together"><span><strong>Race together</strong><small>Everyone on their own phone, live</small></span><svg viewBox="0 0 62 34" aria-hidden="true"><g stroke="#6f86ad" stroke-width="1.4" stroke-dasharray="1.5 5" stroke-linecap="round"><path d="M2 11.5h58M2 22.5h58"/></g><g fill="#fff6ea"><path d="M12 5.5q20-3.4 42 0q-22 3.4-42 0zM0 17q18-3.4 38 0q-20 3.4-38 0zM12 28.5q20-3.4 40 0q-20 3.4-40 0z"/></g><g stroke-width="2.4" stroke-linecap="round"><path stroke="#f2b84b" d="M34 .8l-1.500 9.500"/><path stroke="#e2483f" d="M20 12.300l-1.500 9.500"/><path stroke="#7fd8c6" d="M33 23.800l-1.500 9.500"/></g></svg></button>
       </div>
       <div class="foot"><button type="button" class="link" data-open="board">Family standings</button><button type="button" class="link" data-act="share">Share the link</button></div>
     </section>
@@ -81,10 +83,41 @@
       <p class="credit">Best race for each player, out of 1,000 m. Olympic results data: moderndive/olympicAthletes, CC BY 4.0. A family game, not connected with the Olympic movement.</p>
     </div>
   </aside>
+  <section id="tg" hidden aria-label="Racing together">
+    <canvas id="above" aria-hidden="true"></canvas>
+    <header id="tghead"><h2>Race together</h2><span id="tgcount" role="status"></span></header>
+    <header id="tghud" hidden><div class="row"><span id="tgplace"></span><span id="tgclock"></span><span id="tgm"></span></div><button type="button" id="tgx" aria-label="Leave the race">&times;</button></header>
+    <div id="tgcountdown" aria-hidden="true"></div>
+    <div id="tgcall" aria-hidden="true"></div>
+    <p id="tgnote" role="status" hidden></p>
+    <div id="tgpanel">
+      <div id="tglobby">
+        <ul id="tgwho"></ul>
+        <div class="seg" role="group" aria-label="Which race"><button type="button" data-world="summer">Summer<small>Rowing, 2,000 m</small></button><button type="button" data-world="winter">Winter<small>Skiing, 3,000 m</small></button></div>
+        <button type="button" class="primary" id="tgstart">Start the race</button>
+        <div class="foot"><button type="button" class="link" data-leave>Back to the start screen</button></div>
+      </div>
+      <div id="tgwait" hidden><h3 id="tgwaith"></h3><p id="tgwaitp" role="status"></p><div class="foot"><button type="button" class="link" data-leave>Back to the start screen</button></div></div>
+      <div id="tgask" hidden>
+        <div id="tgready"><b></b>Every right answer makes you faster. A wrong one costs three slow seconds.</div>
+        <div id="tgbody" hidden><p id="tgwind" hidden><svg viewBox="0 0 24 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M1 4h13a2.5 2.5 0 1 0-2.5-2.5M1 8h19M4 11h9"/></svg>Tailwind</p><h2 id="tgq" tabindex="-1"></h2><div id="tgchoices"></div></div>
+      </div>
+      <div id="tgdone" hidden>
+        <div class="bigrow"><div id="tgmedal" class="medal" aria-hidden="true"></div><div><p id="tgtime"></p><p id="tgsum" role="status"></p></div></div>
+        <div id="tgpod"></div><ol id="tgrows"></ol>
+        <button type="button" class="primary" id="tgagain">Race together again</button>
+        <div class="foot"><button type="button" class="link" data-leave>Back to the start screen</button></div>
+      </div>
+    </div>
+    <div id="tgquit" hidden><div role="alertdialog" aria-label="Leave the race?"><p>Leave the race?</p><button type="button" class="primary" id="tgstay">Keep racing</button><button type="button" class="second" data-leave>Leave</button></div></div>
+  </section>
   <div id="toast" role="status" hidden></div>
 </div>
 <noscript>Olympic Dash needs JavaScript to run.</noscript>
-<script src="art.js"></script>
-<script src="game.js"></script>
+<script src="art.js?v=2"></script>
+<script src="game.js?v=2"></script>
+<script src="pace.js?v=2"></script>
+<script src="above.js?v=2"></script>
+<script src="together.js?v=2"></script>
 </body>
 </html>

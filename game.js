@@ -229,9 +229,10 @@
   function loop(now) { // the question clock stops while the page is hidden
     requestAnimationFrame(loop); var dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
     if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= SECONDS) answer(false, null); }
-    if ($('board').hidden) scene.frame(now);
+    if ($('board').hidden && !window.__od.away) scene.frame(now);       // racing together covers the landscape
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
+  window.__od.kit = { board: BOARD, ready: ready, bank: function () { return bank; }, store: store, shuffle: shuffle, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); show('home'); layout(true); requestAnimationFrame(loop); refresh();
 })();
