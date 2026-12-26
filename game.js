@@ -34,6 +34,8 @@
   function medalFor(s) { var k = null; LINES.forEach(function (l) { if (s >= l.at) k = l.kind; }); return k; }
   function rows(mode) { return (boards && Array.isArray(boards[mode]) ? boards[mode] : []).filter(function (r) { return r && r.n && isFinite(r.s); }); }
 
+  function place(list, i) { return 1 + list.filter(function (r) { return r.s > list[i].s; }).length; }   // equal scores share a place
+
   /* ---------- questions ---------- */
   var ready = fetch('questions.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
     bank = d.questions.filter(function (q) { return q && q.q && Array.isArray(q.a) && q.a.length === 4; }); window.__od.count = bank.length;
@@ -94,10 +96,10 @@
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.mode === tabMode); });
     var list = rows(tabMode), pod = $('podium'), ol = $('rows'); pod.textContent = ''; ol.textContent = '';
     [1, 0, 2].forEach(function (i) {
-      var r = list[i], d = el('div', 'step p' + (i + 1) + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
-      d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][i] : ''), i + 1)); pod.append(d);
+      var r = list[i], pl = r ? place(list, i) : i + 1, d = el('div', 'step p' + pl + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
+      d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][pl - 1] : ''), pl)); pod.append(d);
     });
-    list.slice(3).forEach(function (r, i) { var li = el('li', same(r.n, player) ? 'mine' : ''); li.append(el('span', '', i + 4), el('span', '', r.n), el('span', '', m(r.s))); ol.append(li); });
+    list.slice(3).forEach(function (r, i) { var li = el('li', same(r.n, player) ? 'mine' : ''); li.append(el('span', '', place(list, i + 3)), el('span', '', r.n), el('span', '', m(r.s))); ol.append(li); });
   }
 
   /* ---------- screens ---------- */
@@ -189,8 +191,9 @@
       if (race !== r || screen !== 'result') return; st.textContent = '';
       if (!ok) { st.textContent = lead + 'No connection just now: your result is saved here and will be sent next time.'; layout(); return; }
       var list = rows(r.mode), at = list.findIndex(function (x) { return same(x.n, who); }); st.append(lead); if (at < 0) { layout(); return; }
+      var pl = place(list, at), level = list.filter(function (x, i) { return i !== at && x.s === list[at].s; }), next = list[pl - 2];
       if (list.length === 1) st.append(el('b', '', 'You set the pace for the family.'));
-      else if (at === 0) st.append(el('b', '', '1st in the family.')); else st.append(el('b', '', nth(at + 1) + ' of ' + list.length + ' in the family'), ', ' + m(list[at - 1].s - list[at].s) + ' behind ' + list[at - 1].n + '.');
+      else st.append(el('b', '', (level.length ? 'Tied for ' : '') + nth(pl) + (pl === 1 ? '' : ' of ' + list.length) + ' in the family'), (level.length ? ' with ' + (level.length === 1 ? level[0].n : level.length + ' others') : '') + (next ? ', ' + m(next.s - list[at].s) + ' behind ' + next.n : '') + '.');
       layout();
     });
   }

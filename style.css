@@ -45,6 +45,9 @@ h1, h2, p { margin: 0; }
 #panel section { animation: settle .34s ease-out both; }
 @keyframes settle { from { opacity: 0; transform: translateY(10px); } }
 label { display: block; font-size: 16px; font-weight: 500; margin: 0 0 5px 2px; }
+#stage.light.athome #panel { isolation: isolate; }
+#stage.light.athome #panel::before { content: ""; position: absolute; z-index: -1; inset: -56px 0 0; background: linear-gradient(transparent, rgba(12, 14, 48, .36) 60px); pointer-events: none; }
+@media (min-width: 561px) { #stage.light.athome #panel::before { border-radius: 24px; } }
 #name { width: 100%; height: 52px; padding: 0 16px; font-size: 21px; font-weight: 500; color: var(--cardink); background: var(--card); border: 2px solid transparent; border-radius: 13px; user-select: text; -webkit-user-select: text; }
 #who.missing #name { border-color: var(--red); }
 #hello { display: flex; justify-content: space-between; align-items: center; font-size: 19px; }
