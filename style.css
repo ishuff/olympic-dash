@@ -29,7 +29,7 @@ h1, h2, p { margin: 0; }
 #course .rival { background: rgba(225, 233, 246, .75); box-shadow: 0 0 0 2px rgba(50, 70, 110, .7); width: 12px; height: 12px; margin-left: -6px; top: -4.5px; }
 
 #title { position: absolute; top: calc(var(--top) + clamp(12px, 2.4vh, 60px)); left: 0; right: 0; display: flex; flex-direction: column; text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(15, 28, 60, .38); transition: opacity .4s; }
-#title h1 { font-weight: 300; line-height: .95; text-transform: uppercase; }
+#title h1 { font-weight: 400; line-height: .95; text-transform: uppercase; }
 #title h1 span { display: block; }
 #title h1 span:first-child { font-size: 21px; font-weight: 500; letter-spacing: .44em; margin-right: -.44em; }
 #title h1 span:last-child { font-size: clamp(62px, 20vw, 104px); letter-spacing: .13em; margin: 6px -.13em 0 0; }
