@@ -37,15 +37,25 @@
 
   /* ---------- the athletes from above, heading up the screen ---------- */
   // The start screen's dark shell with its cream deck line and red bow ball. S: length of the shell. u: place in the stroke. The rower faces the stern.
-  function sculler(x, S, u, crab, c) {
-    var drive = u < 0.42, k = drive ? smooth(u / 0.42) : 1 - smooth((u - 0.42) / 0.58), D = Math.PI / 180, th = lerp(56, -38, k) * D, pinX = 0.098 * S, Lo = 0.250 * S, Li = 0.112 * S, feather = drive ? 0 : Math.sin(clamp((u - 0.42) / 0.58, 0, 1) * Math.PI);
+  // A right answer is one stroke: catch, drive, release, and then the oars rest out flat like wings while the shell runs on. Three in a row: three quick ones.
+  var TURN = Math.PI / 180, REST = { k: 0.86, th: -12 * TURN, feather: 1, wet: 0 }, SET = { k: 0.02, th: 55 * TURN, feather: 0, wet: 0 };
+  function beat(push, win) { return push === 2 ? 0.47 : win ? 0.95 : 0.9; }
+  function row(since, push) {
+    var n = push === 2 ? 3 : 1, len = beat(push), j = Math.floor(since / len), q = since / len - j, a = push === 2 ? 0.12 : 0.20, z; if (push < 0 || j >= n) return REST;
+    if (q < a) { if (j) return { k: 0, th: 56 * TURN, feather: 0, wet: 1 }; z = smooth(q / a); return { k: lerp(REST.k, 0, z), th: lerp(REST.th, 56 * TURN, z), feather: 1 - z, wet: 0 }; }
+    if (q < 0.63) { z = smooth((q - a) / (0.63 - a)); return { k: z, th: lerp(56, -38, z) * TURN, feather: 0, wet: 1 }; }
+    z = smooth((q - 0.63) / 0.37); return j === n - 1 ? { k: lerp(1, REST.k, z), th: lerp(-38 * TURN, REST.th, z), feather: Math.min(1, z * 2.2), wet: 0 } : { k: 1 - z, th: lerp(-38, 56, z) * TURN, feather: Math.sin(z * Math.PI), wet: 0 };
+  }
+  function strokes(since, push) { return push < 0 ? 0 : Math.min(push === 2 ? 3 : 1, Math.floor(since / beat(push) + 0.37)); }        // how many times the blades have left the water
+  function sculler(x, S, p, crab, c) {
+    var k = p.k, D = TURN, th = p.th, pinX = 0.098 * S, Lo = 0.230 * S, Li = 0.112 * S, feather = p.feather;
     var hipY = lerp(0.060, -0.045, smooth(k * 1.35)) * S, shoY = hipY + lerp(0.080, -0.078, smooth(k * 1.2 - 0.12)) * S, w = Math.max(2.6, 0.037 * S);
     x.lineCap = 'round'; x.fillStyle = c.shade; x.beginPath(); x.ellipse(-0.045 * S, 0.035 * S, w * 1.1, S * 0.49, 0, 0, TAU); x.fill();
     var oar = function (s) {
       var a = crab ? lerp(th, (s > 0 ? -64 : 20) * D, crab) : th, px = s * pinX, bx = px + s * Lo * Math.cos(a), by = -Lo * Math.sin(a), hx = px - s * Li * Math.cos(a), hy = Li * Math.sin(a);
       if (feather > 0.1) { x.strokeStyle = c.shade; x.lineWidth = 0.02 * S; x.beginPath(); x.moveTo(px - 0.03 * S, 0.035 * S); x.lineTo(bx - 0.05 * S, by + 0.055 * S); x.stroke(); }
       x.strokeStyle = c.body; x.lineWidth = Math.max(1.1, 0.014 * S); x.beginPath(); x.moveTo(hx, hy); x.lineTo(bx, by); x.stroke(); x.save(); x.translate(bx, by); x.rotate(Math.atan2(by, bx - px));
-      if (!feather) { x.fillStyle = c.foam; x.beginPath(); x.ellipse(-0.01 * S, s * 0.034 * S, 0.056 * S, 0.024 * S, 0, 0, TAU); x.fill(); }         // squared, a blade is an edge from above; feathered, it shows its face
+      if (p.wet) { x.fillStyle = c.foam; x.beginPath(); x.ellipse(-0.01 * S, s * 0.034 * S, 0.056 * S, 0.024 * S, 0, 0, TAU); x.fill(); }         // squared, a blade is an edge from above; feathered, it shows its face
       x.fillStyle = c.main; x.beginPath(); x.ellipse(0, 0, 0.068 * S, lerp(0.015, 0.031, feather) * S, 0, 0, TAU); x.fill(); x.restore(); return [hx, hy];
     };
     x.strokeStyle = c.body; x.lineWidth = Math.max(0.9, 0.012 * S); [-1, 1].forEach(function (s) { x.beginPath(); x.moveTo(s * w * 0.6, -0.055 * S); x.lineTo(s * pinX, 0); x.lineTo(s * w * 0.6, 0.055 * S); x.stroke(); });
@@ -58,11 +68,15 @@
     x.beginPath(); x.ellipse(0, shoY, 0.090 * S, 0.044 * S, 0, 0, TAU); x.fill(); x.fillStyle = c.main; limb(x, [0, lerp(hipY, shoY, 0.2)], 0.040 * S, [0, shoY - 0.004 * S], 0.050 * S); x.beginPath(); x.ellipse(0, shoY, 0.074 * S, 0.043 * S, 0, 0, TAU); x.fill();        // the vest
     var hy2 = shoY + 0.012 * S; x.fillStyle = c.body; x.beginPath(); x.arc(0, hy2, 0.036 * S, 0, TAU); x.fill(); x.fillStyle = CREAM; x.beginPath(); x.arc(0, hy2, 0.031 * S, 0, TAU); x.fill(); x.beginPath(); x.ellipse(0, hy2 + 0.028 * S, 0.022 * S, 0.017 * S, 0, 0, TAU); x.fill();       // cream cap, its peak to the stern
   }
-  // The same dark skier in toque and pack, now on skating skis: each in turn takes the weight and runs out along its own line.
-  function foot(u, s, L) { var q = mod(u + (s > 0 ? 0.5 : 0), 1), on = q < 0.60, g = on ? q / 0.60 : 1 - smooth((q - 0.60) / 0.40); return { on: on, g: g, x: s * lerp(0.05, 0.40, on ? g : smooth(g)) * L, y: lerp(-0.10, 0.10, g) * L, a: s * (on ? 0.27 : lerp(0.10, 0.34, g)) }; }
-  function skier(x, L, u, crab, c) {
-    var f = [foot(u, -1, L), foot(u, 1, L)], push = mod(u * 2, 1), reach = push < 0.45 ? smooth(push / 0.45) : 1 - smooth((push - 0.45) / 0.55), bx = (f[0].on && f[1].on ? f[0].x * (1 - f[0].g) + f[1].x * (1 - f[1].g) : f[0].on ? f[0].x : f[1].x) * 0.34;
-    var hip = [bx * 0.8, 0.06 * L], sho = [bx * 1.1, -0.05 * L - 0.10 * L * (1 - reach * 0.6)]; if (crab) { sho[0] += Math.sin(crab * 9) * 0.10 * L * crab; sho[1] += 0.08 * L * crab; }
+  // The same dark skier in toque and pack. A right answer is one double push with a skate step; then up tall, and a long glide on two parallel skis.
+  function stride(since, push, side) {
+    var n = push === 2 ? 3 : 1, len = beat(push, true), j = Math.floor(since / len), q = since / len - j, on = push >= 0 && j < n, z = on ? Math.sin(q * Math.PI) : 0, kick = (j + side) % 2 ? 1 : -1, reach = 0.50, lean = 0;
+    if (on) { reach = q < 0.20 ? lerp(j ? 0.2 : 0.50, 0, smooth(q / 0.20)) : q < 0.62 ? smooth((q - 0.20) / 0.42) : lerp(1, j < n - 1 ? 0.2 : 0.50, smooth((q - 0.62) / 0.38)); lean = q < 0.3 ? smooth(q / 0.3) : 1 - smooth((q - 0.3) / 0.7); if (push === 2 && j < 2) lean = Math.max(lean, j ? 0.55 : q > 0.3 ? 0.55 : 0); }
+    return { reach: reach, lean: lean, z: z, kick: kick, feet: [-1, 1].map(function (s) { var out = s === kick; return { on: !(on && out && q > 0.60 && q < 0.94), x: s * lerp(0.095, out ? 0.40 : 0.12, z), y: lerp(0.01, out ? 0.12 : -0.06, z), a: s * lerp(0.02, out ? 0.36 : 0.13, z) }; }) };
+  }
+  function skier(x, L, p, crab, c) {
+    var f = p.feet.map(function (q) { return { on: q.on, x: q.x * L, y: q.y * L, a: q.a }; }), reach = p.reach, bx = -p.kick * 0.07 * p.z * L;
+    var hip = [bx * 0.8, 0.06 * L], sho = [bx * 1.1, lerp(-0.055, -0.155, p.lean) * L]; if (crab) { sho[0] += Math.sin(crab * 9) * 0.10 * L * crab; sho[1] += 0.08 * L * crab; reach = lerp(reach, 0.75, crab); }
     x.lineCap = 'round'; if (c.under) { x.fillStyle = c.shade; x.save(); x.translate(bx, 0.06 * L); x.rotate(LAY); poly(x, [[-0.05 * L, 0], [0.05 * L, 0], [0.10 * L, -0.42 * L], [0.12 * L, -0.80 * L], [0.05 * L, -0.92 * L], [-0.05 * L, -0.92 * L], [-0.14 * L, -0.80 * L], [-0.10 * L, -0.42 * L]]); x.beginPath(); x.ellipse(0, -1.00 * L, 0.075 * L, 0.12 * L, 0, 0, TAU); x.fill(); x.restore(); return; }       // the skier's own long shadow
     f.forEach(function (p, i) { var s = i ? 1 : -1; x.save(); x.translate(p.x, p.y); x.rotate(p.a - (crab ? s * 0.5 * crab : 0)); if (!p.on) { x.strokeStyle = c.shade; x.lineWidth = 0.05 * L; x.beginPath(); x.moveTo(-0.07 * L, 0.52 * L); x.lineTo(-0.07 * L, -0.40 * L); x.stroke(); } x.strokeStyle = c.body; x.lineWidth = 0.050 * L; x.beginPath(); x.moveTo(0, 0.48 * L); x.lineTo(0, -0.50 * L); x.stroke(); x.fillStyle = c.body; x.beginPath(); x.ellipse(0, 0.02 * L, 0.050 * L, 0.095 * L, 0, 0, TAU); x.fill(); x.restore(); });
     x.fillStyle = c.body; f.forEach(function (p, i) { var s = i ? 1 : -1, kn = [(hip[0] + p.x) / 2 + s * 0.02 * L, (hip[1] + p.y) / 2 - 0.05 * L]; limb(x, [hip[0] + s * 0.045 * L, hip[1]], 0.070 * L, kn, 0.055 * L); limb(x, kn, 0.052 * L, [p.x, p.y + 0.02 * L], 0.038 * L); });
@@ -83,7 +97,7 @@
   A.resize = function () {
     var b = this.c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, this.cap); if (!b.width || !b.height || !this.world || (this.W === b.width && this.H === b.height && this.dpr === dpr)) return;
     this.W = b.width; this.H = b.height; this.dpr = dpr; this.c.width = Math.round(b.width * dpr); this.c.height = Math.round(b.height * dpr);
-    this.lw = clamp((this.W - 44) / this.n, 34, 72); this.x0 = (this.W - this.lw * this.n) / 2; var small = this.H < 560 ? 0.8 : 1; this.S = this.world === 'summer' ? Math.min(this.lw * 1.5, 100 * small) : Math.min(this.lw * 1.06, 62 * small); this.build();
+    this.lw = clamp((this.W - 44) / this.n, 34, 72); this.x0 = (this.W - this.lw * this.n) / 2; var small = this.H < 560 ? 0.8 : this.H < 620 ? 0.88 : 1; this.S = this.world === 'summer' ? Math.min(this.lw * 1.38, 100 * small) : Math.min(this.lw * 1.06, 62 * small); this.build();
   };
   A.build = function () {
     var self = this, P = this.P, W = this.W, win = this.world === 'winter', TH = 1200;
@@ -116,15 +130,23 @@
     var up = d > 0, a = Math.abs(d), room = up ? this.up : this.dn, s = SCALE[this.world], k = up ? this.ku : this.kd; if (!k) { var lo = 1, hi = 400; for (var i = 0; i < 30; i++) { k = (lo + hi) / 2; if (k * Math.log(1 + 260 * s / k) > room) hi = k; else lo = k; } if (up) this.ku = k; else this.kd = k; }
     var y = k * Math.log(1 + a * s / k); return up ? -y : y;
   };
+  // Your own racer leaps up the picture at a push and settles back as the glide dies. The others and the lines follow slowly, so for a moment you pull away.
+  A.leap = function (dt, st, vh, room) {
+    var b = st.boats.filter(function (q) { return q.own; })[0], live = b && !this.reduced && !st.idle && !b.over && Math.abs(b.d - st.cam) < 1.5, to = 0;
+    if (live && b.push >= 0) to = vh * (b.push === 2 ? 0.16 : 0.06) * Math.exp(-b.since / 3.4) * clamp((st.metres - b.d) / 25, 0, 1);
+    this.lift = this.lift || 0; this.drift = this.drift || 0; to = Math.min(to, Math.max(0, room)); this.lift += (to - this.lift) * (1 - Math.exp(-dt * (to > this.lift ? 7 : 1.5))); this.drift += (this.lift - this.drift) * (1 - Math.exp(-dt * 1.1)); if (this.reduced) this.lift = this.drift = 0; return live ? b : null;
+  };
+  A.surge = function (b, st) { return this.reduced || st.idle || b.push !== 2 || b.over ? 0 : smooth(clamp(b.since / 0.16, 0, 1)) * (b.since < 1.5 ? 1 : 1 - smooth(clamp((b.since - 1.5) / 1.4, 0, 1))); };
   A.arch = function (st) { var y = this.cy + this.lens(st.metres - st.cam) - this.S / 2; return lerp(y, Math.max(y, Math.min(this.cy + this.S / 2 + 14, this.y1 - 62)), smooth(this.home || 0)); };
-  A.colours = function (b) { var P = this.P; return { main: b.own ? RED : VEST[mod(b.lane, 8)], body: P.body, shade: 'rgba(' + P.shadow + ',' + (P.ink === 'dark' ? 0.24 : 0.34) + ')', foam: rgba(P.sky[3], 0.7) }; };
+  A.colours = function (b) { var P = this.P; return { win: this.world === 'winter', main: b.own ? RED : VEST[mod(b.lane, 8)], body: P.body, shade: 'rgba(' + P.shadow + ',' + (P.ink === 'dark' ? 0.24 : 0.34) + ')', foam: rgba(P.sky[3], 0.7) }; };
 
-  /* state: { cam, metres, boats: [{ id, lane, name, d, v (0 to 1, share of record pace), own, slowed (0 to 1), away, over, note }], record, recordName, y0, y1, idle } */
+  /* state: { cam, metres, boats: [{ id, lane, name, d, v (share of record pace), own, since (seconds from the last answer), push (1 stroke, 2 surge, -1 slip, 0 the gun), run, right, slowed (0 to 1), away, over, note }], record, recordName, y0, y1, idle } */
   A.frame = function (dt, st) {
     var x = this.x, W = this.W, H = this.H, P = this.P, win = this.world === 'winter', self = this, still = this.reduced; if (!W) return;
     if (this.frames++ > 40 && dt < 0.2) { this.slow = this.slow * 0.97 + dt * 0.03; if (this.frames % 90 === 0 && this.slow > 0.026 && this.cap > 1.25) { this.cap -= 0.5; this.slow = 0.016; this.resize(); } }
     dt = Math.min(dt, 0.05); this.t += dt; if (this.y1 === null || still) this.y1 = st.y1; this.y1 += (st.y1 - this.y1) * (1 - Math.exp(-dt * (st.y1 < this.y1 ? 20 : 6)));
-    var y0 = st.y0, y1 = this.y1, S = this.S, s = SCALE[this.world], tail = S / 2 + 35, vh = y1 - y0, cy = y0 + 16 + S / 2 + Math.max(0, vh - 16 - S - 35) * 0.56; y1 = Math.min(y1, st.y1); this.up = Math.max(30, cy - y0 - S / 2 - 8); this.dn = Math.max(14, y1 - cy - tail); if (this.lu !== Math.round(this.up)) { this.lu = Math.round(this.up); this.ku = this.kd = 0; } this.cy = cy;
+    var y0 = st.y0, y1 = this.y1, S = this.S, s = SCALE[this.world], tail = S / 2 + 35, vh = y1 - y0, free = Math.max(0, vh - 16 - S - 35), cy = y0 + 16 + S / 2 + Math.max(free * 0.56, Math.min(free * 0.95, vh * 0.16 + 10)); y1 = Math.min(y1, st.y1); this.up = Math.max(30, cy - y0 - S / 2 - 8); this.dn = Math.max(14, y1 - cy - tail); if (this.lu !== Math.round(this.up)) { this.lu = Math.round(this.up); this.ku = this.kd = 0; }
+    st.boats.forEach(function (b) { if (b.since === undefined) { b.since = 99; b.push = 0; b.run = b.right = 0; } }); var mine = this.leap(dt, st, vh, cy - S / 2 - y0 - 24), mineY = cy - this.lift; cy -= this.drift; this.cy = cy;
     var home = st.boats.length && st.boats.every(function (b) { return b.d >= st.metres; }); this.home = clamp((this.home || 0) + (still ? 1 : dt * 0.9) * (home ? 1 : -1), 0, 1);
     var cam = st.cam, flow = still ? 0 : cam * s, Y = function (d) { return cy + self.lens(d - cam); }, x0 = this.x0, TH = this.land.h, y, off = mod(flow, TH) - TH;
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -136,20 +158,21 @@
     st.boats.forEach(function (b) { if (b.own) { var l = x.createLinearGradient(0, y0, 0, y1), a = P.ink === 'dark' ? [0.10, 0.62] : [0.05, 0.17]; l.addColorStop(0, 'rgba(255,255,255,' + a[0] + ')'); l.addColorStop(0.6, 'rgba(255,255,255,' + a[1] + ')'); l.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = l; x.fillRect(x0 + self.lw * b.lane + 1, y0, self.lw - 2, y1 - y0); } });
     x.globalAlpha = P.night ? 0.42 : win ? 0.24 : 0.34; for (y = off; y < y1; y += TH) x.drawImage(this.cast, 0, y, W, TH); x.globalAlpha = 1;
     this.markers(x, cam, flow, st, y1);
-    st.boats.forEach(function (b) { b.y = Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); b.gone = b.y < y0 - S || b.y > y1 + S; });
+    st.boats.forEach(function (b) { b.y = b === mine ? (st.record >= b.d ? Math.max(mineY, Y(st.record) + 3) : mineY) : Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); b.gone = b.y < y0 - S || b.y > y1 + S; });
     for (var m = 250; m < st.metres; m += 250) if (Math.abs(m - cam) < 160) this.across(x, Y(m) - S / 2, m, st);
     if (cam < 30) this.start(x, cy - S / 2 + cam * s, cy + S / 2 + cam * s, win);
     st.boats.forEach(function (b) { self.trace(x, b, dt, s, win, st); });
     if (st.record !== null && st.record !== undefined && st.record < st.metres) this.record(x, Y(st.record) - S / 2, st, cam, y0, y1); else this.tag = null;
-    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); skier(x, S, self.mem[b.id].u, b.slowed, c); x.restore(); });
-    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b); x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (win) skier(x, S, k.u, b.slowed, c); else sculler(x, S, k.u, b.slowed, c); x.restore(); });
+    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); skier(x, S, self.mem[b.id].pose, b.slowed, c); x.restore(); });
+    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b); x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (win) skier(x, S, k.pose, b.slowed, c); else sculler(x, S, k.pose, b.slowed, c); x.restore(); });
+    st.boats.forEach(function (b) { if (!b.gone) self.blast(x, b, win, st, true); });
     for (y = off; y < y1; y += TH) x.drawImage(this.land, 0, y, W, TH);
     if (Math.abs(st.metres - cam) < 420) this.finish(x, this.arch(st));
     this.calm = st.idle; this.birds(x, W, y0, y1); x.restore();
     if (win) this.snow(x, W, y0 + 26, y1, flow);
     g = x.createLinearGradient(0, y0 + 7, 0, y0 + 34); g.addColorStop(0, low); g.addColorStop(1, rgba(low, 0)); x.fillStyle = g; x.fillRect(0, y0 + 7, W, 29);
     g = x.createLinearGradient(0, y1 - 34, 0, y1); g.addColorStop(0, rgba(G[3], 0)); g.addColorStop(1, G[3]); x.fillStyle = g; x.fillRect(0, y1 - 34, W, 35);
-    this.labels(x, st, y0, y1); this.recordTag(x, st);
+    this.labels(x, st, y0, y1); if (!st.idle) st.boats.slice().sort(function (a, b) { return (a.own ? 1 : 0) - (b.own ? 1 : 0); }).forEach(function (b) { if (!b.gone && b.y + S * 0.2 < y1) self.bib(x, b, st, y0); }); this.recordTag(x, st);
   };
   A.water = function (x, flow, y0, y1, cam) { // the lake of the side view: peaks turned over in it, lozenges of sunlight, a drift of mist
     var W = this.W, P = this.P, t = this.reduced ? 0 : this.t, i, y, f, w, h = y1 - y0, sx = W * P.sunAt[0];
@@ -199,22 +222,51 @@
     if (this.tx === undefined || this.reduced) { this.tx = f.px; this.ty = under ? 0 : -19; } this.tx += (f.px - this.tx) * 0.09; this.ty += ((under ? 0 : -19) - this.ty) * 0.15; if (f.c > 0.9) { txt = Math.abs(far) + '\u00a0m'; tw = x.measureText(txt).width + 12; f = this.free(st, y, 19, tw); if (f.c > 0.9) return; this.tx = f.px; this.ty = 0; }
     x.fillStyle = GOLD; x.fillRect(this.tx, y + this.ty, tw, 19); x.fillStyle = '#2a1c02'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, this.tx + 7, y + this.ty + 10);
   };
-  // what each athlete leaves behind: puddles and a wake, or a herringbone of ski tracks
+  // what each athlete leaves behind: two puddles for every stroke and a wake that shortens as the shell slows; or the lines of two skis
   A.trace = function (x, b, dt, s, win, st) {
-    var m = this.mem[b.id] || (this.mem[b.id] = { u: (b.lane * 0.37) % 1, v: 0, marks: [], on: [null, null] }), S = this.S, P = this.P, still = this.reduced, self = this; m.v += ((st.idle ? 0 : b.v) - m.v) * (1 - Math.exp(-dt * 3)); var e = clamp((m.v - 0.45) / 0.55, 0, 1), moving = !still && !st.idle && !b.over;
-    if (moving) m.u = mod(m.u + dt * (b.slowed > 0.3 ? 0.06 : win ? lerp(0.62, 1.12, e) : lerp(0.34, 0.66, e)), 1); else if (still || st.idle) m.u = win ? 0.2 : 0.02; if (still || st.idle) return;
+    var m = this.mem[b.id] || (this.mem[b.id] = { v: 0, marks: [], n: 0, side: 0, since: 99 }), S = this.S, P = this.P, still = this.reduced, self = this; m.v += ((st.idle ? 0 : b.v) - m.v) * (1 - Math.exp(-dt * 9)); var e = clamp((m.v - 0.16) / 1.0, 0, 1), sg = this.surge(b, st);
+    if (b.since < m.since - 0.05) { m.n = 0; m.side = (m.side + (m.push === 2 ? 3 : 1)) % 2; } m.since = b.since; m.push = b.push; var quiet = still || b.over && b.since > 3;
+    m.pose = win ? stride(st.idle ? 0.12 : quiet ? 99 : b.since, st.idle ? 1 : b.push, m.side) : st.idle ? SET : quiet ? REST : row(b.since, b.push); if (still || st.idle) return;
     if (win) {
-      [-1, 1].forEach(function (q, i) { var f = foot(m.u, q, S), now = [b.x + f.x, b.d - f.y / s]; if (f.on && !b.over && b.slowed < 0.3) { if (!m.on[i]) m.on[i] = { a: now, b: now }; m.on[i].b = now; } else if (m.on[i]) { m.marks.push(m.on[i]); m.on[i] = null; } });
-      x.lineCap = 'round'; m.marks = m.marks.filter(function (k) { return b.y + (b.d - k.b[1]) * s < self.H; }).slice(-30); m.marks.concat(m.on.filter(Boolean)).forEach(function (k) {
-        var ya = b.y + (b.d - k.a[1]) * s + S * 0.50, yb = b.y + (b.d - k.b[1]) * s + S * 0.42, xa = k.a[0], xb = k.b[0]; if (ya - yb < 4) return; var q = (xb - xa) / (ya - yb); xa -= q * S * 0.30; ya += S * 0.30;
-        x.strokeStyle = 'rgba(' + P.shadow + ',.36)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(xa, ya); x.quadraticCurveTo((xa + xb) / 2 - q * 5, (ya + yb) / 2, xb, yb); x.stroke(); });
-      x.fillStyle = 'rgb(' + P.flake + ')'; if (e > 0.12 && moving && !b.gone) for (var n = 0; n < 6; n++) { var ph = mod(m.u * 2 + n / 6, 1); x.globalAlpha = 0.85 * (1 - ph) * e; x.beginPath(); x.arc(b.x + (n % 2 ? 1 : -1) * (S * 0.2 + ph * S * 0.26 * e), b.y + S * 0.42 + ph * S * 0.7, 0.8 + ph * 2.8 * e, 0, TAU); x.fill(); } x.globalAlpha = 1; return;
+      var last = m.marks[m.marks.length - 1], f = m.pose.feet; if (!last || b.d - last.d > 0.3 || b.d < last.d) m.marks.push({ d: b.d, a: f[0].on ? b.x + f[0].x * S : null, b: f[1].on ? b.x + f[1].x * S : null });
+      m.marks = m.marks.filter(function (k) { return b.y + (b.d - k.d) * s < self.H; }).slice(-70); x.strokeStyle = 'rgba(' + P.shadow + ',.40)'; x.lineWidth = 1.5; x.lineJoin = 'round'; x.beginPath();
+      ['a', 'b'].forEach(function (q, i) { var pen = false; for (var j = m.marks.length - 1; j >= 0; j--) { var k = m.marks[j]; if (k[q] === null) { pen = false; continue; } var y = b.y + (b.d - k.d) * s + S * 0.46; if (!pen) { x.moveTo(k[q], y); pen = true; } else x.lineTo(k[q], y); } }); x.stroke();
+    } else {
+      var n = strokes(b.since, b.push); if (n > m.n && b.slowed < 0.3) { var th = -38 * TURN, bx = 0.098 * S + 0.23 * S * Math.cos(th), by = -0.23 * S * Math.sin(th); m.marks.push({ x: -bx, d: b.d - by / s, a: 0 }, { x: bx, d: b.d - by / s, a: 0 }); } m.n = n;
+      m.marks = m.marks.filter(function (k) { k.a += dt; return k.a < 5 && b.y + (b.d - k.d) * s < self.H; }); x.strokeStyle = P.sky[3]; x.lineWidth = 1.3;
+      m.marks.forEach(function (k) { var f = 1 - k.a / 5, r = S * (0.035 + 0.070 * Math.sqrt(k.a)), y = b.y + (b.d - k.d) * s; x.globalAlpha = 0.65 * f; x.beginPath(); x.ellipse(b.x + k.x, y, r, r * 0.72, 0, 0, TAU); if (k.a > 0.25) x.ellipse(b.x + k.x, y, r * 0.5, r * 0.34, 0, 0, TAU); x.stroke(); }); x.globalAlpha = 1; if (b.gone) return;
+      if (e < 0.5) { x.lineWidth = 1; for (var i = 0; i < 2; i++) { var ph = mod(this.t * 0.22 + i * 0.5 + b.lane * 0.31, 1); x.globalAlpha = 0.30 * (1 - e * 2) * Math.sin(ph * Math.PI); x.beginPath(); x.ellipse(b.x, b.y, S * (0.07 + ph * 0.13), S * (0.50 + ph * 0.08), 0, 0, TAU); x.stroke(); } x.globalAlpha = 1; }       // nearly still: rings off the hull
+      var len = S * lerp(0.12, 2.0, e) * (1 + 0.6 * sg), stern = b.y + S * 0.47, w = lerp(0.8, 4.4, e) + 4 * sg, col = sg > 0.05 ? mix(P.sky[3], this.colours(b).main, 0.62 * sg) : P.sky[3], g = x.createLinearGradient(0, stern, 0, stern + len); g.addColorStop(0, rgba(col, lerp(0.10, 0.62, e) + 0.3 * sg)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; poly(x, [[b.x - 1 - sg, stern], [b.x + 1 + sg, stern], [b.x + w, stern + len], [b.x - w, stern + len]]);
+      if (e > 0.04) { x.globalAlpha = 0.5 * e; x.lineWidth = 1.1; x.beginPath(); [-1, 1].forEach(function (q) { var wl = S * lerp(0.45, 1.4, e); x.moveTo(b.x + q * 1.5, b.y - S * 0.44); x.quadraticCurveTo(b.x + q * S * 0.09, b.y - S * 0.1, b.x + q * S * lerp(0.10, 0.23, e), b.y - S * 0.44 + wl); }); x.stroke(); x.globalAlpha = 1; }
     }
-    var drive = m.u < 0.42; if (m.was && !drive && moving && b.slowed < 0.3) { var th = -38 * Math.PI / 180, bx = 0.098 * S + 0.25 * S * Math.cos(th), by = -0.25 * S * Math.sin(th); m.marks.push({ x: -bx, d: b.d - by / s, a: 0 }, { x: bx, d: b.d - by / s, a: 0 }); } m.was = drive;
-    m.marks = m.marks.filter(function (k) { k.a += dt; return k.a < 4 && b.y + (b.d - k.d) * s < self.H; }); x.strokeStyle = P.sky[3]; x.lineWidth = 1.2;
-    m.marks.forEach(function (k) { var f = 1 - k.a / 4, r = S * (0.04 + 0.075 * Math.sqrt(k.a)); x.globalAlpha = 0.55 * f; x.beginPath(); x.ellipse(b.x + k.x, b.y + (b.d - k.d) * s, r, r * 0.72, 0, 0, TAU); x.stroke(); }); x.globalAlpha = 1; if (b.gone || m.v < 0.05) return;
-    var len = S * lerp(0.6, 2.3, e), stern = b.y + S * 0.47, g = x.createLinearGradient(0, stern, 0, stern + len); g.addColorStop(0, rgba(P.sky[3], lerp(0.22, 0.62, e))); g.addColorStop(1, rgba(P.sky[3], 0)); x.fillStyle = g; poly(x, [[b.x - 1, stern], [b.x + 1, stern], [b.x + lerp(1.6, 4.4, e), stern + len], [b.x - lerp(1.6, 4.4, e), stern + len]]);
-    x.globalAlpha = lerp(0.16, 0.5, e); x.lineWidth = 1.1; [-1, 1].forEach(function (q) { var wl = S * lerp(0.8, 1.4, e); x.beginPath(); x.moveTo(b.x + q * 1.5, b.y - S * 0.44); x.quadraticCurveTo(b.x + q * S * 0.09, b.y - S * 0.1, b.x + q * S * 0.23, b.y - S * 0.44 + wl); x.stroke(); }); x.globalAlpha = 1;
+    this.blast(x, b, win, st, false);
+  };
+  // Three in a row. Under the racer: a bow wave lifting to a V, or two plumes of snow lit in the racer's colour. Over it: long light streaks, blown back.
+  A.blast = function (x, b, win, st, over) {
+    var a = this.surge(b, st), S = this.S, P = this.P, T = b.since, i, q, y, ph; if (win && !over && !b.over && b.push >= 0 && !this.reduced && !st.idle && b.push !== 2 && T < 1.1) this.dust(x, b, Math.sin(clamp((T - 0.15) / 0.9, 0, 1) * Math.PI) * 0.6, 6); if (a < 0.02) return; if (!b.own) a *= 0.6; var main = this.colours(b).main;
+    if (over) {
+      x.lineCap = 'round'; x.strokeStyle = P.ink === 'dark' ? mix(main, '#ffffff', 0.35) : mix(P.sky[3], '#ffffff', 0.5); for (i = 0; i < (b.own ? 13 : 5); i++) { ph = mod(hash(i + 3) + T * (1.3 + hash(i + 17) * 0.9), 1); q = (i % 2 ? 1 : -1) * (0.17 + hash(i + 29) * (b.own ? 0.62 : 0.30)) * this.lw; y = b.y - S * 0.8 + ph * S * 2.5; x.globalAlpha = a * 0.75 * Math.sin(ph * Math.PI); x.lineWidth = 1 + hash(i + 41) * 1.1; x.beginPath(); x.moveTo(b.x + q, y); x.lineTo(b.x + q, y + S * (0.28 + 0.42 * hash(i + 53))); x.stroke(); }
+      x.globalAlpha = 1; return;
+    }
+    if (win) { var g = x.createLinearGradient(0, b.y, 0, b.y + S * 2.4); g.addColorStop(0, rgba(main, 0.50 * a)); g.addColorStop(1, rgba(main, 0)); x.fillStyle = g; poly(x, [[b.x - S * 0.10, b.y + S * 0.1], [b.x + S * 0.10, b.y + S * 0.1], [b.x + S * 0.30, b.y + S * 2.4], [b.x - S * 0.30, b.y + S * 2.4]]); this.dust(x, b, a, 16); return; }
+    var bow = b.y - S * 0.50, r = S * (0.30 + 0.04 * Math.sin(T * 13)), l = S * (0.85 + 0.25 * a); [-1, 1].forEach(function (q) { var g = x.createLinearGradient(0, bow, 0, bow + l); g.addColorStop(0, rgba(mix(P.sky[3], '#ffffff', 0.6), 0.95 * a)); g.addColorStop(1, rgba(P.sky[3], 0)); x.fillStyle = g; x.beginPath(); x.moveTo(b.x, bow - S * 0.03); x.quadraticCurveTo(b.x + q * r * 0.55, bow + l * 0.22, b.x + q * r, bow + l); x.quadraticCurveTo(b.x + q * r * 0.36, bow + l * 0.36, b.x, bow + S * 0.07); x.fill(); });
+    x.fillStyle = P.sun; for (i = 0; i < (b.own ? 12 : 5); i++) { ph = mod(hash(i + 61) + T * 1.5, 1); q = (i % 2 ? 1 : -1) * S * (0.06 + ph * 0.42 * (0.5 + hash(i + 67))); x.globalAlpha = a * (1 - ph); x.beginPath(); x.ellipse(b.x + q, bow + S * (0.02 + ph * 0.75), 1.6, 1.0, 0, 0, TAU); x.fill(); } x.globalAlpha = 1;       // spray
+  };
+  A.dust = function (x, b, a, n) { // snow thrown up behind the skis; on pale snow its own shade shows it
+    var P = this.P, S = this.S, T = b.since, k, i, ph, q; if (a < 0.03) return; if (!b.own) n = Math.ceil(n * 0.6);
+    for (k = 0; k < 2; k++) { x.fillStyle = k ? 'rgb(' + P.flake + ')' : 'rgba(' + P.shadow + ',.34)'; for (i = 0; i < n; i++) { ph = mod(i / n + T * 1.5, 1); q = (i % 2 ? 1 : -1) * S * (0.16 + ph * 0.34 * (0.6 + hash(i + 5))); x.globalAlpha = a * (1 - ph) * (k ? 1 : 0.8); x.beginPath(); x.arc(b.x + q - (k ? 0 : 2.4), b.y + S * (0.36 + ph * 1.05) + (k ? 0 : 2), 1.4 + ph * S * 0.075, 0, TAU); x.fill(); } } x.globalAlpha = 1;
+  };
+  // The count: a small number plate at the bow, or by the skier's shoulder, as on a start list. Three pips under your own fill with the run; gold from three on.
+  A.bib = function (x, b, st, y0) {
+    var S = this.S, P = this.P, own = b.own, hot = b.run >= 3, just = hot && b.push === 2 && b.since < 1.6, h = own ? 17 : 12.5, t = String(b.right), fs = own ? 14 : 10.5; if (!own && !b.right) return;
+    x.font = '600 ' + fs + 'px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; var w = Math.max(h, x.measureText(t).width + (own ? 9 : 6)), px = b.x + Math.min(this.world === 'winter' ? S * 0.36 : S * 0.17, this.lw / 2 - 6) + (own ? 2 : 0), py = Math.max(y0 + 10, b.y - S * 0.44), beat = just && !this.reduced ? 1 + 0.16 * Math.abs(Math.sin(b.since * 8)) * (1 - b.since / 1.6) : 1;
+    if (own) {
+      var m = this.mem[b.id], W = this.W, put = function (side) { return side ? 2 * b.x - px - w : px; }, met = function (l) { return l < 1 || l + w > W - 1 || st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && o.x - S * 0.24 < l + w && o.x + S * 0.24 > l && o.y - S * 0.5 < py + h + 10 && o.y + S * 0.5 + 36 > py; }); };
+      if (met(put(m.flip)) && !met(put(!m.flip))) m.flip = !m.flip; px = put(m.flip);
+    }
+    px = clamp(px, 2, this.W - w - 2); x.save(); x.globalAlpha = b.away ? 0.45 : 1; x.translate(px + w / 2, py + h / 2); x.scale(beat, beat); x.fillStyle = 'rgba(' + P.shadow + ',.34)'; x.fillRect(-w / 2 - 1.5, -h / 2 + 1.6, w, h); x.fillStyle = hot ? GOLD : '#fffaf2'; x.fillRect(-w / 2, -h / 2, w, h); x.fillStyle = hot ? '#7a4f04' : this.colours(b).main; x.fillRect(-w / 2, h / 2 - (own ? 2.2 : 1.8), w, own ? 2.2 : 1.8); x.fillStyle = hot ? '#2a1c02' : P.body; x.fillText(t, 0, own ? -0.4 : -0.3);
+    if (own) { var fill = just ? 3 : b.run % 3; for (var i = 0; i < 3; i++) { var cx = (i - 1) * 7, on = i < fill; x.beginPath(); x.arc(cx, h / 2 + 6.5, on ? 2.9 : 2.3, 0, TAU); x.fillStyle = on ? GOLD : P.ink === 'dark' ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.22)'; x.fill(); x.lineWidth = 1; x.strokeStyle = P.ink === 'dark' ? rgba(P.body, 0.75) : 'rgba(255,255,255,.85)'; if (on) x.strokeStyle = P.ink === 'dark' ? '#7a4f04' : '#fff6da'; x.stroke(); } }
+    x.restore();
   };
   A.birds = function (x, W, y0, y1) { // the same geese, now flying between us and the course
     if (this.P.night || this.calm) return; var t = this.reduced ? 9 : this.t, gx = mod(t * 17 + 900, W + 1500) - 60, gy = lerp(y0 + (y1 - y0) * 0.42, y0 - 20, clamp(gx / W, -0.3, 1.3)), P = this.P; if (gx > W + 90) return;

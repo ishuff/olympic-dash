@@ -19,7 +19,7 @@
 
 #tgq { font-size: 21px; font-weight: 600; line-height: 1.2; text-wrap: pretty; outline: none; } #tgq.long { font-size: 19px; } #tgchoices { display: grid; gap: 7px; margin-top: 10px; } #tgchoices .choice { min-height: 50px; }
 #tgchoices.two { grid-template-columns: 1fr 1fr; } #tgchoices.two .choice { min-height: 58px; padding: 8px 14px; text-align: center; } #tgchoices.two .choice::after { right: 9px; top: 15px; font-size: 18px; }
-#tgwind { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; margin: 0 0 3px; color: var(--soft); } #tgwind svg { width: 24px; height: 12px; }
+#tgwind, #tghard { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; margin: 0 0 3px; color: var(--soft); } #tgwind svg, #tghard svg { width: 24px; height: 12px; }
 #tgready { min-height: 170px; font-size: 18px; } #tgready b { display: block; font-size: 30px; font-weight: 600; margin-bottom: 4px; }
 #tgnote { position: absolute; left: 14px; right: 14px; top: calc(var(--top) + 78px); width: fit-content; margin: auto; padding: 6px 14px; font-size: 15px; font-weight: 500; text-align: center; color: #15243f; background: #ffe2a3; border-radius: 10px; }
 
@@ -39,3 +39,7 @@
 @media (max-height: 610px) { .mode, #together { min-height: 46px; } #together small, .seg small { display: none; } #together svg { height: 26px; } #tgq, #tgq.long { font-size: 18.5px; } #tgchoices { gap: 6px; margin-top: 8px; } #tgchoices .choice { min-height: 44px; } #tgchoices.two .choice { min-height: 50px; } .seg button { min-height: 44px; } #tg .primary { min-height: 52px; margin-top: 8px; } #tgtime { font-size: 34px; } .medal { width: 48px; height: 48px; } #tgready { min-height: 130px; } #tgpod .p1 .bl { height: 44px; } #tgpod .p2 .bl { height: 34px; } #tgpod .p3 .bl { height: 26px; } #tgrows { max-height: 24vh; } #tgrows li { min-height: 26px; font-size: 17px; } }
 @media (orientation: landscape) and (max-height: 500px) { #modes { grid-template-columns: repeat(4, 1fr); } #together svg { display: none; } #tgchoices { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { #tgcall.go { animation: hold 1.8s both !important; } #tgcountdown.go { animation: hold 1s both !important; } }
+
+/* the soundtrack's button, on every race screen */
+#sound { position: fixed; z-index: 4; left: 4px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: 44px; height: 44px; padding: 11px; color: #fff; background: none; border: 0; filter: drop-shadow(0 0 3px rgba(10, 20, 45, .75)); opacity: .92; }
+#sound svg { display: block; width: 22px; height: 22px; } #sound .cross, #sound.off .waves { display: none; } #sound.off .cross { display: inline; } #sound.off { opacity: .8; }
