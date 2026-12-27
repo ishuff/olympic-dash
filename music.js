@@ -25,7 +25,7 @@
     var c = this.c = ctx, press = c.createDynamicsCompressor(), room = c.createConvolver(), n = Math.floor(c.sampleRate * 2.6), ir = c.createBuffer(2, n, c.sampleRate), i, k, d;
     for (k = 0; k < 2; k++) { d = ir.getChannelData(k); for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
     room.buffer = ir; this.out = c.createGain(); this.dry = c.createGain(); this.wet = c.createGain(); this.wet.gain.value = 0.30; this.dry.connect(press); this.wet.connect(room); room.connect(press);
-    press.threshold.value = -16; press.ratio.value = 5; press.connect(this.out); this.out.connect(c.destination); this.out.gain.value = 0;
+    press.threshold.value = -16; press.ratio.value = 5; this.low = c.createGain(); press.connect(this.low); this.low.connect(this.out); this.out.connect(c.destination); this.tones = []; this.out.gain.value = 0;
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); d = this.noise.getChannelData(0); for (i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   Band.prototype.to = function (g, send, pan) { var x = g; if (pan && this.c.createStereoPanner) { x = this.c.createStereoPanner(); x.pan.value = pan; g.connect(x); } x.connect(this.dry); if (send) { var s = this.c.createGain(); s.gain.value = send; x.connect(s); s.connect(this.wet); } };
@@ -79,8 +79,16 @@
     if (kind === -1) { this.drum(t, 0.34, 74); this.hiss(t, 0.4, 0.07, 'lowpass', 900, 200, 0.2, 0.02); }
   };
 
+  // The start: three short tones and a long one, a second apart, the long one on Go. The same for every race. s: seconds until Go, by the race's own
+  // clock, so all the phones in a room sound together. The music steps back while they sound.
+  Band.prototype.count = function (s) {
+    var self = this, go = this.c.currentTime + s, low = this.low.gain, a = Math.max(this.c.currentTime, go - 3.3); low.cancelScheduledValues(0); low.setValueAtTime(1, a); low.linearRampToValueAtTime(0.16, a + 0.25); low.setValueAtTime(0.16, go + 0.9); low.linearRampToValueAtTime(1, go + 1.8);
+    [[-3, 880, 0.17], [-2, 880, 0.17], [-1, 880, 0.17], [0, 1320, 0.95]].forEach(function (b) { var t = go + b[0], g; if (t < self.c.currentTime + 0.01) return; g = self.env(t, 0.006, 0.34, b[2], 0.05); g.connect(self.out); [[1, 1], [2, 0.16], [3, 0.10]].forEach(function (p) { var o = self.c.createOscillator(), v = self.c.createGain(); v.gain.value = p[1]; o.frequency.value = b[1] * p[0]; o.connect(v); v.connect(g); o.start(t); o.stop(t + b[2] + 0.08); self.tones.push(o); }); });
+  };
+  Band.prototype.hush = function () { this.tones.forEach(function (o) { try { o.stop(); } catch (e) { /* already over */ } }); this.tones = []; this.low.gain.cancelScheduledValues(0); this.low.gain.setValueAtTime(1, this.c.currentTime); };
+
   /* ---------- when to play ---------- */
-  var KIT = window.__od && window.__od.kit, band = null, on = !KIT || KIT.store.get('sound', true) !== false, playing = null, bar = 0, next = 0, seen = 0, quiet = 0, b = document.getElementById('sound');
+  var KIT = window.__od && window.__od.kit, band = null, on = !KIT || KIT.store.get('sound', true) !== false, playing = null, bar = 0, next = 0, seen = 0, quiet = 0, counted = 0, b = document.getElementById('sound');
   function now() {                      // what is on the screen: which world, how much band, and the last answer
     var g = window.__tg && window.__tg.beat && window.__tg.beat(); if (g) return g; var r = window.__od.race(); if (!r || document.getElementById('hud').hidden) return null; var h = r.hits || [], run = 0, i = h.length; while (i && h[i - 1]) { run++; i--; }
     return { world: r.mode === 'all' ? (r.qs[Math.max(0, r.i)].season === 'W' ? 'winter' : 'summer') : r.mode, e: Math.min(3, 1 + (run > 1 ? run - 1 : 0)), n: h.length, kind: h.length ? (h[h.length - 1] ? (run % 3 ? 1 : 2) : -1) : 0 };
@@ -104,11 +112,13 @@
   function tick() {
     var g = now(); b.hidden = !g; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
     var t = band.c.currentTime; if (playing !== g.world) { if (playing) { fade(0, 0.5); playing = null; quiet = t + 0.6; return; } if (t < quiet) return; playing = g.world; bar = 0; next = t + 0.12; seen = g.n; fade(0.8, 0.8); }
+    if (g.start && counted !== g.start.id && g.start.s > 0.05 && g.start.s < 3.7) { counted = g.start.id; band.count(g.start.s); }
+    if (!g.start && counted) { counted = 0; band.hush(); }
     if (g.n !== seen) { if (g.n > seen) band.move(g.kind, g.world, t + 0.02); seen = g.n; } if (next < t) next = t + 0.05; while (next < t + 0.55) next += band.bar(g.world, bar++, next, g.e);
   }
   function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
   window.__music = { Band: Band, now: now, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
-  if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
-  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.c.suspend(); voice(false); } else wake(); });
+  if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
+  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);
 })();
