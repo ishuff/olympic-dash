@@ -65,7 +65,7 @@
   // Easy, medium or hard, in science only. The race asks for a level from 1 to 3 and medium gives it. Easy asks for the questions marked easy (rank 0), with an
   // ordinary level 1 where the climb would reach 3. Hard goes a step up or more.
   function rank(q) { return q.easy ? 0 : q.level; }
-  function tune(lv) { var r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 ? 1 : 0) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
+  function tune(lv, r) { if (r === undefined) r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 ? 1 : 0) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
   // The line above the title: name a category and the title makes room for it, or '' to close it.
   function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
   function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; if (b.hidden) $('labtip').hidden = true; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Science mode, ' + SCIENCE[lab] : 'Science mode, off'); b.setAttribute('data-level', cur() === sci ? lab : 0);
@@ -333,7 +333,8 @@
   // Tap for the next level, hold to turn it off. A small tip beside the flask says so for a few seconds.
   function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); var h = $('title'), home = stage.classList.contains('athome');   // on the start screen it waits below the title, which is moving
     t.style.right = home ? '14px' : ''; t.style.top = home ? Math.max(104, h.offsetTop + h.offsetHeight - $('cat').offsetHeight + 29) + 'px' : ''; t.hidden = false; clearTimeout(labTip.t); labTip.t = setTimeout(function () { t.hidden = true; }, ms || 3200); }
-  function labSet(v) { lab = v; store.set('lab', lab); labShow(); labTip(); }
+  function labTo(v) { lab = v; store.set('lab', lab); labShow(); }
+  function labSet(v) { labTo(v); labTip(); if (window.__od.onlab) window.__od.onlab(v); }
   (function (b) {
     var timer = 0, held = false, stop = function () { clearTimeout(timer); };
     b.onpointerdown = function (e) { held = false; stop(); if (lab && !e.button) timer = setTimeout(function () { held = true; labSet(0); }, 550); };
@@ -357,7 +358,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, labTo: labTo, level: function () { return cur() === sci ? lab : 0; }, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();
