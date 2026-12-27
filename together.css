@@ -55,5 +55,5 @@
 
 /* the soundtrack's button, on every race screen */
 #sound { position: fixed; z-index: 4; left: 4px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: 44px; height: 44px; padding: 11px; color: #fff; background: none; border: 0; filter: drop-shadow(0 0 3px rgba(10, 20, 45, .75)); opacity: .92; }
-#lab { position: fixed; z-index: 4; right: 4px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: 44px; height: 44px; padding: 10px; color: #fff; background: none; border: 0; filter: drop-shadow(0 0 3px rgba(10, 20, 45, .75)); opacity: .72; } #lab svg { display: block; width: 24px; height: 24px; } #lab[aria-pressed=true] { opacity: 1; } #lab[aria-pressed=true] .flame { fill: #ffb43a; stroke: #ffe9b8; }
+#lab { position: fixed; z-index: 4; right: 4px; top: calc(env(safe-area-inset-top, 0px) + 58px); width: 44px; height: 44px; padding: 10px; color: #fff; background: none; border: 0; filter: drop-shadow(0 0 3px rgba(10, 20, 45, .75)); opacity: .72; } #lab svg { display: block; width: 24px; height: 24px; } #lab[aria-pressed=true] { opacity: 1; } #lab .fizz { display: none; } #lab[aria-pressed=true] .fizz { display: inline; } #lab[aria-pressed=true] .mix { fill: #17b890; }
 #sound svg { display: block; width: 22px; height: 22px; } #sound .cross, #sound.off .waves { display: none; } #sound.off .cross { display: inline; } #sound.off { opacity: .8; }
