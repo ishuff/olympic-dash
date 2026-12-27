@@ -28,7 +28,7 @@
 
   /* ---------- talking to the room: one request at a time ---------- */
   function post(body) {
-    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 12000), t1 = clock(), opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }; if (ctl) opt.signal = ctl.signal;
+    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 12000), t1 = clock(); if (KIT.group()) body = Object.assign({}, body, { g: KIT.group() }); var opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }; if (ctl) opt.signal = ctl.signal;
     return fetch(ROOM, opt).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) {
       clearTimeout(t); if (!d || (d.ok && !d.phase)) throw 0; var t2 = clock();
       if (d.now && t2 - t1 < rtt) { rtt = t2 - t1; off = d.now - (t1 + t2) / 2; if (race && T() < 0) { race.off = off; keep(); } }   // the quickest reply tells the time best
@@ -51,6 +51,7 @@
   }
   function take(d, body) {
     if (!d.ok) {
+      if (d.error === 'room') { close(); KIT.lost(); return; }
       if (d.error === 'full') { mode = 'full'; paint(); } else if (d.error === 'name') { close(); KIT.toast('That name did not work. Try another.'); }
       else if (body.room === 'start' || body.room === 'world') after(700, function () { if (mode === 'lobby') act(body); }); return;
     }
@@ -220,6 +221,7 @@
 
   // for music.js: which season, how much of the band, and the last answer
   function beat() { if (mode === 'off') return null; var n = race ? race.ev.length + race.sh.length : 0, gun = race && race.sh.length && (!race.ev.length || Pace.shot(race.sh[race.sh.length - 1]).t > Math.abs(race.ev[race.ev.length - 1])) ? Pace.shot(race.sh[race.sh.length - 1]) : null, g = race ? race.me.plan.seg[race.me.plan.seg.length - 1] : null; return { start: mode === 'race' && T() < 4000 ? { id: race.id, s: -T() / 1000 / K } : null, world: look(world), e: mode !== 'race' || T() < 0 ? 0 : g.run > 2 ? 3 : g.run > 1 ? 2 : 1, n: n, kind: gun ? gun.hit ? 4 : 5 : n ? g.push : 0 }; }
+  window.__od.leaveRoom = function () { if (mode !== 'off') close(); };
   window.__tg = { beat: beat, catchUp: function (v) { if (v !== undefined && local) CATCH_UP = v; return CATCH_UP; }, level: nextLevel, view: function () { return view; }, ask: function () { return ask; }, range: function () { return range; }, fire: function (c) { if (local) fired(c); },        // for testing
     snap: function () { return { mode: mode, me: me, t: T(), world: world, sky: sky, room: room.length, startAt: race && race.startAt, now: now(), off: off, lane: race && race.me.lane, ev: race && race.ev, sh: race && race.sh, gun: !!(range && range.on), spot: race && Pace.spot(race.me.plan, T()), done: race && race.done, F: race && race.me.F, boats: race && race.boats.map(function (b) { return { id: b.id, n: b.name, lane: b.lane, d: b.shown, ev: b.ev.length, sh: b.sh.length, run: b.plan.seg[b.plan.seg.length - 1].run, F: b.F, fin: finished(b, T()), away: b.away, left: b.left }; }) }; } };
 })();

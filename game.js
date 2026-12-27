@@ -19,6 +19,15 @@
   var player = store.get('name', ''), boards = store.get('boards', null), bank = [], race = null, tabMode = 'all', screen = 'home', seenBoard = false;
   if (typeof player !== 'string') player = '';
 
+  /* ---------- rooms ----------
+     Each family has its own: the ten letters after the # in its link. A link opens that room and the phone remembers it. A phone that played before there
+     were rooms (it has a name, no room) asks the scoreboard once which is its family's. Anyone else begins by making a room. */
+  var linked = function () { var h = /^#([a-z0-9]{10})$/i.exec(location.hash); return h ? h[1].toLowerCase() : ''; }, group = store.get('group', ''), had = group, old = false, moved = false;
+  if (typeof group !== 'string') group = had = '';
+  if (linked() && linked() !== group) { moved = !!had; group = linked(); if (had) { boards = null; store.set('boards', null); store.set('room', null); } }
+  function enterRoom(g) { group = g; old = false; store.set('group', g); try { history.replaceState(null, '', location.pathname + location.search + '#' + g); } catch (e) { /* the phone still remembers it */ } }
+  if (group) enterRoom(group); else old = !!(player || store.get('id', '') || store.get('pb', null));
+
   var scene = new Scene($('scene'), { reduced: reduced });
   window.__od = { scene: scene, race: function () { return race; } };       // for testing
 
@@ -88,10 +97,11 @@
   /* ---------- standings: only real results, kept on the phone until they arrive ---------- */
   function call(body) {
     var ctl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctl) ctl.abort(); }, 20000);
-    var opt = body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : { cache: 'no-store' };
+    var to = body && body.g || group, msg = Object.assign({}, body || { see: true }); if (to && !msg.make) msg.g = to;
+    var opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(msg) };
     if (ctl) opt.signal = ctl.signal;
     return fetch(BOARD, opt).then(function (r) { if (!r.ok) throw new Error('offline'); return r.json(); }).then(function (d) {
-      clearTimeout(timer); if (d && d.boards) { boards = d.boards; seenBoard = true; store.set('boards', boards); drawLeads(); if (!$('board').hidden) drawBoard(); } return d;
+      clearTimeout(timer); if (d && d.g && (msg.make || old)) { enterRoom(d.g); to = group; } if (d && d.error === 'room' && to === group) { gate(old ? 'make' : 'lost'); old = false; } if (d && d.boards && to === group) { boards = d.boards; seenBoard = true; store.set('boards', boards); drawLeads(); if (!$('board').hidden) drawBoard(); } return d;
     }, function (e) { clearTimeout(timer); throw e; });
   }
   var sending = null;
@@ -107,7 +117,7 @@
     sending = step().catch(function () { return false; }).then(function (ok) { sending = null; return ok; });
     return sending;
   }
-  function refresh() { return (store.get('unsent', []).length ? flush() : call()).catch(function () { return false; }); }
+  function refresh() { if (!group && !old) return Promise.resolve(false); if (old) return call({ mine: true }).then(function (d) { return d && d.ok ? flush() : false; }, function () { return false; }); return (store.get('unsent', []).length ? flush() : call()).catch(function () { return false; }); }
 
   function drawLeads() {
     document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append('Leader', el('b', '', r.n + ', ' + m(r.s))); } });
@@ -142,8 +152,8 @@
 
   /* ---------- screens ---------- */
   function show(id) {
-    screen = id; ['home', 'ask', 'told', 'result'].forEach(function (s) { $(s).hidden = s !== id; });
-    stage.classList.toggle('athome', id === 'home'); $('hud').hidden = id === 'home' || id === 'result'; layout();
+    screen = id; ['home', 'ask', 'told', 'result', 'gate'].forEach(function (s) { $(s).hidden = s !== id; });
+    stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
   }
   function layout(now) { // the landscape takes whatever height the words leave
     scene.resize(); var H = scene.H || 664, p = $('panel').offsetHeight, room = scene.world === 'winter' ? 46 : 40;
@@ -223,7 +233,7 @@
     var pips = $('pips'); pips.textContent = ''; race.hits.forEach(function (h) { pips.append(el('i', h ? 'hit' : '')); });
     var lead = record && race.prev ? 'Personal best, up ' + m(score - race.prev) + '. ' : record && score ? 'Your first mark in this race. ' : race.prev ? 'Your best is ' + m(race.prev) + '. ' : '';
     var st = $('standing'); st.textContent = lead + 'Sending your result\u2026'; show('result');
-    var q = store.get('unsent', []); q.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: player, mode: race.mode, score: score, right: race.right, splits: race.splits }); store.set('unsent', q.slice(-40));
+    var q = store.get('unsent', []); q.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: player, mode: race.mode, score: score, right: race.right, splits: race.splits, g: group || undefined }); store.set('unsent', q.slice(-40));
     var who = player; flush().then(function (ok) {
       if (race !== r || screen !== 'result') return; st.textContent = '';
       if (!ok) { st.textContent = lead + 'No connection just now: your result is saved here and will be sent next time.'; layout(); return; }
@@ -235,9 +245,25 @@
     });
   }
   function home(clear) { fadeThrough(function () { race = null; if (clear) { player = ''; store.set('name', ''); } scene.reset(); drawPlayer(); drawLeads(); show('home'); layout(true); refresh(); }); }
+  // The room screen: make one, invite people to it, or say that a link does not work.
+  var GATE = {
+    make: ['Make a room for your family', 'You get a private link to send them. Only people with that link can join your races and see your standings.', 'Were you sent a link? Open that one instead.'],
+    lost: ['This room link does not work', 'Check the link with whoever sent it, or make a room of your own.', ''],
+    made: ['Your room is ready', 'Send the link to your family. Everyone who opens it is in your room, with your own standings.', ''],
+    invite: ['Invite your family', 'Anyone with this link joins your races and your standings. For friends, send the game and they get a room of their own.', '']
+  }, touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  function gate(kind) {
+    var w = GATE[kind], ready_ = kind === 'made' || kind === 'invite'; if (kind === 'lost' && window.__od.away && window.__od.leaveRoom) window.__od.leaveRoom(); race = null; $('board').hidden = true;
+    $('gateh').textContent = w[0]; $('gatep').textContent = w[1]; $('gatehint').textContent = w[2]; $('gatehint').hidden = !w[2]; $('gatemake').hidden = ready_; $('gateshare').hidden = !ready_; $('gatefriend').hidden = kind !== 'invite'; $('gateplay').textContent = kind === 'made' ? 'Start playing' : 'Back';
+    $('gatetext').textContent = touch ? 'Share by text' : 'Copy the link'; $('gatetext').href = touch ? 'sms:?&body=' + encodeURIComponent(INVITE + ' ' + link()) : link(); $('gateother').textContent = touch ? 'Another way' : 'Share'; show('gate'); layout(true);
+  }
+  var INVITE = 'Olympic Dash: a trivia race for our family. This link opens our room.';
+  function link() { return location.origin + location.pathname + (group ? '#' + group : ''); }
+  function make() { var b = $('gatemake'); if (b.disabled) return; b.disabled = true; b.textContent = 'Making your room\u2026'; call({ make: true }).then(function (d) { if (!d || !d.ok) throw d; store.set('room', null); gate('made'); }).catch(function (d) { toast(d && d.error === 'no more rooms' ? 'No new rooms just now. Try again in an hour.' : 'No connection just now. Try again.'); }).then(function () { b.disabled = false; b.textContent = 'Make our room'; }); }
+  function send(text, url) { if (navigator.share) navigator.share({ title: 'Olympic Dash', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(text + ' ' + url, url); }); else copy(text + ' ' + url, url); }
   function share() {
-    var url = location.origin + location.pathname, s = race && race.done ? 'I went ' + Math.round(race.score) + ' m in Olympic Dash (' + MODE[race.mode] + '). Can you beat me?' : 'Olympic Dash: seven questions, one race. Come and play.';
-    if (navigator.share) { navigator.share({ title: 'Olympic Dash', text: s, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(s + ' ' + url, url); }); } else copy(s + ' ' + url, url);
+    var url = link(), s = race && race.done ? 'I went ' + Math.round(race.score) + ' m in Olympic Dash (' + MODE[race.mode] + '). Can you beat me?' : 'Olympic Dash: seven questions, one race. Come and play.';
+    send(s, url);
   }
   function copy(text, url) {
     var old = function () { var a = el('textarea'); a.value = text; a.style.cssText = 'position:fixed;top:0;opacity:0;font-size:16px'; document.body.append(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); toast(ok ? 'Link copied' : url, !ok); };
@@ -256,8 +282,11 @@
   $('board').addEventListener('click', function (e) { if (e.target === $('board')) $('board').hidden = true; });
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tabMode = b.dataset.mode; drawBoard(); note(true); }; });
   document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(b.dataset.tab); }; });
-  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { if (group) gate('invite'); else refresh().then(function () { if (group) gate('invite'); else toast('No connection just now. Try again.'); }); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
+  $('gatemake').onclick = make; $('gateplay').onclick = function () { drawPlayer(); drawLeads(); show('home'); layout(true); }; $('gateother').onclick = function () { send(INVITE, link()); };
+  $('gatetext').onclick = function (e) { if (!touch) { e.preventDefault(); copy(INVITE + ' ' + link(), link()); } }; $('gatefriend').onclick = function () { send('Olympic Dash: a trivia race for families. Open this to make a private room for yours.', location.origin + location.pathname); };
+  window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
   if (window.ResizeObserver) new ResizeObserver(function () { layout(); }).observe($('panel'));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { layout(); });
@@ -270,6 +299,6 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: function () { return bank; }, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, reduced: reduced };   // for together.js
-  drawPlayer(); drawLeads(); show('home'); layout(true); requestAnimationFrame(loop); refresh();
+  window.__od.kit = { board: BOARD, ready: ready, bank: function () { return bank; }, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); refresh(); if (moved) toast('This is another family\u2019s room. Open your own link to go back.', true);
 })();
