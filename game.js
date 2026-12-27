@@ -77,7 +77,8 @@
   function look() { return fetch('questions.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, bank); window.__od.count = bank.length; }); }
   function lookSci() { return fetch('science.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, sci); window.__od.science = sci.length; labShow(); }).catch(function () { /* none yet, or no connection: the button stays away */ }); }
   var ready = look().then(function () { return lab ? lookSci() : (lookSci(), null); }), looked = Date.now();
-  setInterval(function () { if (document.hidden || Date.now() - looked < 150000) return; looked = Date.now(); look().catch(function () { /* next time */ }); lookSci(); }, 5000);
+  function fetchAll() { looked = Date.now(); look().catch(function () { /* next time */ }); lookSci(); }
+  setInterval(function () { if (!document.hidden && Date.now() - looked >= 150000) fetchAll(); }, 5000);
   // How stale each question is on this phone. New ones first, in any order. Once a level has all been seen, any of the half seen longest ago may
   // come back, drawn at random: always taking the single oldest would replay the whole level in the same order.
   function stale(seen) {
@@ -359,7 +360,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, labTo: labTo, level: function () { return cur() === sci ? lab : 0; }, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { return [bank.length, sci.length >= ENOUGH ? sci.length : 0]; }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, lab: labShow, labTo: labTo, level: function () { return cur() === sci ? lab : 0; }, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

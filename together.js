@@ -24,7 +24,7 @@
   var T = function () { return race ? now() - race.startAt : 0; };
   var time = function (ms) { var t = Math.floor(ms / 100); return Math.floor(t / 600) + ':' + ('0' + Math.floor(t / 10) % 60).slice(-2) + '.' + t % 10; };
   var metres = function (d) { return Math.floor(d).toLocaleString('en-CA') + '\u00a0m'; };
-  function keep() { store.set('room', mode === 'off' ? null : race ? { race: { id: race.id, world: race.world, startAt: race.startAt, off: race.off, lanes: race.lanes, ev: race.ev, sh: race.sh, dial: race.dial, done: race.done, same: race.same, used: race.used, q: ask ? ask.q.id : null, cut: race.cut } } : { lobby: clock() }); }
+  function keep() { store.set('room', mode === 'off' ? null : race ? { race: { id: race.id, world: race.world, startAt: race.startAt, off: race.off, lanes: race.lanes, ev: race.ev, sh: race.sh, dial: race.dial, done: race.done, same: race.same, pool: race.pool, used: race.used, q: ask ? ask.q.id : null, cut: race.cut } } : { lobby: clock() }); }
 
   /* ---------- talking to the room: one request at a time ---------- */
   function post(body) {
@@ -39,7 +39,7 @@
   function want() {
     if (queue.length) return queue.shift();
     if (mode === 'lobby') return { room: 'row', id: me, race: 0, ev: [], done: 0 };
-    if (mode === 'joining' || mode === 'full') return { room: 'join', id: me, name: KIT.player(), world: world, lv: KIT.level() };
+    if (mode === 'joining' || mode === 'full') return { room: 'join', id: me, name: KIT.player(), world: world, lv: KIT.level(), q: KIT.counts() };
     if (mode === 'wait') return { room: 'look' };
     if ((mode === 'race' || mode === 'done') && !race.cut) return { room: 'row', id: me, race: race.id, ev: race.ev, sh: race.sh, done: race.done };
     return null;
@@ -97,7 +97,7 @@
 
   /* ---------- in and out ---------- */
   function open() { root.hidden = false; window.__od.away = true; if (!view) view = new Above($('above'), { reduced: KIT.reduced }); last = performance.now(); awake(); if (!open.on) { open.on = true; requestAnimationFrame(loop); } }
-  function enter() { if (!KIT.takeName()) return; $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }); }
+  function enter() { if (!KIT.takeName()) return; KIT.fetch(); $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }); }
   function close() { mode = 'off'; race = null; ask = null; queue = []; crew = []; wish = {}; $('tgtags').hidden = $('tgtip').hidden = true; keep(); root.hidden = true; KIT.lab(true); $('tgquit').hidden = true; window.__od.away = false; if (lock) { try { lock.release(); } catch (e) { /* already gone */ } lock = null; } }
   function leave() { var cut = race && race.cut; KIT.fade(function () { close(); if (!cut) act({ room: 'leave', id: me }); }); }
   function again() { KIT.fade(function () { race = null; ask = null; room = []; crew = []; wish = {}; mode = 'joining'; view.clear(); keep(); paint(); pull(); }); }
@@ -105,7 +105,7 @@
 
   /* ---------- the race ---------- */
   function begin(d) {
-    race = { id: d.id, world: d.world, startAt: d.startAt, same: !!d.same, off: off, lanes: d.players.map(function (p) { return { id: p.id, n: p.n }; }), ev: [], sh: [], done: 0, used: [], cut: false }; setup(); question.first = false; mode = 'race'; news(d); keep(); paint();
+    race = { id: d.id, world: d.world, startAt: d.startAt, same: !!d.same, pool: d.pool || null, off: off, lanes: d.players.map(function (p) { return { id: p.id, n: p.n }; }), ev: [], sh: [], done: 0, used: [], cut: false }; setup(); question.first = false; mode = 'race'; news(d); keep(); paint();
   }
   function setup() { window.__od.tab = 'together';
     if (!race.sh) race.sh = []; if (range) range.on = false; world = race.world; sky = race.id % 3; race.metres = Pace.WORLDS[world].metres; race.V = race.metres / Pace.WORLDS[world].limit;
@@ -132,10 +132,12 @@
   function nextLevel(i, run, gap, w) { return Pace.level(i, run, gap, CATCH_UP ? TAILWIND[w || world] : null); }
   /* The same questions for everyone: no dice and nothing about this phone or how its race is going, only the race, the place in the list and the level. So
      everybody on one level meets the same questions in the same order (the answers still sit in different places). A quarter of the questions is favoured
-     in turn, so that one race does not repeat the one before. */
+     in turn, so that one race does not repeat the one before. Phones may hold different versions of the collection, so a race keeps to the part they
+     all had when it started (race.pool, from Room.js). That works because questions are only ever added at the end; publish.py checks it. */
+  function common() { var all = KIT.bank(), n = race.pool ? race.pool[KIT.level() ? 1 : 0] : 0; return n ? all.slice(0, n) : all; }
   function hash(s) { var h = 2166136261, i; for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
   function pickSame() {
-    bank = KIT.bank(); var i = race.used.length, seed = race.id + '|' + race.startAt + '|', lv = Pace.level(i, 0, 0, null), want = KIT.tune(lv, hash(seed + i)), se = look(race.world) === 'winter' ? 'W' : 'S', by = {}, topics = {}, answers = {}, best = null, bc = Infinity;
+    bank = common(); var i = race.used.length, seed = race.id + '|' + race.startAt + '|', lv = Pace.level(i, 0, 0, null), want = KIT.tune(lv, hash(seed + i)), se = look(race.world) === 'winter' ? 'W' : 'S', by = {}, topics = {}, answers = {}, best = null, bc = Infinity;
     bank.forEach(function (q) { by[q.id] = q; }); race.used.slice(-14).forEach(function (id) { if (by[id]) { topics[by[id].topic] = 1; answers[by[id].a[0]] = 1; } });
     bank.forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(KIT.rank(q) - want) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (Math.floor(hash('quarter' + q.id) * 4) === race.id % 4 ? 0 : 50) + hash(seed + q.id); if (c < bc) { bc = c; best = q; } });
     if (!best) { race.used = []; return pickSame(); }
