@@ -12,20 +12,17 @@
   function hash(s) { var h = 2166136261, i; s = String(s); for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
 
   /* ---------- the marks, in tenths, so that nothing is ever rounded ----------
-     Everybody starts with 10.0. Each right answer adds 1.0, up to 10. Then up to 8.0 for how close you came to the best of the group, losing 0.8 for each
-     answer you were behind. Then up to 2.0 for the landing. That is 50, 40 and 10 parts in a hundred of what can be won, and the most is 30.0.
-     So one more right answer is always worth 1.8, in every round and every group, and that is more than any landing can win or lose.
-     In a hard round, when even the best missed some, everybody's mark is lifted by the same amount. How fast you answer counts for nothing. */
-  var START = 100, EACH = 10, CLOSE = 80, BEHIND = 8, LAND = [20, 18, 16, 13, 9, 4];
-  function mark(right, best, grade) { return START + EACH * right + CLOSE - BEHIND * (best - right) + LAND[grade]; }
-  // three cards that add up to the mark exactly. The same mark always gets the same three cards.
-  function cards(total) { var b = Math.floor(total / 3), r = total - 3 * b, d = b > 97 ? [0, 0, 0] : [[1, -1, 0], [-1, 0, 1], [0, 2, -2], [-2, 1, 1], [1, 1, -2], [0, -1, 1]][b % 6]; return [0, 1, 2].map(function (i) { return b + d[i] + (i < r ? 1 : 0); }); }
+     The mark is the right answers, out of ten, less what the judges take off for the landing. Nothing for a perfect one; at the worst nine tenths, so in a round no landing ever makes up for
+     a right answer. That is the whole sum, and it is done in front of everybody: 9, and 0.3 off, is 8.7. How the others did, and how fast you answer, count for nothing.
+     Three judges take it off between them. OFF: what each takes, for each landing. */
+  var EACH = 10, OFF = [[0, 0, 0], [0, 1, 0], [1, 1, 1], [2, 1, 2], [2, 3, 2], [3, 3, 3]];
+  function cards(right, grade) { return right ? OFF[grade] : OFF[0]; }                 // with nothing right there is nothing to take from
+  function mark(right, grade) { var c = cards(right, grade); return EACH * right - c[0] - c[1] - c[2]; }
 
-  // Which jump: by the same sum, without the landing (0 to 90). The last line is only for ten out of ten.
-  function form(right, best) { return 5 * right + 40 - 4 * (best - right); }
-  function tier(right, best) { var T = SPORT.TIERS, f = form(right, best), i = T.length - 1; while (T[i][0] > f) i--; return i; }
+  // Which jump: by the right answers alone, nine for each. The last line is only for ten out of ten. How high it goes is the sport's own, and by the same number (plan.right)
+  function tier(right) { var T = SPORT.TIERS, i = T.length - 1; while (T[i][0] > 9 * right) i--; return i; }
   // people who do equally well are given different jumps of the same worth for as long as there are some, and a different one again next round
-  function trick(ev, r, p) { var b = best(ev, r), of = function (q) { return tier(ev.right[r][q.id] || 0, b); }, mine = of(p), same = ev.people.filter(function (q) { return of(q) === mine; }), L = SPORT.TIERS[mine][1]; return L[(Math.floor(hash(ev.seed + 'line' + mine) * L.length) + r + same.indexOf(p)) % L.length]; }
+  function trick(ev, r, p) { var of = function (q) { return tier(ev.right[r][q.id] || 0); }, mine = of(p), same = ev.people.filter(function (q) { return of(q) === mine; }), L = SPORT.TIERS[mine][1]; return L[(Math.floor(hash(ev.seed + 'line' + mine) * L.length) + r + same.indexOf(p)) % L.length]; }
 
   /* ---------- the questions: ten each round, the same for everybody on the same level ----------
      kit: rank and tune, from the game. used: ids already asked in this event. */
@@ -40,8 +37,9 @@
   }
 
   /* ---------- the running order and the standings ---------- */
-  function best(ev, r) { return Math.max.apply(null, ev.people.map(function (p) { return ev.right[r][p.id] || 0; })); }
-  function result(ev, r, p) { var n = ev.right[r][p.id] || 0, b = best(ev, r), g = SPORT.grade(verdict(ev, r, p)); return { right: n, best: b, grade: g, mark: mark(n, b, g), trick: trick(ev, r, p) }; }
+  // the highest so far in this round, before turn i: whose, and how high. Everybody who shares it is named
+  function highest(S, i) { var L = S.slots.slice(0, i), top = Math.max.apply(null, L.map(function (q) { return q.right; })); L = L.filter(function (q) { return q.right === top; }); return L.length ? { right: top, high: L[0].jump.high, by: L.map(function (q) { return q.p; }) } : null; }
+  function result(ev, r, p) { var n = ev.right[r][p.id] || 0, g = SPORT.grade(verdict(ev, r, p)); return { right: n, grade: g, off: cards(n, g), mark: mark(n, g), trick: trick(ev, r, p) }; }
   // How the landing counts. No tap is a late landing: on one phone at once, between phones when their phone has said so (null). Between phones, no word at all counts as the plain
   // clean landing everybody saw. What the scoreboard has written down always counts, however late it comes.
   function verdict(ev, r, p) { var e = ev.tap[r][p.id]; return e === undefined ? ev.shared ? SPORT.QUIET : null : e; }
@@ -56,39 +54,40 @@
   function order(ev, r) { return r ? table(ev, r - 1, ids(ev)).reverse().map(function (o) { return o.p; }) : ev.people.slice().sort(function (a, b) { return draw(ev, a) - draw(ev, b); }); }
 
   /* ---------- seeing it again ----------
-     The sport says what mattered in a jump, best first. The short replay is the first of those, held for the time the judges need anyway; it never adds any.
+     The sport says what mattered in a jump, best first. The short replay is the first of those, in a small print beside the number they got right.
      The full one, only when somebody asks, is the best two, in the order they happened, given 6 to 8.5 seconds.
-     Chosen as an editor would: a tumble, a hand in the snow, a near thing, a perfect landing, a spectacular twist. An ordinary jump passes without one, and so
-     does a third of the same kind running. The more people, the rarer it has to be. */
-  var WORTH = [2.9, 3.9];                // how remarkable a moment must be, with four people or fewer, and with eight
-  function brief(j, room, n, before) {
-    var m = SPORT.moments(j)[0], bar = lerp(WORTH[0], WORTH[1], clamp((n - 4) / 4, 0, 1)); if (before[0] === m.what && before[1] === m.what) return []; if (m.weight < bar) return []; m = Object.assign({}, m); var over = (m.long - room) * m.rate;
+     Chosen as an editor would: a tumble, a hand in the snow, a near thing, a perfect landing, a spectacular twist. */
+  function brief(j, room) {
+    var L = SPORT.moments(j), m = Object.assign({}, L.filter(function (q) { return q.what !== 'whole' && !(SPORT.seen && q.view === SPORT.seen); })[0] || L[0]);        // everybody has just seen the whole of it, and in a small print it would be a speck. Nor the view the landing itself was just shown from (SPORT.seen)
+    var over = (m.long - room) * m.rate;
     if (over > 0) { m.from += over * m.mid; m.to -= over * (1 - m.mid); } else m.rate = Math.max(0.5, (m.to - m.from) / room); m.long = (m.to - m.from) / m.rate; return run([m]);
   }
-  function full(j) { var L = SPORT.moments(j).slice(0, 2), t = 0, k; L.forEach(function (m) { t += m.long; }); k = clamp(t, 6, 8.5) / t; L.forEach(function (m) { var r = clamp(m.rate / k, 0.45, 1); m.long = (m.to - m.from) / r; m.rate = r; }); return run(L.sort(function (a, b) { return a.from - b.from; })); }
+  function full(j) { var L = SPORT.moments(j), t = 0, k; L = [L[0]].concat(L.filter(function (m, i) { return i && (!m.view || m.view !== L[0].view); }).slice(0, 1));        // the best, and the best from another place
+    L.forEach(function (m) { t += m.long; }); k = clamp(t, 6, 8.5) / t; L.forEach(function (m) { var r = clamp(m.rate / k, 0.45, 1); m.long = (m.to - m.from) / r; m.rate = r; }); return run(L.sort(function (a, b) { return a.from - b.from; })); }
   if (SPORT.pace) { var ours = pace; pace = function (n, lead) { return SPORT.pace(ours(n, lead), n); }; }        // a sport may need pauses of its own (pace, below)
   function run(L) { var t = 0; L.forEach(function (m) { m.at = t; t += m.long; }); L.long = t; return L; }
   function cut(L, t) { if (!L.length || t < 0 || t >= L.long) return null; var i = L.length - 1; while (L[i].at > t) i--; return { m: L[i], i: i, t: L[i].from + (t - L[i].at) * L[i].rate, u: (t - L[i].at) / L[i].long }; }
 
   /* ---------- the programme: what is on, and since when. Seconds ----------
      More people, a quicker pace: the pauses give way, never the jump itself. No landing changes how long anything takes; only asking for a replay does.
-     hush: poised, before the push. coast: after the snow, live. think: the judges; show: the judges when there is a short replay to fill the time. Then the cards, one by one, and a moment to read them.
+     hush: poised, before the push. coast: after the snow, live. show: how many they got right, large, and beside it the short replay. think: the same small print turns to the judges. Then their cards, one by one, each taking its
+     part off the number, and a moment to read it.
      A landing is two moments. The touch: the skis meet the snow, on every phone at once, and a cloud goes up. The reveal: VEIL seconds later, one cut to a camera lower on the hill, and they
      come out of it. The tap goes round to the other phones behind the snow. Nobody is ahead of anybody, and nothing before the cut says how it went. For that long the jump's own clock
      stands still, so whatever is measured in the jump's own seconds (the replays, the snow, the landing itself) knows nothing of the wait.
      The same for everybody and for every jump, practice included. VEIL is one number, and the scoreboard sends it.
      A sport says in jump.aim when the tap is due, if that is not the touch itself. What passes between the two is part of the pause: the clock stands still only for the rest of it, if any. */
   var VEIL = 1.7, ASKBY = 1.3, ENCORES = 3;        // a replay fits in the turn if it was asked for this long before the end of it; and how many may wait for the end of the round
-  function pace(n, veil) { var k = clamp((n - 4) / 4, 0, 1); return { ready: 3.6, gather: lerp(7, 6, k), hush: lerp(1.15, 0.9, k), veil: veil || VEIL, coast: 1.3, think: lerp(1.2, 0.75, k), show: 1.9, gap: 0.22, read: 1.25, table: lerp(5.5, 6.5, k) }; }
+  function pace(n, veil) { var k = clamp((n - 4) / 4, 0, 1); return { ready: 3.6, gather: lerp(7, 6, k), hush: lerp(1.15, 0.9, k), veil: veil || VEIL, coast: 0.7, show: lerp(1.9, 1.6, k), think: lerp(0.6, 0.5, k), gap: 0.25, read: 1.25, table: lerp(5.5, 6.5, k) }; }
   function round(ev, r) {                              // laid out once the round's answers are in, and again whenever a landing or a request arrives
     var key = '', i; for (i = 0; i <= r; i++) key += JSON.stringify([ev.go[i], ev.right[i], ev.tap[i], ev.again[i]]); var old = (ev.shows = ev.shows || [])[r]; if (old && old.key === key) return old;
-    var n = ev.people.length, P = pace(n, ev.veil), t = P.gather, S = ev.shows[r] = { key: key, pace: P, order: order(ev, r), slots: [], encore: [] }, before = [], late = [];
+    var n = ev.people.length, P = pace(n, ev.veil), t = P.gather, S = ev.shows[r] = { key: key, pace: P, order: order(ev, r), slots: [], encore: [] }, late = [];
     S.order.forEach(function (p, i) {
-      var had = old && old.slots.filter(function (q) { return q.p.id === p.id; })[0], what = trick(ev, r, p), got = ev.right[r][p.id] || 0, j = had && had.trick === what && had.right === got ? had.jump : new SPORT.Jump({ trick: what, right: got, seed: Math.floor(hash(ev.seed + r + p.id) * 1e6), wait: P.hush });
-      var e = ev.tap[r][p.id], ask = ev.again[r][p.id], q = { p: p, i: i, from: t, jump: j, trick: what, right: got, again: null };
+      var had = old && old.slots.filter(function (q) { return q.p.id === p.id; })[0], what = trick(ev, r, p), right = ev.right[r][p.id] || 0, j = had && had.trick === what && had.right === right ? had.jump : new SPORT.Jump({ trick: what, right: right, seed: Math.floor(hash(ev.seed + r + p.id) * 1e6), wait: P.hush });
+      var e = ev.tap[r][p.id], ask = ev.again[r][p.id], q = { p: p, i: i, from: t, jump: j, trick: what, right: right, again: null };
       j.quiet = !!ev.shared && e === undefined; if (typeof e === 'number') { if (!(j.told && j.err === e)) j.land(e); } else if (j.told) { j.told = false; j.err = null; j.snow = null; }
-      q.brief = e !== undefined ? brief(j, P.show - 0.1, n, before) : []; before = [q.brief.length ? q.brief[0].what : '', before[0]];
-      q.aim = j.aim === undefined ? j.touch : j.aim; q.veil = Math.max(0, P.veil - (j.touch - q.aim)); q.shown = j.touch + q.veil; q.cards = q.shown + P.coast + (q.brief.length ? P.show : P.think); q.plain = q.long = q.cards + 2 * P.gap + 0.4 + P.read; q.askBy = ev.shared ? q.plain - (i < n - 1 ? ASKBY : 0.8) : q.plain - 0.05;
+      q.brief = brief(j, P.show - 0.05);
+      q.aim = j.aim === undefined ? j.touch : j.aim; q.veil = Math.max(0, P.veil - (j.touch - q.aim)); q.shown = j.touch + q.veil; q.cards = q.shown + P.coast + P.show + P.think; q.plain = q.long = q.cards + 2 * P.gap + 0.4 + P.read; q.askBy = ev.shared ? q.plain - (i < n - 1 ? ASKBY : 0.8) : q.plain - 0.05;
       if (ask !== undefined) { if (ask <= ev.go[r] + (t + q.askBy) * 1000) { q.again = full(j); q.askAt = q.plain; q.over = q.askAt + q.again.long; q.long = q.over + 0.4; } else late.push([ask, q]); } S.slots.push(q); t += q.long;
     });
     late.sort(function (a, b) { return a[0] - b[0]; }).slice(0, ENCORES).forEach(function (L) { var reel = full(L[1].jump); S.encore.push({ slot: L[1], reel: reel, from: t }); t += reel.long + 0.5; });      // asked for too late for its own turn: shown at the end of the round, before the standings
@@ -112,7 +111,7 @@
     if (q.again && t >= q.askAt && t < q.over && (c = cut(q.again, t - q.askAt))) { o.replay = c; o.asked = true; } return o;
   }
   function begin(o) { var n = o.rounds || ROUNDS, i, ev = { id: o.id, seed: String(o.seed), startAt: o.startAt, rounds: n, people: o.people, shared: !!o.shared, me: o.me, go: [] }; ['right', 'tap', 'at', 'again'].forEach(function (k) { ev[k] = []; for (i = 0; i < n; i++) ev[k].push({}); }); return ev; }
-  root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, LAND: LAND, mark: mark, cards: cards, form: form, tier: tier, trick: trick, deal: deal, begin: begin, best: best, result: result, table: table, ids: ids, order: order, brief: brief, full: full, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, VEIL: VEIL, ENCORES: ENCORES };
+  root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, OFF: OFF, mark: mark, cards: cards, tier: tier, highest: highest, trick: trick, deal: deal, begin: begin, result: result, table: table, ids: ids, order: order, brief: brief, full: full, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, VEIL: VEIL, ENCORES: ENCORES };
   return root.AerialRules; }
   root.AerialRules = Rules(root.AerialJump); root.AerialRules.For = Rules;
 })(typeof window !== 'undefined' ? window : globalThis);

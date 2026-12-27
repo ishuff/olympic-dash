@@ -14,7 +14,7 @@
   var RAMP = []; hill.up.forEach(function (p, i) { if (p.s >= hill.foot && (i % 6 === 0)) RAMP.push([p.x, p.y]); }); RAMP.push([0, 0]);
   function groundY(x) { for (var i = 1; i < LINE.length; i++) if (LINE[i][0] >= x) { var a = LINE[i - 1], b = LINE[i]; return lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); } return LINE[LINE.length - 1][1]; }
 
-  function Venue(canvas, opts) { opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.view(opts.angle === undefined ? 10 : opts.angle); this.resize(); }
+  function Venue(canvas, opts) { opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.like = opts.like; this.view(opts.angle === undefined ? 10 : opts.angle); this.resize(); }
   var V = Venue.prototype; Venue.P = P;
   V.view = function (deg) { var k = Math.sin(deg * Math.PI / 180); this.kx = -0.55 * k; this.ky = 0.95 * k; this.angle = deg; };
   V.resize = function () {
@@ -33,6 +33,7 @@
     x.fillStyle = P.window; for (var i = 0; i < lit; i++) if (r() < 0.8) x.fillRect(px + 2.5 + i * (w - 4) / lit, y - h * 0.66, 2.4, 2.8);
   }
   V.build = function () {
+    var like = this.like, self_ = this; if (like && like.L && like.dpr === this.dpr) { ['L', 'glow', 'lampGlow', 'puff', 'billow', 'trees', 'treeShade', 'plain', 'stars', 'air'].forEach(function (k) { self_[k] = like[k]; }); return; }        // a second, smaller picture of the same place needs no paintings of its own
     var d = this.dpr, r = rng(411), self = this, FW = 1500;
     this.L = {};
     this.L.far = tile(FW, 250, d, function (x) { Q.range(x, r, FW, 7, 252, 90, 214, P.far[0], P.far[1], P.haze); });
@@ -73,40 +74,39 @@
   };
 
   /* ---------- the camera: worked out for the whole jump beforehand, so it can look ahead ---------- */
-  // Two cameras. The first goes with them from the gate to the snow and stops where it closes over them; it is worked out without looking at the landing. The second stands lower on
+  // Two cameras. The first goes with them down the run and comes to rest, before they leave the ramp, in one wide picture that holds the lip, the highest flight and the longest one (V.frame).
+  // It is the same for everybody and does not move again until the snow has closed over them, so two heights can be compared by eye. The second stands lower on
   // the hill, nearer: one cut to it, and they come out of the snow toward it. fell: they never tapped.
+  V.frame = function () { var W = this.W, H = this.H, wide = W > H, top = wide ? 34 : 60, low = wide ? 24 : 142, s = Math.min(W / 21.6, (H - top - low) / 30.6); return { x: W / s > 34 ? 6 : W / s / 2 - 2.6, y: 13.2 - (H / 2 - top - (H - top - low - 30.6 * s) * 0.5) / s, s: s }; };
   V.film = function (j) { this.jump = j; this.reel = this.track(j, 1); this.reel2 = null; };
   V.reveal = function (fell) { this.reel2 = this.track(this.jump, 2, fell); };
+  function soft(v) { return v > 1.5 ? v : v < -1.5 ? 0 : (v + 1.5) * (v + 1.5) / 6; }          // v, but never less than nothing, and with no corner in it
   V.track = function (j, which, fell) {
-    var h = 1 / 60, first = which === 1 ? 0 : Math.floor(j.touch / h), n = Math.ceil((which === 1 ? j.touch + 3 : j.over + 6) / h) - first, T = [], u = this.u, H = this.H, W = this.W, px = this.PX, t, i, x, y, s, self = this, c = null, wide = clamp(this.W / 46, 8, 30);
-    var where = function (t) { var q = j.time(t) - j.wait, o; if (q < j.runs + j.air) { o = j.at(t); return o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; } if (which === 1) { o = j.into(t - j.touch); return [o.ground.x, o.ground.y + 1.0]; } q -= j.runs + j.air; var s = fell || j.told && j.grade() === 5 ? j.slid(q, Math.max(0, j.told && j.err < 0 ? q : q - A.LATE)) : sLerp(j.out, q), g = hill.down, p = near(g, s); return [p.x, p.y + 1.0]; };
-    var high = clamp((j.high - 3.5) / 6, 0, 1), room = W / px;       // how much hill the phone shows across
+    var h = 1 / 60, first = which === 1 ? 0 : Math.floor(j.touch / h), n = Math.ceil((which === 1 ? j.touch + 3 : j.over + 6) / h) - first, T = [], H = this.H, W = this.W, px = this.PX, t, i, x, y, s, F = this.frame(), z = px * 1.18, c = null;
+    var where = function (t) { var q = j.time(t) - j.wait, o; if (q < j.runs + j.air) { o = j.at(t); return o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; } q -= j.runs + j.air; var s = fell || j.told && j.grade() === 5 ? j.slid(q, Math.max(0, j.told && j.err < 0 ? q : q - A.LATE)) : sLerp(j.out, q), p = near(hill.down, s); return [p.x, p.y + 1.0]; };
     for (i = 0; i <= n; i++) {
-      t = (i + first) * h; var p = where(t), a = t - j.lift, b = t - j.touch, z, ax, ay, look = 0; ax = 0.40; ay = 0.50; z = 1;
-      if (which === 2) b = Math.max(0, b); if (t < j.wait) { z = 1.18; ax = 0.34; ay = 0.47; }
-      else if (a < 0) { z = 1.18; ax = lerp(0.34, 0.44, smooth((t - j.wait) / 1.6)); ay = lerp(0.47, 0.60, smooth((t - j.wait - 0.8) / 2)); }
-      else if (b < 0 && which === 1) { var f = a / (j.touch - j.lift); z = lerp(1.18, lerp(1.32, 1.56, high), smooth(f / 0.40) * (1 - smooth((f - 0.44) / 0.34)));       // a slow breath in while they turn, and out again to the slope and the shadow long before the snow
-        ax = f < 0.45 ? lerp(0.44, lerp(0.44, 0.52, high), smooth(f / 0.40)) : lerp(lerp(0.44, 0.52, high), 0.42, smooth((f - 0.45) / 0.5)); ay = f < 0.42 ? lerp(0.60, lerp(0.46, 0.36, high), smooth(f / 0.42)) : lerp(lerp(0.46, 0.36, high), 0.575, smooth((f - 0.46) / 0.46)); }
-      else if (which === 1) { ax = 0.42; ay = 0.575; z = 1.18; }
-      else { var home = smooth((b - 0.7) / 1.5), gap = END[0] - p[0]; if (gap > 0) { var most = 0.20 * W / (px * 1.18) / gap; home = home * most / Math.pow(Math.pow(home, 4) + Math.pow(most, 4), 0.25); }       // but never so soon that the athlete is left behind
-        p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)]; ax = lerp(lerp(NEXT.from, NEXT.to, smooth(b / 0.9)), 0.5, home); ay = lerp(NEXT.y, 0.56, home); z = lerp(NEXT.z, 1.18, smooth((b - 0.2) / 2.4)); }        // everybody ends in the same picture: the judges in the middle, the athlete to the right of them
-      s = px * z; x = p[0] + (0.5 - ax) * W / s; y = p[1] + (ay - 0.5) * H / s;
-      if (!c) c = { x: x, y: y, s: s, vx: 0, vy: 0 };
+      t = (i + first) * h; var p = where(Math.min(t, which === 1 ? j.lift : t)), b = Math.max(0, t - j.touch), k, u;
+      if (which === 1) {              // one glide, slow to begin and slow to end, and then it stands
+        k = clamp((t - j.wait + 0.35) / (j.lift - j.wait + 0.25), 0, 1); k = k * k * k * (k * (k * 6 - 15) + 10); x = p[0] + (0.5 - 0.34) * W / z; y = p[1] + (0.47 - 0.5) * H / z; s = z * Math.pow(F.s / z, k); u = p[0] + (0.5 - 0.12) * W / s; x = lerp(x, F.x, k); T.push([Math.min(F.x, u - soft(u - x)), lerp(y, F.y, k), s]); continue;        // never so far ahead that they are left behind
+      }
+      var home = smooth((b - 0.5) / 1.5), gap = END[0] - p[0]; if (gap > 0) { var most = 0.24 * W / (px * 1.3) / gap; home = home * most / Math.pow(Math.pow(home, 4) + Math.pow(most, 4), 0.25); }       // but never so soon that the athlete is left behind
+      p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)]; s = px * lerp(NEXT.z, 1.3, smooth((b - 0.2) / 2.4)); x = p[0] + (0.5 - lerp(lerp(NEXT.from, NEXT.to, smooth(b / 0.9)), 0.46, home)) * W / s; y = p[1] + (lerp(NEXT.y, 0.60, home) - 0.5) * H / s;
+      if (!c) c = { x: x, y: y, s: s };
       // a camera with a little weight: it follows by a spring that never overshoots, and is told the subject's own speed so it does not trail behind
-      var w = 7.5, k = i ? (p[0] - c.p[0]) / h : 0, m = i ? (p[1] - c.p[1]) / h : 0; c.p = p; if (i) { c.x += (x - c.x) * (1 - Math.exp(-w * h)) + k * h * 0.92; c.y += (y - c.y) * (1 - Math.exp(-w * 0.8 * h)) + m * h * 0.80; c.s += (s - c.s) * (1 - Math.exp(-4 * h)); }
+      var w = 7.5; u = i ? (p[0] - c.p[0]) / h : 0; var m = i ? (p[1] - c.p[1]) / h : 0; c.p = p; if (i) { c.x += (x - c.x) * (1 - Math.exp(-w * h)) + u * h * 0.92; c.y += (y - c.y) * (1 - Math.exp(-w * 0.8 * h)) + m * h * 0.80; c.s += (s - c.s) * (1 - Math.exp(-4 * h)); }
       T.push([c.x, c.y, c.s]);
     }
     for (var pass = 0; pass < 2; pass++) { var U = T.map(function (q, i) { var o = [0, 0, 0], n = 0; for (var d = -7; d <= 7; d++) { var e = T[clamp(i + d, 0, T.length - 1)], g = 8 - Math.abs(d); o[0] += e[0] * g; o[1] += e[1] * g; o[2] += e[2] * g; n += g; } return [o[0] / n, o[1] / n, o[2] / n]; }); T = U; }
     T.first = first; return T;
   };
   var NEXT = { from: 0.26, to: 0.50, y: 0.60, z: 1.62 };          // the second camera: where in the picture they come out of the snow, and how near it is
-  var END = [43.5, hill.on(43.5).y + 2.7];
+  var MID = [43.5, hill.on(43.5).y + 2.7], END = [hill.stop, hill.on(hill.stop).y + 1.0];          // the judges and the medals; and where an athlete comes to rest, past the table, with the crowd behind
 
   /* ---------- the replays: each is one picture, composed first, that something then happens in ----------
      Either the frame is still, or it glides level at one even speed. It never follows, never zooms, and is always square on or nearly so.
      m: a moment from AerialJump.moments. u: how far through it, 0 to 1. Returns the camera; draw with it at time m.from + u (m.to - m.from). */
   V.plate = function (m, u) {
-    var j = this.jump, W = this.W, H = this.H, px = this.PX, self = this, key = m.what + m.from, c = this.plates && this.plates.key === key && this.plates.j === j && this.plates.W === W ? this.plates : null;
+    var j = this.jump, W = this.W, H = this.H, px = W < 300 ? H / 11.5 : this.PX, self = this, key = m.what + m.from, c = this.plates && this.plates.key === key && this.plates.j === j && this.plates.W === W ? this.plates : null;
     if (!c) {
       var place = function (t) { var o = j.at(t), q = A.turn(o.phi, o.J.com); return [o.x + q[0] * B, o.y + q[1] * B]; }, L = [], i, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (i = 0; i <= 24; i++) { var q = place(lerp(m.from, m.to, i / 24)); L.push(q); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
       c = this.plates = { key: key, j: j, W: W }; var a = L[0], b = L[24], s;
@@ -114,14 +114,18 @@
       else if (m.what === 'twist' || m.what === 'shape') { s = Math.min(px * 2.05, H * 0.34 / Math.max(1, y1 - y0)); c.angle = 0; var y = (y0 + y1) / 2 - 0.05 * H / s; c.a = { x: a[0], y: y, s: s }; c.b = { x: b[0], y: y, s: s }; }         // level, at the athlete's own pace: they rise and sink through it, turning
       else if (m.what === 'tumble') { s = px * 1.08; c.angle = 0; var pass = 0.58 * W / s; c.a = { x: a[0] + pass / 2, y: a[1] - 0.02 * H / s, s: s }; c.b = { x: b[0] - pass / 2, y: b[1] + 0.02 * H / s, s: s }; }                                      // they tumble right across it; the frame goes on at its own even pace, as if nothing had happened
       else if (m.what === 'sit') { s = px * 1.7; c.angle = 10; c.a = c.b = { x: b[0] + 0.5, y: b[1] + 0.10 * H / s, s: s }; }
-      else { s = px * 1.75; c.angle = 14; c.a = { x: a[0] + 0.4, y: a[1] + 0.02 * H / s, s: s }; c.b = { x: b[0] + 0.4, y: b[1] + 0.02 * H / s, s: s }; }
+      else { s = px * 1.75; c.angle = 14; c.a = { x: a[0] + 0.4, y: a[1] + 0.02 * H / s, s: s }; c.b = { x: b[0] + 0.4, y: b[1] + 0.02 * H / s, s: s }; c.m = { x: L[12][0] + 0.4, y: L[12][1] + 0.02 * H / s }; }
     }
-    return { angle: c.angle, x: lerp(c.a.x, c.b.x, u), y: lerp(c.a.y, c.b.y, u), s: c.a.s };
+    var bend = c.m ? 4 * u * (1 - u) : 0;        // over the snow the way itself bends, and the frame goes with it
+    return { angle: c.angle, x: lerp(c.a.x, c.b.x, u) + (c.m ? bend * (c.m.x - (c.a.x + c.b.x) / 2) : 0), y: lerp(c.a.y, c.b.y, u) + (c.m ? bend * (c.m.y - (c.a.y + c.b.y) / 2) : 0), s: c.a.s };
   };
+  // the three judges, close: what the small print beside the number shows once the replay is over
+  V.bench = function () { var s = this.W / 6.5, z = FAR - 1.5; return { x: 43.2 + this.kx * z, y: hill.on(43).y + this.ky * z + 0.30 * this.H / s, s: s }; };
+  V.spot = function (x, y) { return [this.X(x, 0), this.Y(y, 0)]; };          // where a point of the flight is in the picture
   // the venue with nobody in the air. what: 'dawn' (while the questions are on: the mountains, hardly moving), 'arrive' (0 to 1: from the sky down to the gate), 'end' (the finish)
   V.empty = function (what, u) {
     var g = hill.along(hill.gate), px = this.PX, H = this.H, top = { x: g.x + (0.5 - 0.34) * this.W / (px * 1.18), y: g.y + 1.1 + (0.47 - 0.5) * H / (px * 1.18), s: px * 1.18 };
-    if (what === 'end') return { x: END[0], y: END[1] - 2.7 - (0.5 - (u || 0.44)) * H / px / 1.18, s: px * 1.18 };       // u: how far down the picture the snow is
+    if (what === 'end') return { x: MID[0], y: MID[1] - 2.7 - (0.5 - (u || 0.44)) * H / px / 1.18, s: px * 1.18 };       // u: how far down the picture the snow is
      if (what === 'dawn') return { x: 2 + u, y: 6.5, s: px * 0.62 };
     var k = u * u * u * (u * (u * 6 - 15) + 10), a = { x: 16, y: 9.5, s: px * 0.66 }; return { x: lerp(a.x, top.x, k), y: lerp(a.y, top.y, k), s: a.s * Math.pow(top.s / a.s, k) };
   };
@@ -138,7 +142,7 @@
   // who: { main: the athlete's colour }. cam: a camera of your own; with an angle of its own, if it has one. empty: nobody on the hill
   V.draw = function (t, who, cam, empty, on) {
     var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; this.cam = cam || this.shot(on && !this.reel2 ? on.own : t); this.jt = t; this.t = on ? on.own : t; if (cam && cam.angle !== undefined) this.view(cam.angle);
-    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
+    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); if (this.heights && !empty && !cam) window.Aerials.heights(this, x); this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
     var gone = on ? on.gone : undefined, hid = gone !== undefined && on.out < 0, o = j ? hid ? j.into(gone) : j.at(t) : null; if (o && !(hid && gone > 0.24)) this.shade(x, o); this.ramp(x, o);
     if (o) { this.flakes(x, t, true); if (gone !== undefined) this.cloud(x, gone, on.out, true); if (!(hid && gone > 0.24)) this.athlete(x, o, who || { main: RED }); this.flakes(x, t, false); if (gone !== undefined) this.cloud(x, gone, on.out, false); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, o, on, (who || {}).main || RED); }
     this.snowFront(x); this.lights(x, true); if (this.guests) this.guests(x); this.front(x, this.t); this.snowAir(x, this.t); if (this.angle !== was) this.view(was); return o;
@@ -173,10 +177,10 @@
     var self = this, s = this.cam.s, i, v, W = this.W, yc = this.Y(groundY(this.cam.x), 0);
     this.band(x, NEAR - 0.5, FAR, -60, 95, P.lit2); this.band(x, NEAR + 2.5, FAR - 3.5, -60, 95, P.lit);
     if (this.ky) { // the shade that gives the snow its form: the brow of the hill, the hollow at its foot
-      x.save(); [[-19, -13.5, 0.16], [3.5, 7.5, 0.10], [24, 41, 0.13]].forEach(function (q) { var g = x.createLinearGradient(self.X(q[0], 0), 0, self.X(q[1], 0), 0); g.addColorStop(0, 'rgba(' + P.shadow + ',0)'); g.addColorStop(0.5, 'rgba(' + P.shadow + ',' + q[2] + ')'); g.addColorStop(1, 'rgba(' + P.shadow + ',0)'); self.band(x, NEAR, FAR, q[0], q[1], g); }); x.restore();
+      x.save(); [[-19, -13.5, 0.16], [0.6, 3.4, 0.10], [20, 37, 0.13]].forEach(function (q) { var g = x.createLinearGradient(self.X(q[0], 0), 0, self.X(q[1], 0), 0); g.addColorStop(0, 'rgba(' + P.shadow + ',0)'); g.addColorStop(0.5, 'rgba(' + P.shadow + ',' + q[2] + ')'); g.addColorStop(1, 'rgba(' + P.shadow + ',0)'); self.band(x, NEAR, FAR, q[0], q[1], g); }); x.restore();
     }
     // blue lines across the landing, as they paint them so the athletes can judge the snow
-    x.lineCap = 'butt'; x.strokeStyle = 'rgba(47,111,176,.42)'; x.lineWidth = Math.max(1, 0.06 * s); for (v = 6.5; v < 25; v += 3) { x.beginPath(); x.moveTo(this.X(v, NEAR + 2), this.Y(groundY(v), NEAR + 2)); x.lineTo(this.X(v, FAR - 3), this.Y(groundY(v), FAR - 3)); x.stroke(); if (!this.ky) { x.fillStyle = 'rgba(47,111,176,.55)'; x.fillRect(this.X(v, 0) - 1.5, this.Y(groundY(v), 0), 3, 3); } }
+    x.lineCap = 'butt'; x.strokeStyle = 'rgba(47,111,176,.42)'; x.lineWidth = Math.max(1, 0.06 * s); for (v = 3.5; v < 21; v += 3) { x.beginPath(); x.moveTo(this.X(v, NEAR + 2), this.Y(groundY(v), NEAR + 2)); x.lineTo(this.X(v, FAR - 3), this.Y(groundY(v), FAR - 3)); x.stroke(); if (!this.ky) { x.fillStyle = 'rgba(47,111,176,.55)'; x.fillRect(this.X(v, 0) - 1.5, this.Y(groundY(v), 0), 3, 3); } }
     // panels along the far edge of the finish, and the gate at the top
     for (v = 33; v < 80; v += 2.6) this.panel(x, v, FAR + 0.4, 2.5, 0.72, Math.round((v - 33) / 2.6)); this.hut(x);
   };
@@ -210,7 +214,7 @@
   };
 
   /* ---------- the people and their lights ---------- */
-  var TOWERS = [[-21, 15], [-9.5, 17], [29.5, 17], [50.6, 16], [68, 15]];
+  var TOWERS = [[-21, 15], [-9.5, 17], [29.5, 17], [63, 16]];
   V.lights = function (x, over) {
     var self = this, s = this.cam.s, z = FAR + 2.5; TOWERS.forEach(function (T) {
       var px = self.X(T[0], z), y0 = self.Y(groundY(T[0]), z), y1 = y0 - T[1] * s * 0.72, w = 0.95 * s; if (px < -260 || px > self.W + 260) return;
@@ -240,7 +244,7 @@
       }
     });
   };
-  // three of them, at a table beside the finish. this.marks: { v: [87, 91, 89], up: seconds since the first card, gap }. They look down, think, and lift a card each.
+  // three of them, at a table beside the finish. this.marks: { v: what each takes off, say: how to write it, up: seconds since the first card, gap }. They look down, think, and lift a card each.
   V.judges = function (x) {
     var s = this.cam.s, z = FAR - 1.5, x0 = 40.6, y = hill.on(43).y, a = this.X(x0, z), yy = this.Y(y, z), i, w = 5.2 * s, M = this.marks; if (a > this.W + 40 || a + w < -40) return;
     x.fillStyle = 'rgba(' + P.shadow + ',.28)'; poly(x, [[a, yy], [a + w, yy], [a + w + 0.9 * s, yy + 0.35 * s], [a + 0.9 * s, yy + 0.35 * s]]); x.fillStyle = P.tree; x.fillRect(a - 0.1 * s, yy - 4.3 * s, 0.14 * s, 4.3 * s); x.fillRect(a + w - 0.04 * s, yy - 4.3 * s, 0.14 * s, 4.3 * s);
@@ -249,14 +253,14 @@
       var up = M ? smooth((M.up - i * M.gap) / 0.42) : 0, look = M ? smooth((M.up + 0.7 - i * 0.12) / 0.4) * (1 - up) : 0, px = a + (0.95 + i * 1.65) * s, q = yy - 1.05 * s, col = ['#23306a', '#7c2f45', '#23306a'][i], hy = 0.93 - 0.06 * look; x.fillStyle = col; limb(x, [px, q + 0.2 * s], 0.34 * s, [px, q - 0.42 * s], 0.24 * s);
       if (up) { x.strokeStyle = col; x.lineCap = 'round'; x.lineWidth = 0.17 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.24 * s, q - 0.40 * s); x.lineTo(px + k * lerp(0.42, 0.50, up) * s, q - lerp(0.1, 0.95, up) * s); x.lineTo(px + k * 0.44 * s, q - lerp(0.0, 1.42, up) * s); x.stroke(); }); }
       x.fillStyle = '#e2b394'; x.beginPath(); x.ellipse(px, q - hy * s, 0.17 * s, 0.20 * s, 0, 0, TAU); x.fill(); x.fillStyle = [CORAL, TEAL, GOLD][i]; x.beginPath(); x.arc(px, q - (hy + 0.05) * s, 0.205 * s, Math.PI, 0); x.fill(); x.fillStyle = i === 1 ? GOLD : CREAM; x.beginPath(); x.arc(px, q - (hy + 0.29) * s, 0.075 * s, 0, TAU); x.fill();
-      if (up) { var cw = 1.52 * s, ch = 1.04 * s, cy = q - lerp(-0.6, 1.95, up) * s; x.save(); x.beginPath(); x.rect(px - cw, q - 6 * s, cw * 2, 6 * s); x.clip(); x.fillStyle = CREAM; x.fillRect(px - cw / 2, cy - ch / 2, cw, ch); x.strokeStyle = '#2a4a93'; x.lineWidth = Math.max(1, 0.055 * s); x.strokeRect(px - cw / 2 + 0.09 * s, cy - ch / 2 + 0.09 * s, cw - 0.18 * s, ch - 0.18 * s); x.fillStyle = '#15243f'; x.font = '600 ' + (0.74 * s).toFixed(1) + 'px Jost, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.v[i] === 100 ? '10' : (M.v[i] / 10).toFixed(1), px, cy + 0.045 * s); x.restore(); }
+      if (up) { var cw = 1.52 * s, ch = 1.04 * s, cy = q - lerp(-0.6, 1.95, up) * s; x.save(); x.beginPath(); x.rect(px - cw, q - 6 * s, cw * 2, 6 * s); x.clip(); x.fillStyle = CREAM; x.fillRect(px - cw / 2, cy - ch / 2, cw, ch); x.strokeStyle = '#2a4a93'; x.lineWidth = Math.max(1, 0.055 * s); x.strokeRect(px - cw / 2 + 0.09 * s, cy - ch / 2 + 0.09 * s, cw - 0.18 * s, ch - 0.18 * s); x.fillStyle = '#15243f'; x.font = '600 ' + (0.54 * s).toFixed(1) + 'px Jost, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.say(M.v[i]), px, cy + 0.045 * s); x.restore(); }
     }
     x.fillStyle = '#23306a'; x.fillRect(a, yy - 1.05 * s, w, 1.05 * s); x.fillStyle = CORAL; x.fillRect(a, yy - 0.93 * s, w, 0.10 * s); x.fillStyle = CREAM; x.fillRect(a, yy - 1.05 * s, w, 0.12 * s); flight(x, a + w / 2, yy - 0.42 * s, 0.36 * s, CREAM, GOLD);
   };
   // the medals: up to three steps (or more people on one, if they tied) in front of the judges' table. list: [{ main, place }]
   V.podium = function (list, t) {
     var self = this, AT = { 1: 0, 2: -2.7, 3: 2.7 }, TALL = { 1: 1.25, 2: 0.85, 3: 0.55 }, TIN = { 1: '#efb93f', 2: '#b4c0cb', 3: '#c07a45' }; this.party = !!list; this.guests = list ? function (x) {
-      var s = self.cam.s, g = hill.on(END[0]).y; [2, 3, 1].forEach(function (pl) { var who = list.filter(function (p) { return p.place === pl; }), cx = END[0] + AT[pl], h = TALL[pl], w = 2.5; if (!who.length) return; w += (who.length - 1) * 0.6;
+      var s = self.cam.s, g = hill.on(MID[0]).y; [2, 3, 1].forEach(function (pl) { var who = list.filter(function (p) { return p.place === pl; }), cx = MID[0] + AT[pl], h = TALL[pl], w = 2.5; if (!who.length) return; w += (who.length - 1) * 0.6;
         var a = self.X(cx - w / 2, -1.2), b = self.X(cx + w / 2, -1.2), y = self.Y(g, -1.2), up = h * s, dx = self.X(0, 1.6) - self.X(0, 0), dy = self.Y(0, 1.6) - self.Y(0, 0); x.fillStyle = 'rgba(' + P.shadow + ',.30)'; poly(x, [[a, y], [b, y], [b + s, y + 0.4 * s], [a + s, y + 0.4 * s]]);
         x.fillStyle = '#fffaf0'; poly(x, [[a, y - up], [b, y - up], [b + dx, y - up + dy], [a + dx, y - up + dy]]); x.fillStyle = pl === 1 ? CORAL : '#2a4a93'; x.fillRect(a, y - up, b - a, up); x.fillStyle = CREAM; x.font = '600 ' + (Math.min(0.8, h * 0.72) * s).toFixed(1) + 'px Jost, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(pl, (a + b) / 2, y - up / 2 + 0.03 * s);
         who.forEach(function (p, i) { var k = A.mix(A.POSE.shrug, A.POSE.cheer, pl === 1 ? smooth((t - 0.9) / 0.6) : smooth((t - 1.5) / 0.7) * 0.8), wave = self.reduced ? 0 : Math.sin(t * 2.2 + pl) * 5; k.e0 += wave; k.e1 -= wave; var o = A.still(cx + (i - (who.length - 1) / 2) * 1.25, g + h, k, 62); o.lost = true; self.athlete(x, o, p); var c = [self.X(o.x, 0) , self.Y(o.y + 0.36 * B, 0)]; x.fillStyle = TIN[pl]; x.beginPath(); x.arc(c[0] + 0.02 * s, c[1], 0.20 * s, 0, TAU); x.fill(); x.strokeStyle = 'rgba(60,36,4,.35)'; x.lineWidth = Math.max(0.7, 0.03 * s); x.beginPath(); x.arc(c[0] + 0.02 * s, c[1], 0.14 * s, 0, TAU); x.stroke(); });

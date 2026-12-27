@@ -32,10 +32,12 @@
   /* ---------- the camera: it stands still, and leans in a little. Each view is a place to stand and a slow breath ---------- */
   V.film = function (j) { this.jump = j; };
   V.landed = function () {};                          // nothing to re-plan: every view already holds the whole dive
+  V.spot = function (x, y) { return this.at3(x, y, 0); };        // where a point of the dive is in the picture
+  V.bench = function () { var s = this.W / 4.2, z = 10.4; return { view: 'live', x: 6.25 + z * this.home.r[2], y: 1.35 + z * this.home.u[2], s: s }; };        // the judges, close: the small print beside the number
   V.level = function (s, f) { return (f + (this.wide ? 0.11 : 0) - 0.5) * this.H / s; };      // the height to look at so that the water meets the diver a share f of the way down
   var OPEN = 0.72;                                   // the opening picture: as far left as holds the whole stair, with the diver still near the middle
   function ease(t) { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); }
-  function pane(v) { var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
+  function pane(v) { if (v.H < 300) return { w: v.W, h: v.H, up: v.H / 2, down: v.H / 2 }; var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
   V.VIEWS = {
     // the picture everybody dives in: one place to stand, the same for every diver and from the first breath to the water, so that two heights can be compared by eye.
     // It holds the highest anybody can go (A.CEIL) under the two buttons, and the water just above the words, three quarters of the way down: everything between is for the dive
@@ -65,7 +67,7 @@
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? j.at(t) : null; this.sea(t);
     if (this.pr.near) { this.fromAbove(x, t, o, who); return o; }
     this.gy = this.at3(0, 0, 0)[1]; this.bz = Math.pow(this.eye.s / this.PX, 0.35) * lerp(1, this.u, 0.6); this.wallY = this.gy - (this.pr.k * (this.pr.id[0] === 'f' ? 12 : WALL) + LIP) * this.eye.s; this.hor = this.wallY - 1.1 * this.eye.s + 6;
-    this.sky(x); this.ground(x); if (this.guests) S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); this.rings(x, t); x.restore(); this.coping(x);
+    this.sky(x); if (this.heights && o && !view && !eye) window.Aerials.heights(this, x); this.ground(x); if (this.guests) S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); this.rings(x, t); x.restore(); this.coping(x);
     this.tower(x, false); if (!this.guests) S.air.call(this, x, W, H, this.gy, this.t, this.P, false); if (o) { this.splash(x, t, true); this.diver(x, o, who, false); if (o.cap) this.lostCap(x, o, who); this.splash(x, t, false); } return o;
   };
   V.sky = function (x) {

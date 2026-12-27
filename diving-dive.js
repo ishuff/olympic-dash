@@ -227,8 +227,8 @@
     else L.push({ what: 'water', view: 'water', say: 'The water', from: b - 0.32, to: b + 0.95, rate: 0.75, mid: 0.4, weight: [3.4, 1.6, 1.5, 3.2, 5][g] }, { what: 'rings', view: 'above', say: 'The rings', from: b - 0.30, to: b + 2.0, rate: 0.95, mid: 0.4, weight: [2.6, 1.4, 1.2, 1.1, 1][g] });
     L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
   }
-  // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up. The judges think meanwhile
-  function pace(P) { P.coast = 2.15; P.think = 0.4; return P; }
-  root.DiveJump = { TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
+  // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up: the number waits a breath, and then they come up beside it
+  function pace(P) { P.coast = 1.1; return P; }
+  root.DiveJump = { TIERS: TIERS, seen: 'water', rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.DiveJump;

@@ -22,12 +22,12 @@
     var M = v.marks, s = v.eye.s, i, k, p = v.at3(4.55, m ? -LIP : LIP, 10.4), bend = function (k, i) { return v.reduced ? 0 : Math.sin(k * 0.8 + v.t * 1.6 + i) * 0.03 * s; }; x.save(); x.translate(p[0], p[1]); x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle';
     if (m) { x.globalAlpha = 0.20 * (v.reduced ? 1 : smooth(M.up + 1)); x.fillStyle = v.P.tree; x.fillRect(0, 0, 3.4 * s, 0.84 * s); }
     for (i = 0; i < 3; i++) {
-      var u = M.up - i * M.gap, up = v.reduced ? u >= 0 ? 1 : 0 : smooth(u / 0.55), px = (0.60 + i * 1.10) * s, y = lerp(-0.45, -2.24, up) * s, w = CW * s, h = CH * s; if (!up) continue;
+      var u = M.up - i * M.gap, up = v.reduced ? u >= 0 ? 1 : 0 : smooth(u / 0.55), px = (0.60 + i * 1.10) * s, one = M.say ? 0.90 : 1, y = lerp(-0.45, -2.24, up) * s, w = CW * one * s, h = CH * s; if (!up) continue;
       if (m) { x.globalAlpha = 0.30 * up; x.fillStyle = CREAM; x.beginPath(); for (k = 0; k <= 14; k++) x.lineTo(px + w / 2 + bend(k, i), -y - h / 2 + h * k / 14); for (k = 14; k >= 0; k--) x.lineTo(px - w / 2 + bend(k, i), -y - h / 2 + h * k / 14); x.fill(); continue; }
       x.save(); x.beginPath(); x.rect(px - w, -9 * s, 2 * w, 8.1 * s); x.clip();        // it comes up from behind the table
       x.strokeStyle = CREAM; x.lineWidth = 0.13 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(px + k * 0.44 * s, lerp(-1.0, -1.35, up) * s, px + k * 0.37 * s, y + 0.44 * s); x.stroke(); });
       x.fillStyle = '#fffdf9'; x.fillRect(px - w / 2, y - h / 2, w, h); x.fillStyle = mix('#fffdf9', v.P.far[0], 0.32); x.fillRect(px - w / 2, y + h / 2 - 0.05 * s, w, 0.05 * s);
-      x.fillStyle = INK; x.font = '600 ' + (0.62 * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.v[i] === 100 ? '10' : (M.v[i] / 10).toFixed(1), px, y + 0.02 * s);
+      x.fillStyle = INK; x.font = '600 ' + ((M.say ? 0.41 : 0.62) * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.say ? M.say(M.v[i]) : M.v[i] === 100 ? '10' : (M.v[i] / 10).toFixed(1), px, y + 0.02 * s);
       x.fillStyle = ['#e2b394', '#9a6748', '#c98f6c'][i]; [-1, 1].forEach(function (k) { x.beginPath(); x.ellipse(px + k * 0.37 * s, y + 0.39 * s, 0.075 * s, 0.06 * s, 0, 0, TAU); x.fill(); }); x.restore();
     }
     x.restore();

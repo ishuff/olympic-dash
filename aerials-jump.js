@@ -4,14 +4,21 @@
    Metres and seconds. x runs down the hill to the right, y is up, z goes away from the viewer. The lip of the ramp is 0, 0. */
 (function (root) {
   'use strict';
-  var G = 9.81, D = Math.PI / 180, TAU = Math.PI * 2, B = 2.05;            // B: a body height, drawn a little larger than life so it reads on a phone
+  var G = 9.81, D = Math.PI / 180, TAU = Math.PI * 2, B = 2.5;            // B: a body height, drawn a little larger than life so it reads on a phone
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   /* ---------- the hill: two paths, up to the lip and from the table down to the finish ---------- */
-  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, QUIET = 0.1, LIP = 62 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 46.4, GATE = 4.2;
+  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, QUIET = 0.1, LIP = 72 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 51, GATE = 4.2;
+  /* How high: by the right answers and nothing else. LOW metres over the lip for none, and STEP more for each: eleven even steps, so that two jumps can be compared by eye.
+     How it moves: one throw under one gravity, and a clock that gathers and gives. The clock goes by how far there is still to climb, by the same rule for everybody, so that the pace tells
+     nothing early: the run is the same for all, so is the start of the climb (CLIMB, metres a second as shown), and only over the last metres (NEARLY) does it slow, more and more, until at the
+     top they all but stop (HANG); then it gathers again, and is true (DROP) before anybody nears the snow, so the tap is as fair for one as for another. They go on turning evenly through all of it, so at the top they hang there and spin. */
+  var LOW = 2.2, STEP = 0.9, CLIMB = 15.5, NEARLY = 5, HANG = 0.40, DROP = 1, FALLS = 1.25, TRUE = 0.7, START = 3.4, GATHER = 8.2;
+  function fall(s, all) { return lerp(HANG, DROP, smooth(s / clamp(all - TRUE, 0.12, FALLS))); }        // s: seconds since the top, of all there are down to the snow
+  function rate(left) { var a = lerp(HANG, 1.6, smooth(left / NEARLY)), b = CLIMB / Math.sqrt(2 * G * Math.max(0.01, left)); return Math.pow(Math.pow(a, -4) + Math.pow(b, -4), -0.25); }        // left: metres still to climb
   function path(x, y, a, legs) {                     // legs: [length] straight on, or [radius, turn to this angle]
     var P = [{ s: 0, x: x, y: y, a: a }], s = 0, h = 0.05;
     legs.forEach(function (l) {
@@ -26,7 +33,7 @@
   }
   var UP = path(0, 0, 0, [[5], [5, -30 * D], [14], [9, 0], [4.5], [KR, LIP]]), end = UP[UP.length - 1];
   (function () { var ex = end.x, ey = end.y; UP.forEach(function (p) { p.x -= ex; p.y -= ey; }); })();
-  var DOWN = path(0.5, TABLE, 0, [[3.2], [7, -FALL], [21], [24, 0], [30]]), SLOPE = 5 + 5 * 30 * D + 14;      // where the run flattens out
+  var DOWN = path(0.5, TABLE, 0, [[0.3], [3, -FALL], [21], [24, 0], [34]]), SLOPE = 5 + 5 * 30 * D + 14;      // where the run flattens out
   var hill = { up: UP, down: DOWN, lip: LIP, table: TABLE, fall: FALL, lipS: end.s, foot: end.s - KR * LIP, gate: GATE, stop: STOPX, on: function (x) { return at(DOWN, 'x', x); }, before: function (x) { return at(UP, 'x', x); }, along: function (s) { return at(UP, 's', s); } };
 
   /* ---------- the body: a small jointed figure in its own axes (f forward, u up through the head, r to the side) ----------
@@ -119,15 +126,12 @@
   function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = err > 0.085 ? 0.085 + (err - 0.085) * 0.475 / (LATE - 0.085) : Math.abs(err), i = 0; while (a > GRADES[i].in) i++; return i; }
 
   function Jump(plan) {
-    var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), v = k.v, i, n, h = 1 / 240, s, w, t;
+    var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), right = this.right = plan.right === undefined ? usual(plan.trick) : plan.right, v = Math.sqrt(2 * G * (LOW + STEP * right)) / Math.sin(LIP), i, n, h = 1 / 240, s, w, t;
     k.track = null; this.plan = plan; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.quiet = false; this.heard = 0; this.shut = false; this.h = h; this.vLip = v;
-    // the run: down the slope to the speed this jump needs and no more, across the flat, then the curve of the ramp, paid for in speed
-    var enter = Math.sqrt(v * v + 2 * G * -TABLE), S0 = GATE, S1 = SLOPE, S2 = hill.foot, a = 10.5, top = enter * 1.02;
-    this.brakes = enter < 13.5; this.run = [{ t: 0, s: S0, v: 0 }]; s = S0; w = 2.8; t = 0;
-    while (s < hill.lipS) {
-      if (s < S1) w += a * h * clamp((top - w) / 1.5, 0, 1); else if (s < S2) { if (!this.t1) { this.t1 = t; this.v1 = w; } w = lerp(this.v1, enter, smooth((s - S1) / (S2 - S1))); } else { if (!this.t2) this.t2 = t; w = Math.sqrt(Math.max(1, enter * enter - 2 * G * (at(UP, 's', s).y - TABLE))); }
-      s += w * h; t += h; this.run.push({ t: t, s: s, v: w });
-    }
+    // the run: gathering pace all the way down, and up the ramp to the speed the climb begins with
+    var S0 = GATE, S1 = SLOPE, S2 = hill.foot, leave = v * rate(LOW + STEP * right), full = Math.sqrt(START * START + 2 * GATHER * (S2 - S0));
+    this.brakes = false; this.run = [{ t: 0, s: S0, v: 0 }]; s = S0; t = 0;
+    while (s < hill.lipS) { if (s >= S1 && !this.t1) this.t1 = t; if (s >= S2 && !this.t2) this.t2 = t; w = s < S2 ? Math.sqrt(START * START + 2 * GATHER * (s - S0)) : lerp(full, leave, smooth((s - S2) / (hill.lipS - S2))); s += w * h; t += h; this.run.push({ t: t, s: s, v: w }); }
     this.runs = t;
     // the flight: one throw, one gravity
     var p0 = poseAt(k, 0), off = joints(p0), meet = joints(POSE.meet); this.phi0 = LIP - p0.lean * D; var f = turn(this.phi0, [off.com[0] - off.sole[0], off.com[1] - off.sole[1]]);
@@ -139,15 +143,16 @@
     // The difference is drawn larger than life (SHOW), and most of all in the opening before the snow (EASE, for one, two and three turns), so that everybody can see it coming.
     n = 400; var tab = [0], In = [], tot = 0; for (i = 0; i <= n; i++) In.push(Math.pow(joints(poseAt(k, i / n)).I / 0.12, SHOW) * (1 + EASE[k.flips] * smooth((i / n - 1 + openAt(k)) / openAt(k) / 0.55))); for (i = 1; i <= n; i++) { tot += (In[i] + In[i - 1]) / 2; tab.push(tot); }
     this.turned = tab.map(function (q) { return q / tot * self.air; }); this.L = (this.phiT - this.phi0) * (tot / n) / this.air;
-    // time runs a little slowly over the top of a very high jump, and is true again long before the snow
-    var slow = clamp((this.high - 6.2) / 2.6, 0, 1) * 0.32, T0 = this.wait + this.runs; this.clock = [0]; t = 0;
-    while (t < T0 + this.air + 14) { var u = t - T0 - this.apex; t += h * (1 - slow * Math.exp(-Math.pow(u / 0.34, 2))); this.clock.push(t); }
+    // the time it is shown in (rate, above); and true from the snow on, where the tap is measured
+    var T0 = this.wait + this.runs, f; this.clock = [0]; t = 0;
+    while (t < T0 + this.air + 14) { f = t - T0; t += h * (f < 0 || f >= this.air ? 1 : f > this.apex ? fall(f - this.apex, this.air - this.apex) : rate(G * (f - this.apex) * (f - this.apex) / 2)); this.clock.push(t); }
     // after the snow: on down the slope, then a long brake to the same place for everybody
     var c = this.com(this.air), hit = this.hit = at(DOWN, 'x', c[0] + g[0] * B), vy = this.v0[1] - G * this.air, stopS = at(DOWN, 'x', STOPX).s, br = null;
     this.vDown = -vy; w = this.vOut = this.v0[0] * Math.cos(FALL) - vy * Math.sin(FALL); s = hit.s; t = 0; this.out = [{ t: 0, s: s, v: w }];
     while (t < 12 && w > 0) { var q = at(DOWN, 's', s); if (q.a < -0.30) w += G * Math.sin(-q.a) * 0.5 * h; else { if (br === null) br = w * w / 2 / Math.max(6, stopS - s); w = Math.max(0, w - br * h); } s += w * h; t += h; this.out.push({ t: t, s: s, v: w }); }
     this.rest = t; this.touch = this.show(T0 + this.air); this.lift = this.show(T0); this.over = this.touch + this.rest + 1.8; this.snow = null;
   }
+  function usual(code) { for (var i = 0; i < TIERS.length; i++) if (TIERS[i][1].indexOf(code) >= 0) return Math.min(10, i ? i + 1 : 0); return 6; }        // a jump named without a number of answers, on a drawing board or in a test: as high as such a jump usually goes
   var J = Jump.prototype;
   J.time = function (shown) { var i = clamp(shown / this.h, 0, this.clock.length - 1.001), j = Math.floor(i); return lerp(this.clock[j], this.clock[j + 1], i - j); };                 // time in the jump at this moment of the show
   J.show = function (t) { var lo = 0, hi = this.clock.length - 1, m; while (hi - lo > 1) { m = (lo + hi) >> 1; if (this.clock[m] > t) hi = m; else lo = m; } return (lo + (t - this.clock[lo]) / (this.clock[hi] - this.clock[lo])) * this.h; };
@@ -169,8 +174,8 @@
       r = row(this.run, t); var easy = this.brakes ? POSE.stand : POSE.tuck, fall = POSE.press;
       o = stood(UP, r.s, keys([[0, mix(POSE.ready, POSE.stand, 0.5)], [0.28, POSE.push], [0.62, POSE.stand], [1.15, easy], [this.t1 - 0.15, easy], [this.t1 + 0.12, this.brakes ? POSE.nerves : POSE.stand], [this.t2 + 0.05, fall], [this.runs - 0.20, fall], [this.runs, poseAt(k, 0)]], t)); o.phase = 'run'; o.v = r.v;
     } else if (t < this.runs + this.air) {
-      t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > t) hi = m; else lo = m; }
-      p = (lo + (t - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
+      t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time
+      p = (lo + (w - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
       var pose = poseAt(k, p), soon = this.told && !this.shut && this.err < 0 ? smooth((shown - this.touch - this.err) / 0.3) * clamp(-this.err * 2.2, 0, 0.8) : 0; if (soon) pose = mix(pose, POSE.sink, soon);
       var c = this.com(t), N = joints(pose); o = { phi: lerp(this.phi0, this.phiT, p), psi: twistAt(k, p), tilt: tiltAt(k, p), pose: pose, J: N, phase: 'air', p: p, com: c, v: Math.hypot(this.v0[0], this.v0[1] - G * t) };
       var q = turn(o.phi, N.com); o.x = c[0] - q[0] * B; o.y = c[1] - q[1] * B;
@@ -239,14 +244,14 @@
     return L;
   };
 
-  /* ---------- the jumps by worth: what the answers earned, 0 to 90. Jumps on one line are worth the same and fly as high ---------- */
-  var TIERS = [[0, ['daffy', 'eagle', 'scratch', 'kosak', 'tail']], [20, ['heli', 'bT']], [30, ['bL']], [38, ['bF', 'bTT']], [47, ['bLT', 'bTL']], [56, ['bLF', 'bFL', 'bTF']], [65, ['bFF', 'bLD', 'bDL']], [74, ['bFD', 'bDF', 'bLTF']], [82, ['bLFF', 'bFTF', 'bLDL']], [90, ['bFRF', 'bDFF', 'bLRF']]];
+  /* ---------- the jumps by worth: from how many answers, nine for each ---------- */
+  var TIERS = [[0, ['daffy', 'eagle', 'scratch', 'kosak', 'tail']], [18, ['heli', 'bT']], [27, ['bL']], [36, ['bF', 'bTT']], [45, ['bLT', 'bTL']], [54, ['bLF', 'bFL', 'bTF']], [63, ['bFF', 'bLD', 'bDL']], [72, ['bFD', 'bDF', 'bLTF']], [81, ['bLFF', 'bFTF', 'bLDL']], [90, ['bFRF', 'bDFF', 'bLRF']]];
 
   /* ---------- what mattered in this jump, best first: the one list both replays are chosen from ----------
      from, to: seconds of the jump as it was shown; rate: how fast it is played; mid: the instant that must not be lost if it is trimmed (0 to 1). */
   function moments(j) {
     var g = j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, air = b - a, turns = 0, most = null, T = k.turns || [], lost = j.told && j.err < 0 ? b : b + LATE;
-    var when = function (p) { return j.show(j.wait + j.runs + j.turned[Math.round(clamp(p, 0, 1) * 400)]); }; T.forEach(function (q) { turns += q[2]; if (!most || q[2] / (q[1] - q[0]) >= most[2] / (most[1] - most[0])) most = q; });
+    var when = function (p) { return a + j.turned[Math.round(clamp(p, 0, 1) * 400)] / j.air * air; }; T.forEach(function (q) { turns += q[2]; if (!most || q[2] / (q[1] - q[0]) >= most[2] / (most[1] - most[0])) most = q; });
     if (T.length) { var f = Math.max(a + 0.1, when(T[0][0])), e = when(T[T.length - 1][1]); L.push({ what: 'twist', from: f, to: e, rate: 0.8, mid: clamp((when((most[0] + most[1]) / 2) - f) / (e - f), 0, 1), weight: 1 + turns * 0.8 }); }
     else L.push({ what: 'shape', from: a + air * 0.12, to: a + air * 0.62, rate: 0.8, mid: 0.5, weight: k.flips ? 1.6 : 1.5 });
     L.push({ what: 'whole', from: a - 0.35, to: b + 0.25, rate: 0.95, mid: 0.5, weight: 1.2 + Math.max(0, j.high - 6.5) * 0.45 });
