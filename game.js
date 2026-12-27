@@ -143,9 +143,9 @@
   function refresh() { if (!group && !old) return Promise.resolve(false); if (old) return call({ mine: true }).then(function (d) { return d && d.ok ? flush() : false; }, function () { return false; }); return (store.get('unsent', []).length ? flush() : call()).catch(function () { return false; }); }
 
   function drawLeads() {
-    document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append('Leader', el('b', '', r.n + ', ' + m(r.s))); } });
+    document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append(el('span', 'said', 'Leader '), r.n, el('b', '', m(r.s))); $('modes').classList.add('led'); } });
   }
-  function boardUp(on) { $('board').hidden = !on; document.body.classList.toggle('reading', on); }        // the flask sits above everything, so it steps aside while the standings are open
+  function boardUp(on) { $('board').hidden = !on; document.body.classList.toggle('reading', on); document.body.classList.toggle('away', on && !!window.__od.away); layout(true); }        // the flask sits above everything, so it steps aside while the standings are open
   function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; boardUp(true); $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
   function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
   // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes.
@@ -180,6 +180,7 @@
     labShow(id === 'home' || id === 'result'); stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
   }
   function layout(now) { // the landscape takes whatever height the words leave
+    if (!$('board').hidden && !window.__od.away) { scene.resize(); scene.setGround($('board').querySelector('.bview').offsetHeight - 13, true); scene.bare = true; return; } scene.bare = false;       // over the standings it is the picture at the head of the sheet, without the finish arch
     scene.resize(); var H = scene.H || 664, p = $('panel').offsetHeight, room = scene.world === 'winter' ? 46 : 40;
     scene.setGround(Math.max(Math.min(H * 0.30, 190), Math.min(H - p - room, H * 0.70)), now);
   }
@@ -250,7 +251,7 @@
     race.done = true; scene.finish(kind === 'gold');
     if (record) { pb[key] = score; store.set('pb', pb); }
     var md = $('medal'); md.className = kind || 'none'; md.textContent = kind ? '' : race.right + '/7'; if (kind) md.append(leaf());
-    $('total').textContent = m(score); race.score = score;
+    $('total').textContent = m(score).slice(0, -2); $('total').append(el('small', '', '\u00a0m')); race.score = score;
     $('summary').textContent = (race.right === 7 ? 'A perfect race' : kind ? kind[0].toUpperCase() + kind.slice(1) + ' medal' : 'Finished') + ', ' + race.right + ' of 7 right';
     var pips = $('pips'); pips.textContent = ''; race.hits.forEach(function (h) { pips.append(el('i', h ? 'hit' : '')); });
     var lead = record && race.prev ? 'Personal best, up ' + m(score - race.prev) + '. ' : record && score ? 'Your first mark in this race. ' : race.prev ? 'Your best is ' + m(race.prev) + '. ' : '';
@@ -356,7 +357,7 @@
   function loop(now) { // the question clock stops while the page is hidden
     requestAnimationFrame(loop); var dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
     if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= SECONDS) answer(false, null); }
-    if ($('board').hidden && !window.__od.away) scene.frame(now);       // racing together covers the landscape
+    if (!window.__od.away) scene.frame(now);       // racing together covers the landscape
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));

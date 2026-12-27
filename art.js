@@ -470,7 +470,7 @@
       x.fillStyle = MEDAL[g.kind]; var pts = []; for (i = 0; i <= 8; i++) pts.push([px + i * 4.4, y - 91 + Math.sin(i * 0.7 - t * 5) * i * 0.35]); for (i = 8; i >= 0; i--) pts.push([px + i * 4.4, y - 64 - i * 0.9 + Math.sin(i * 0.7 - t * 5) * i * 0.35]); poly(x, pts);
       x.beginPath(); x.arc(px, y - 95, 3.6, 0, TAU); x.fill();
     });
-    if (this.finishX === null) return;
+    if (this.finishX === null || this.bare) return;
     var a = this.finishX - cam, b = a + 78, ya = this.groundAt(a), yb = this.groundAt(b), topY = Math.min(ya, yb) - 120; if (a > W + 80 || b < -80) return;
     x.strokeStyle = P.body; x.lineWidth = 3; x.beginPath(); x.moveTo(a, ya + 3); x.lineTo(a, topY - 17); x.moveTo(b, yb + 3); x.lineTo(b, topY - 17); x.stroke();
     x.fillStyle = RED; x.fillRect(a, topY, 78, 27); x.fillStyle = '#fffaf2'; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ARRIV\u00c9E', (a + b) / 2, topY + 8.5); x.fillText('FINISH', (a + b) / 2, topY + 19.5);

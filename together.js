@@ -80,18 +80,19 @@
     if (d.kept && d.kept !== me && man(d.kept)) { var k = man(d.kept), by = man(k.by); tip(k.lv ? (by ? by.n : k.n) + (k.by === k.id ? ' chose ' : ' set ' + (k.id === me ? 'you' : k.n) + ' to ') + LEVEL[k.lv].toLowerCase() : k.n + ' left science mode'); }
     mine = man(me); if (mine && mine.lv !== undefined && wish[me] === undefined && mine.lv !== KIT.level()) { if (mine.v) KIT.labTo(mine.lv); else if (mode !== 'race' || T() < 0) wanted(me, KIT.level()); }       // the flask and the tag are one thing
   }
+  var KEY = 'key';       // under the boats: what the signs above them mean
   function tip(t) { tip.say = t; tip.till = performance.now() + 3200; }
   function tags(st) {
     var box = $('tgtags'), line = $('tgtip'), on = st && world !== 'shoot' && (mode === 'lobby' || mode === 'race' && T() < 0) ? st.boats.filter(function (b) { return lvOf(b.id); }) : [], key = on.map(function (b) { return b.id; }).join(); box.hidden = !on.length;
     if (tags.key !== key) { tags.key = key; box.textContent = ''; on.forEach(function (b) { var e = el('button'); e.type = 'button'; e.append(el('span')); e.onclick = function () { wanted(b.id, lvOf(b.id) % 3 + 1); if (b.id === me) KIT.labTo(wish[me]); }; box.append(e); }); }
-    var bow = view.cy - view.S / 2, slim = view.lw < 62, foot = Math.round(view.cy + view.S / 2 + 40);
+    var bow = view.cy - view.S / 2, slim = view.lw < 92, foot = Math.round(view.cy + view.S / 2 + 40);
     on.forEach(function (b, i) {
-      var e = box.children[i], lv = lvOf(b.id), up = slim && b.lane % 2 ? 26 : 0, y = Math.round(Math.max(size.y0 + (slim && !up ? 27 : 1), bow - 43 - up)), pos = [Math.round(view.x0 + view.lw * b.lane), y, Math.round(view.lw), foot - y].join();
+      var e = box.children[i], lv = lvOf(b.id), y = Math.round(Math.max(size.y0 + 1, bow - 43)), pos = [Math.round(view.x0 + view.lw * b.lane), y, Math.round(view.lw), foot - y].join();
       if (e.dataset.pos !== pos) { e.dataset.pos = pos; var p = pos.split(','); e.style.transform = 'translate(' + p[0] + 'px,' + p[1] + 'px)'; e.style.width = p[2] + 'px'; e.style.height = p[3] + 'px'; e.className = slim ? 'slim' : ''; }
-      if (e.dataset.lv !== String(lv)) { e.dataset.lv = lv; e.firstChild.textContent = LEVEL[lv]; e.setAttribute('aria-label', (b.id === me ? 'Your level' : b.name) + ': ' + LEVEL[lv].toLowerCase() + '. Tap to change'); }
+      if (e.dataset.lv !== String(lv)) { e.dataset.lv = lv; e.firstChild.textContent = ''; e.firstChild.append(sign(lv), LEVEL[lv]); e.setAttribute('aria-label', (b.id === me ? 'Your level' : b.name) + ': ' + LEVEL[lv].toLowerCase() + '. Tap to change'); }
       if (tags.fresh === b.id) { tags.fresh = null; e.classList.remove('new'); void e.offsetWidth; e.classList.add('new'); }
     });
-    var words = !on.length ? '' : performance.now() < (tip.till || 0) ? tip.say : on.length === 1 && on[0].id === me ? 'Tap yourself to change level' : 'Tap a racer to change their level', top = foot + 4; line.hidden = !words || top + 20 > size.y1; if (line.textContent !== words) line.textContent = words; if (line.dataset.y !== String(top)) { line.dataset.y = top; line.style.top = top + 'px'; }
+    var words = !on.length ? '' : performance.now() < (tip.till || 0) ? tip.say : KEY, top = foot + 4; line.hidden = !words || top + 20 > size.y1; if (line.dataset.say !== words) { line.dataset.say = words; line.textContent = words === KEY ? 'Tap to change' : words; if (words === KEY) [1, 2, 3].forEach(function (n) { var k = el('span'); k.append(sign(n), LEVEL[n]); line.append(k); }); } if (line.dataset.y !== String(top)) { line.dataset.y = top; line.style.top = top + 'px'; }
   }
   window.__od.onlab = function (v) { if (mode === 'lobby' && man(me)) wanted(me, v); };
 
@@ -184,14 +185,15 @@
   /* ---------- words on the screen ---------- */
   function say(big, small) { if (view) view.hush = view.t + 1.8; var c = $('tgcall'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
   function dot(lane, own) { var i = el('i', 'dot'); i.style.background = Above.vest(world, sky, lane, own); return i; }
+  function sign(lv) { return el('i', 'lv lv' + lv); }       // the signs of a Canadian ski hill: green circle, blue square, black diamond
   function dress() { var s = Above.skin(look(world), sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
   function paint() {
     if (mode === 'off') return; KIT.lab(mode === 'lobby'); dress(); var lobby = mode === 'lobby' || mode === 'joining' && !race, t = T();
     $('tglobby').hidden = !lobby; $('tgwait').hidden = mode !== 'wait' && mode !== 'full'; var gun = mode === 'race' && !!range && range.on; $('tgrange').hidden = !gun; $('tgask').hidden = mode !== 'race' || gun; $('tgdone').hidden = mode !== 'done'; $('tghud').hidden = mode !== 'race' && mode !== 'done'; $('tghead').hidden = !$('tghud').hidden;
     var n = $('tgnote'); n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.';
     if (lobby) {
-      var late = room.filter(function (p) { return p.id.indexOf(TAG); }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' at the start'; list.textContent = '';
-      room.forEach(function (p, i) { var c = el('li', p.id === me ? 'mine' : ''); c.append(dot(i, p.id === me), el('span', '', p.n)); list.append(c); }); if (in_ && room.length < 8) list.append(el('li', 'open', room.length === 1 ? 'Waiting for the others\u2026' : 'Room for ' + (8 - room.length) + ' more'));
+      var late = room.filter(function (p) { return p.id.indexOf(TAG); }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' of 8 at the start'; list.textContent = '';
+      room.forEach(function (p, i) { var c = el('li', p.id === me ? 'mine' : ''); c.append(el('span', 'no', i + 1), dot(i, p.id === me), el('span', 'nm', p.n)); if (lvOf(p.id)) { var s = sign(lvOf(p.id)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', LEVEL[lvOf(p.id)]); c.append(s); } list.append(c); }); if (in_ && room.length === 1) list.append(el('li', 'open', 'Waiting for the others\u2026'));
       root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_ || b.dataset.world === 'shoot' && !!late.length; }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; } else if (late.length && lost < 2) { n.hidden = false; n.textContent = 'For target practice, ' + late.join(' and ') + (late.length > 1 ? ' need' : ' needs') + ' to refresh the page.'; }
       var sm = $('tgsame'), plain = room.filter(function (p) { return p.lv === undefined; }).map(function (p) { return p.n; }), mixed = room.some(function (p) { return lvOf(p.id) !== lvOf(me); }); sm.hidden = world === 'shoot'; sm.disabled = !in_ || !!plain.length; sm.setAttribute('aria-checked', same); sm.firstChild.textContent = plain.length && in_ ? 'Same questions: ' + plain.join(' and ') + (plain.length > 1 ? ' need' : ' needs') + ' to refresh' : same && mixed ? 'Same questions at each level' : 'Same questions for everyone';
       $('tgstart').disabled = !in_ || old.length > 0; $('tgstart').textContent = room.length > 1 ? 'Start the race' : 'Start alone, for practice';
