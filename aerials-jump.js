@@ -120,7 +120,7 @@
 
   function Jump(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), v = k.v, i, n, h = 1 / 240, s, w, t;
-    k.track = null; this.plan = plan; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.quiet = false; this.heard = 0; this.h = h; this.vLip = v;
+    k.track = null; this.plan = plan; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.quiet = false; this.heard = 0; this.shut = false; this.h = h; this.vLip = v;
     // the run: down the slope to the speed this jump needs and no more, across the flat, then the curve of the ramp, paid for in speed
     var enter = Math.sqrt(v * v + 2 * G * -TABLE), S0 = GATE, S1 = SLOPE, S2 = hill.foot, a = 10.5, top = enter * 1.02;
     this.brakes = enter < 13.5; this.run = [{ t: 0, s: S0, v: 0 }]; s = S0; w = 2.8; t = 0;
@@ -171,18 +171,21 @@
     } else if (t < this.runs + this.air) {
       t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > t) hi = m; else lo = m; }
       p = (lo + (t - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
-      var pose = poseAt(k, p), soon = this.told && this.err < 0 ? smooth((shown - this.touch - this.err) / 0.3) * clamp(-this.err * 2.2, 0, 0.8) : 0; if (soon) pose = mix(pose, POSE.sink, soon);
+      var pose = poseAt(k, p), soon = this.told && !this.shut && this.err < 0 ? smooth((shown - this.touch - this.err) / 0.3) * clamp(-this.err * 2.2, 0, 0.8) : 0; if (soon) pose = mix(pose, POSE.sink, soon);
       var c = this.com(t), N = joints(pose); o = { phi: lerp(this.phi0, this.phiT, p), psi: twistAt(k, p), tilt: tiltAt(k, p), pose: pose, J: N, phase: 'air', p: p, com: c, v: Math.hypot(this.v0[0], this.v0[1] - G * t) };
       var q = turn(o.phi, N.com); o.x = c[0] - q[0] * B; o.y = c[1] - q[1] * B;
     } else o = this.after(t - this.runs - this.air);
     o.t = t; return o;
   };
-  // quiet: this is somebody else's jump, and word of their landing has not come. They stand it up plainly, down and up and nothing more, which any landing but a
-  // fall can still turn into. heard: how long after the snow word did come (0: in time, as it nearly always is).
+  // shut: it is being shown live and the landing is still to come, so nothing about it may be seen yet, not even an early tap in the knees.
+  // quiet: no word of the landing had come when they rode out of the snow. They stand it up plainly, down and up and nothing more, which any landing but a fall can still turn into.
+  // heard: how far into the landing word did come (0: in time, as it nearly always is).
   J.after = function (t) {
     if (!this.told && this.quiet) return this.ride(t, QUIET, 1); if (this.told && this.heard > 0.1) { if (t < this.heard) return this.ride(t, QUIET, 1); if (t < this.heard + 0.35) return blend(this.ride(t, QUIET, 1), this.truth(t), smooth((t - this.heard) / 0.35)); }
     return this.truth(t);
   };
+  // Gone into the snow, v seconds after the touch: the skis carry them on a little and it closes round them. The same for all six landings
+  J.into = function (v) { var k = 0.15, d = this.vOut * k * (1 - Math.exp(-v / k)), o = stood(DOWN, this.hit.s + d, mix(POSE.meet, POSE.sink, 0.35 * smooth(v / 0.25))); o.phase = 'out'; o.v = this.vOut; return o; };
   J.truth = function (t) {
     var err = this.told ? this.err : null, g = grade(err); if (err !== null && err < 0) return g === 5 ? this.fall(t, t, true) : this.ride(t, err, g);
     var held = this.ride(t, Math.min(0.05 + t, LATE), 3);                  // no tap yet, but it may still come: stiff-legged, tipping further forward all the time

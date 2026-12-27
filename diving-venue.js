@@ -34,25 +34,29 @@
   V.landed = function () {};                          // nothing to re-plan: every view already holds the whole dive
   V.level = function (s, f) { return (f + (this.wide ? 0.11 : 0) - 0.5) * this.H / s; };      // the height to look at so that the water meets the diver a share f of the way down
   var OPEN = 0.72;                                   // the opening picture: as far left as holds the whole stair, with the diver still near the middle
-  var CLOSE = 1.34;                                 // how near the live view comes while the dive is high
   function ease(t) { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); }
+  function pane(v) { var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
   V.VIEWS = {
-    live: { say: 'From the pool', look: function (v) { return v.home; }, eye: function (v, t, j) {
-      var e = v.VIEWS.still.eye(v, t, j); if (!j || v.reduced) return e; var a = t - j.lift, T = j.air, k = ease((a + 2.1) / 2.4) * (1 - ease((a - 0.10 * T) / (0.90 * T - 0.30))), s = e.s * Math.pow(v.PX * CLOSE / e.s, k), y = TOP + 1.35 - (0.5 - (v.wide ? 0.34 : 0.28)) * v.H / s;
-      return { x: lerp(e.x, 1.15, k), y: lerp(e.y, y, k), s: s }; } },
+    // the picture everybody dives in: one place to stand, the same for every diver and from the first breath to the water, so that two heights can be compared by eye.
+    // It holds the highest anybody can go (A.CEIL) under the two buttons, and the water just above the words, three quarters of the way down: everything between is for the dive
+    live: { say: 'From the pool', look: function (v) { return v.home; }, eye: function (v) { var f = 0.76, s = (f * v.H - (v.wide ? 20 : 46)) / A.CEIL; return { x: v.wide ? 3.4 : Math.max(1.2, v.W / s / 2 - 6.6), y: (f - 0.5) * v.H / s, s: s }; } },
     still: { say: 'From the pool', look: function (v) { return v.home; }, eye: function (v, t, j) { if (v.reduced) { return { x: OPEN, y: v.level(v.PX, 0.592), s: v.PX }; } var a = j ? t - j.lift : -9, T = j ? j.air : 2, z = 1 + 0.16 * smooth((a + 0.4) / (T + 0.5)) + 0.04 * smooth((a - T - 0.2) / 3.4), s = v.PX * z, x = lerp(OPEN, 1.72, smooth((a + 0.3) / (T + 0.8))); return { x: x, y: v.level(s, lerp(EDGE, 0.60, smooth(a / T))), s: s }; } },
-    far: { say: 'From far off', look: function () { var q = side(10); q.id = 'side10'; q.wide = true; return q; }, eye: function (v, t, j) { var s = v.PX * (0.50 + 0.025 * smooth((t - (j ? j.lift : 0)) / 6)); return { x: 3.2, y: v.level(s, 0.60), s: s }; } },
-    high: { say: 'Beside the platform', look: function (v) { return v.home; }, eye: function (v, t, j) { var a = j ? t - j.lift : 0, s = Math.min(v.W / 8.4, v.H / (v.wide ? 15 : 9.6)) * (1 + 0.04 * smooth((a + 0.3) / 2.4)); return { x: 0.95, y: TOP - 0.15 - 0.45 * smooth(a / 1.8), s: s }; } },
-    front: { say: 'Face to face', look: function () { return front(10); }, eye: function (v, t, j) { var a = j ? t - j.lift : 0, s = Math.max(v.PX * 1.06, Math.min(v.H / 21.4, v.W / 9.6)) * (1 + 0.05 * smooth((a + 0.3) / 3)); return { x: 0, y: v.level(s, v.wide ? 0.72 : 0.81), s: s }; } },
-    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j) { var s = Math.min(v.W / 6.4, v.H / 11) * (1 + 0.05 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + 0.15 : 2.2, y: v.level(s, 0.62), s: s }; } },
-    above: { say: 'Straight down', look: function () { return ABOVE; }, eye: function (v, t, j) { var s = Math.min(v.W / 15.5, v.H / 20) * (1 + 0.06 * smooth((t - (j ? j.lift : 0)) / 5)); return { x: j ? j.x1 + 0.1 : 2.3, y: 0.4, s: s }; } }
+    // The replays are where the camera is free: five places to stand, always the same five, each for what it shows best. They are composed for the window in the replay's mat (pane), and for how high this dive goes.
+    // far: how high, and the whole path.  high: the shape in the air, a tuck or a pike, against plain sky.  board: the push and the twist, because the shoulders turn towards you.
+    // front: the opening, and one straight line down to its own reflection.  water: the hands going in, and the splash.  above: leaving the board, and what the water does afterwards.
+    far: { say: 'From far off', look: function () { var q = side(10); q.id = 'side10'; q.wide = true; return q; }, eye: function (v, t, j) { var p = pane(v), top = (j ? j.high : TOP + 3) + 2.2, s = Math.min(v.PX * 0.52, p.h * 0.72 / top) * (1 + 0.04 * smooth((t - (j ? j.lift : 0)) / 6)); return { x: 3.2, y: top - p.up / s, s: s }; } },
+    high: { say: 'Beside the platform', look: function (v) { return v.home; }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 3.2)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: v.wide ? 1.6 : 1.05, y: top - p.up / s, s: s }; } },
+    board: { say: 'Face on to the board', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 4.6)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: 0, y: top - p.up / s, s: s }; } },
+    front: { say: 'The line down', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), s = Math.min(p.w / 9.6, p.h / 17.5) * (1 + 0.04 * smooth((t - (j ? j.aim : 0) + 0.8) / 2)); return { x: 0, y: -4.0 + p.down / s, s: s }; } },
+    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j) { var p = pane(v), s = Math.min(p.w / 6.2, p.h / 8.8) * (1 + 0.04 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + 0.15 : 2.2, y: -3.9 + p.down / s, s: s }; } },
+    above: { say: 'Overhead', look: function () { return ABOVE; }, eye: function (v, t, j, m) { var p = pane(v), off = m && m.what === 'leave', s = Math.min(p.w / (off ? 9.5 : 12.5), p.h / (off ? 12 : 16)) * (1 + 0.05 * smooth((t - (m ? m.from : 0)) / 4)); return { x: off ? 1.1 : (j ? j.x1 : 2.3) - 0.2, y: (p.down - p.up) / 2 / s, s: s }; } }
   };
   V.shot = function (t, name, none) { var q = this.VIEWS[name || 'live'], j = none ? null : this.jump; this.pr = q.look(this); return q.eye(this, this.reduced ? (j ? j.lift : 0) : t, j); };      // asked for less motion, the camera does not move at all
   V.at3 = function (x, y, z) { var p = this.pr, k = p.near ? 1 / (1 - y / p.near) : 1, e = this.eye; return [this.W / 2 + ((x * p.r[0] + y * p.r[1] + z * p.r[2]) - e.x) * e.s * k, this.H / 2 - ((x * p.u[0] + y * p.u[1] + z * p.u[2]) - e.y) * e.s * k]; };
 
   /* ---------- for the shared event: where to stand for a moment worth seeing again, and for the pool with nobody in it ---------- */
-  V.plate = function (m) { return { view: m.view }; };
-  V.empty = function (what, u) { var far = this.PX * 0.62, s = this.PX * 1.02, k = what === 'arrive' ? ease(u) : what === 'end' ? 1 : 0; s = far * Math.pow(s / far, k); return { view: 'live', x: lerp(3.0 + (what === 'dawn' ? u * 0.4 : 0), OPEN, k), y: this.level(s, what === 'end' ? u || EDGE : EDGE), s: s }; };
+  V.plate = function (m, u) { var q = this.VIEWS[m.view], e; this.pr = q.look(this); e = q.eye(this, this.reduced ? m.from : lerp(m.from, m.to, u || 0), this.jump, m); return { view: m.view, x: e.x, y: e.y, s: e.s }; };
+  V.empty = function (what, u) { if (what === 'arrive') { var L = this.VIEWS.live.eye(this), w = this.PX * 0.62, q = ease(u); return { view: 'live', x: lerp(3.0, L.x, q), y: lerp(this.level(w, EDGE), L.y, q), s: w * Math.pow(L.s / w, q) }; } var far = this.PX * 0.62, s = this.PX * 1.02, k = what === 'arrive' ? ease(u) : what === 'end' ? 1 : 0; s = far * Math.pow(s / far, k); return { view: 'live', x: lerp(3.0 + (what === 'dawn' ? u * 0.4 : 0), OPEN, k), y: this.level(s, what === 'end' ? u || EDGE : EDGE), s: s }; };
 
   /* ---------- one frame ----------
      view: a name from VIEWS, or what plate and empty return. eye: a camera of your own; with true in its place, nobody is diving ---------- */
@@ -266,7 +270,7 @@
     x.fillStyle = dark; x.fillRect(0, -0.84 * s, w, 0.84 * s); x.fillStyle = CREAM; x.fillRect(-0.06 * s, -0.90 * s, w + 0.12 * s, 0.10 * s); x.fillStyle = RED; x.fillRect(0, -0.62 * s, w, 0.11 * s); x.restore();
   };
   function K0(v) { return v.wood.end; }
-  V.cheering = function (t) { var j = this.jump; if (!j || this.reduced) return 0; var u = t - j.touch, g = j.grade(); return j.told && g < 4 ? smooth((u - 0.2) / 0.35) * (1 - smooth((u - 2.6) / 1.2)) * lerp(1, 0.5, g / 3) : 0; };
+  V.cheering = function (t) { var j = this.jump; if (!j || j.shut || this.reduced) return 0; var u = t - j.touch, g = j.grade(); return j.told && g < 4 ? smooth((u - 0.2) / 0.35) * (1 - smooth((u - 2.6) / 1.2)) * lerp(1, 0.5, g / 3) : 0; };
 
   /* ---------- the water's answer ---------- */
   /* First the water heaves where the diver went in; then a few waves leave the place, spread, slow and lose height. A clean entry lifts the pool a little, two or three times, and evenly;
@@ -356,7 +360,7 @@
   /* ---------- one dive as a column: nine moments of it, one under another, from the platform to the water. A still, for a result or a keepsake ---------- */
   V.column = function (t, who, n) {
     var j = this.jump, x = this.x, self = this, i, L = [], sum = 0, GAP = 0.34; n = n || 9; this.jump = null; this.draw(t, who, 'still', { x: 1.45, y: this.level(this.PX * 1.1, 0.60), s: this.PX * 1.1 }); this.jump = j; var s = this.eye.s;
-    for (i = 0; i < n; i++) { var o = j.at(j.lift + lerp(0.02, j.air - 0.03, i / (n - 1))), b = A.basis(o), lo = 9, hi = -9; ['head', 'hand0', 'hand1', 'elb0', 'elb1', 'toe0', 'toe1', 'knee0', 'knee1', 'hip'].forEach(function (k) { var y = A.put(b, o.J[k])[1] * B; lo = Math.min(lo, y); hi = Math.max(hi, y); }); L.push([o, lo - 0.12, hi + 0.12, hi - lo + 0.24]); sum += hi - lo + 0.24; }
+    for (i = 0; i < n; i++) { var o = j.at(j.show(j.lift + lerp(0.02, j.air - 0.03, i / (n - 1)))), b = A.basis(o), lo = 9, hi = -9; ['head', 'hand0', 'hand1', 'elb0', 'elb1', 'toe0', 'toe1', 'knee0', 'knee1', 'hip'].forEach(function (k) { var y = A.put(b, o.J[k])[1] * B; lo = Math.min(lo, y); hi = Math.max(hi, y); }); L.push([o, lo - 0.12, hi + 0.12, hi - lo + 0.24]); sum += hi - lo + 0.24; }
     var top = TOP + 4.3, k = (top - 0.05) / (sum + GAP * (n - 1)), y = top; L.forEach(function (q, i) { var o = q[0], c = j.world(o, o.J.com)[0], u = i / (n - 1), wx = lerp(1.0, j.x1, smooth(u)) ; o.x += wx - c; var wy = y - q[2] * k; y -= (q[3] + GAP) * k; var p = self.at3(wx, wy, 0), d = o.y; o.y = wy; x.save(); x.translate(p[0], p[1]); x.scale(k, k); x.translate(-p[0], -p[1]); self.athlete(x, o, who); x.restore(); if (i === n - 1) { x.save(); self.inPool(x); x.globalAlpha = 0.62; var g = self.at3(wx, 0, 0); x.translate(g[0], g[1]); x.scale(k, k); x.translate(-g[0], -g[1]); o.y = wy / k; self.athlete(x, o, who, true); x.restore(); } });
   };
 

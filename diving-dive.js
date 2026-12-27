@@ -9,6 +9,13 @@
      sends the legs up into line behind them. Every dive comes to it alike: the arms are out for the last SWING seconds and sweep at WMEET, and the water is
      LINE seconds further on. So it is the same thing to see, and as hard, whether there were three somersaults before it or none. */
   var LATE = 0.34, SOON = 0.66, QUIET = 0.1, LINE = 0.62, SWING = 0.28, WMEET = 190 * D, OVER = 76 * D, FLAT = 0.10;      // with no line: how far past upright they are at the first touch, and how soon after it they lie on the water
+  /* How high they go says how many they had right, and nothing else does: LEAST metres above the take-off for none, and STEP more for each, up to ten. One gravity for
+     all. The clock is what floats, by one rule for everybody: it slows with the climb itself, from NEAR metres a second upwards, to a share SLOW of true speed at the
+     top. So the last metres of any climb look the same, second for second, whoever it is and wherever the top will be: that is the wait to see if they reach the line.
+     Then they hang, and the fall gathers pace over FALL seconds. The clock is true again TRUE seconds before the moment, so the tap is as hard for everybody. */
+  var LEAST = 0.45, STEP = 0.55, SLOW = 0.32, NEAR = 10.0, FALL = 0.52, TRUE = 0.70;
+  function rise(right) { return LEAST + STEP * clamp(right, 0, 10); }
+  function lasts(vy) { return (vy + Math.sqrt(vy * vy + 2 * G * (TOP - 0.9))) / G; }        // about how long a throw keeps them in the air
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
@@ -68,6 +75,7 @@
     '103B': { say: 'Forward one and a half, pike', half: 3, way: -1, from: 'water', vy: 3.6, vx: 1.10, keys: [[0.12, 'spring'], [0.38, 'toes'], [-0.55, 'toes'], [-0.29, 'reach']] },
     '5132D': { say: 'Forward one and a half, one twist', half: 3, twist: 2, way: -1, from: 'water', vy: 4.0, vx: 1.10, spin: [0.32, -0.51], keys: [[0.08, 'spring'], [0.24, 'pike'], [0.32, 'pike'], [0.48, 'wrap'], [-0.65, 'wrap'], [-0.49, 'toes'], [-0.29, 'reach']] },
     '305C': { say: 'Reverse two and a half, tuck', half: 5, way: 1, from: 'water', vy: 4.2, vx: 1.35, keys: [[0.10, 'spring'], [0.32, 'tuck'], [-0.56, 'tuck'], [-0.33, 'over']] },
+    '405C': { say: 'Inward two and a half, tuck', half: 5, way: 1, from: 'tower', vy: 4.2, vx: 1.35, keys: [[0.07, 'spring'], [0.26, 'tuck'], [-0.56, 'tuck'], [-0.33, 'reach']] },
     '614B': { say: 'Armstand forward double, pike', half: 4, way: -1, from: 'hands', keys: [[0.08, 'push'], [0.28, 'pike'], [-0.49, 'pike'], [-0.27, 'reach']] },
     '407C': { say: 'Inward three and a half, tuck', half: 7, way: 1, from: 'tower', vy: 4.4, vx: 1.35, keys: [[0.07, 'spring'], [0.24, 'tuck'], [-0.56, 'tuck'], [-0.33, 'reach']] },
     '5255B': { say: 'Back two and a half, two and a half twists', half: 5, twist: 5, way: -1, from: 'tower', vy: 4.5, vx: 1.25, spin: [0.06, -0.67], keys: [[0.05, 'spring'], [0.16, 'wrap'], [-0.79, 'wrap'], [-0.63, 'pike'], [-0.51, 'pike'], [-0.27, 'reach']] }
@@ -82,11 +90,12 @@
 
   function Dive(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), i, t, arm = k.from === 'hands';
+    if (plan.right !== undefined && !arm) { t = Math.sqrt(2 * G * rise(plan.right)); k.vx *= lasts(k.vy) / lasts(t); k.vy = t; }        // higher, and down into the water at the same place
     this.quiet = this.shut = false; this.heard = 0; this.plan = plan; this.code = typeof plan.trick === 'string' ? plan.trick : ''; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.arm = arm; this.psi0 = k.from === 'tower' ? Math.PI : 0;
     // the start: a breath, the arms, and a push that ends at exactly the speed the flight begins with
     var A = joints(POSE.crouch), Z = joints(POSE.spring); this.h1 = Math.hypot(Z.com[0] - Z.toe[0], Z.com[1] - Z.toe[1]) * B;
     if (arm) { this.tip = 0.34; this.hs = Math.hypot(joints(POSE.hand).com[0] - joints(POSE.hand).hand[0], joints(POSE.hand).com[1] - joints(POSE.hand).hand[1]) * B; this.runs = 3.7; this.v0 = [1.30, 0.25]; }
-    else { this.h0 = Math.hypot(A.com[0] - A.toe[0], A.com[1] - A.toe[1]) * B; this.tp = 2 * (this.h1 - this.h0) / k.vy; this.runs = 1.55 + this.tp; this.v0 = [k.vx, k.vy]; }
+    else { this.h0 = Math.hypot(A.com[0] - A.toe[0], A.com[1] - A.toe[1]) * B; this.tp = 2 * (this.h1 - this.h0) / k.vy; this.runs = 1.28 + this.tp; this.v0 = [k.vx, k.vy]; }
     var s = this.start(this.runs), c = this.world(s, s.J.com); this.c0 = [c[0], c[1]]; this.phi0 = s.phi; this.pose0 = s.pose;
     // the flight: one throw, one gravity, until the hands arrive
     var L = joints(POSE.line), reach = (L.hand[1] - L.com[1] + 0.03) * B, b = this.v0[1], h = this.c0[1] - reach; this.air = (b + Math.sqrt(b * b + 2 * G * h)) / G; this.apex = Math.max(0, b / G); this.high = this.com(this.apex)[1]; this.reach = reach;
@@ -99,11 +108,15 @@
     var n = this.n = 480, end = this.steady = at - SWING, total = Math.abs(this.phiT - this.phi0) - this.rest_ - WMEET * SWING, W = [], Q = [], w = 0, q = 0, h = end / n; 
     for (i = 0; i <= n; i++) { t = i * h; Q.push(smooth((t - end + 0.34) / 0.34)); W.push(joints(POSE.line).I / joints(keys(this.track, t)).I * smooth(0.3 + t / 0.2) * (1 - Q[i])); if (i) { w += (W[i] + W[i - 1]) / 2 * h; q += (Q[i] + Q[i - 1]) / 2 * h; } }
     var A_ = (total - WMEET * q) / w; t = 0; this.turned = [0]; for (i = 1; i <= n; i++) { t += (A_ * (W[i] + W[i - 1]) + WMEET * (Q[i] + Q[i - 1])) / 2 * h; this.turned.push(t); }
-    this.lift = this.wait + this.runs; this.touch = this.lift + this.air; this.rest = 3.4; this.over = this.touch + this.rest + 1.8; this.aim = this.lift + this.airAim; this.wet = null; this.x1 = this.com(this.air)[0];
+    // the clock: how much of the show has gone by at each moment of the flight. In at once, a long float over the top, and out of it by the time the arms come round
+    var e = this.free = Math.max(0.3, at - TRUE), down = Math.max(0.12, Math.min(FALL, e - this.apex)), was = 1, now, w; this.clock = [0];
+    for (i = 1; i <= 240; i++) { t = i / 240 * e; w = arm ? 0 : t < this.apex ? (1 - smooth(G * (this.apex - t) / NEAR)) * smooth(t / 0.22) : 1 - smooth((t - this.apex) / down); now = 1 / (1 - (1 - SLOW) * w); this.clock.push(this.clock[i - 1] + (was + now) / 2 * e / 240); was = now; } this.float_ = this.clock[240] - e;
+    this.lift = this.wait + this.runs; this.touch = this.lift + this.air + this.float_; this.rest = 3.4; this.over = this.touch + this.rest + 1.8; this.aim = this.lift + this.airAim + this.float_; this.wet = null; this.x1 = this.com(this.air)[0];
   }
   var J = Dive.prototype;
-  J.time = function (shown) { return shown; };        // one clock, true speed. Kept so that the shared engine can ask either sport
-  J.show = function (t) { return t; };
+  // from the show's seconds to the dive's own, and back. They differ only in the air, before the arms come round
+  J.time = function (shown) { var s = shown - this.lift, C = this.clock, lo = 0, hi = C.length - 1, m; if (s <= 0) return shown; if (s >= C[hi]) return shown - this.float_; while (hi - lo > 1) { m = (lo + hi) >> 1; if (C[m] > s) hi = m; else lo = m; } return this.lift + (lo + (s - C[lo]) / (C[hi] - C[lo])) * this.free / (C.length - 1); };
+  J.show = function (t) { var s = t - this.lift, C = this.clock, i; if (s <= 0) return t; if (s >= this.free) return t + this.float_; i = Math.min(C.length - 2, Math.floor(s / this.free * (C.length - 1))); return this.lift + lerp(C[i], C[i + 1], s / this.free * (C.length - 1) - i); };
   J.com = function (t) { return [this.c0[0] + this.v0[0] * t, this.c0[1] + this.v0[1] * t - G * t * t / 2]; };
   J.land = function (err) { this.err = err; this.told = true; this.wet = null; return grade(err); };
   J.tap = function (shown) { return this.told || shown < this.aim - SOON || shown > this.aim + LATE ? null : this.land(shown - this.aim); };
@@ -123,7 +136,7 @@
       var tau = r - t; o = this.stood(keys([[0, POSE.fold], [1.45, POSE.hand], [r - 0.12, POSE.hand], [r, mix(POSE.hand, POSE.push, 0.35)]], t), this.tip * Math.exp(-2.75 * tau) + 0.012 * Math.sin(t * 2.3) * smooth(t - 1) * smooth(tau - 0.6), 'hand'); o.phase = 'run'; return o;
     }
     var out = function (tau) { var T = 0.34, a = self.trick.vx / self.h1; return a * Math.pow(Math.max(0, T - tau), 2) / 2 / T; }(r - t), push = t - (r - this.tp), pose;
-    if (push < 0) pose = keys([[0, POSE.breath], [0.42, POSE.wide], [0.86, POSE.up], [1.10, POSE.up], [r - this.tp, POSE.crouch]], t);
+    if (push < 0) pose = keys([[0, POSE.breath], [0.36, POSE.wide], [0.72, POSE.up], [0.88, POSE.up], [r - this.tp, POSE.crouch]], t);
     else { var h = this.h1 - this.trick.vy * (r - t) + this.trick.vy / this.tp * (r - t) * (r - t) / 2, lo = 0, hi = 1, m, N; for (var i = 0; i < 14; i++) { m = (lo + hi) / 2; N = joints(mix(POSE.crouch, POSE.spring, m)); if (Math.hypot(N.com[0] - N.toe[0], N.com[1] - N.toe[1]) * B < h) lo = m; else hi = m; } pose = mix(POSE.crouch, POSE.spring, m); }
     o = this.stood(pose, out); o.phase = 'run'; return o;
   };
@@ -139,7 +152,7 @@
     var t = shown - this.wait, o, k = this.trick, g = this.grade();
     if (t < 0) { o = this.arm ? this.stood(POSE.fold, 0, 'hand') : this.stood(mix(POSE.stand, POSE.breath, 0.35 + 0.35 * Math.sin(shown * 1.7) + 0.3 * smooth((t + 0.5) / 0.5)), 0); o.phase = 'wait'; o.t = t; return o; }
     if (t < this.runs) { o = this.start(t); o.t = t; return o; }
-    t -= this.runs; if (t < this.air) o = this.fly(t); else o = this.after(t - this.air); o.t = t; if (!o.grade) o.grade = g; return o;
+    t = this.time(shown) - this.lift; if (t < this.air) o = this.fly(t); else o = this.after(t - this.air); o.t = t; if (!o.grade) o.grade = g; return o;
   };
   J.hang = function (c, phi, psi, tilt, pose) { var N = joints(pose), o = { x: 0, y: 0, phi: phi, psi: psi, tilt: tilt || 0, pose: pose, J: N }, q = this.world(o, N.com); o.x = c[0] - q[0]; o.y = c[1] - q[1]; o.com = [c[0], c[1]]; return o; };
   // the same dive with and without the news of the tap. quiet: it is somebody else's, and no word has come; they open cleanly and plainly, which nearly any entry can still
@@ -200,19 +213,22 @@
   function fade(q, u) { return u < 0 || u > q.l ? 0 : smooth(u / 0.18) * Math.pow(1 - u / q.l, 1.25); }
   /* ---------- for the shared event: the dives by worth, 0 to 90, and what is worth seeing again, best first ----------
      A moment: from, to: seconds of the show; rate: how fast it is played; mid: the instant that must not be lost if it is trimmed (0 to 1); view: the place to stand (DiveVenue.VIEWS); say: its few words. */
-  var TIERS = [[0, ['101A', '201A']], [30, ['103B']], [47, ['5132D']], [56, ['305C', '614B']], [74, ['407C']], [90, ['5255B']]];
+  var TIERS = [[0, ['101A', '201A']], [30, ['103B']], [47, ['5132D']], [56, ['305C', '405C']], [74, ['407C']], [90, ['5255B']]];
   function moments(j) {
-    var g = j.grade(), k = j.trick, a = j.lift, b = j.touch, T = j.air, S = j.spin, L = [], n = k.half / 2, flop = g === 5;
-    if (S) L.push({ what: 'twist', view: 'high', say: 'The twists', from: a + S[0] - 0.15, to: a + S[1] + 0.12, rate: 0.8, mid: 0.5, weight: 1.2 + k.twist * 0.5 });
-    else L.push({ what: 'shape', view: 'high', say: 'In the air', from: a + 0.05, to: a + T * 0.58, rate: 0.8, mid: 0.5, weight: 1.3 + n * 0.3 });
-    L.push({ what: 'open', view: 'high', say: 'The opening', from: j.aim - 0.75, to: b - 0.12, rate: 0.7, mid: 0.55, weight: [2.7, 1.9, 2.0, 2.4, 2.4, 1][g] });
+    var g = j.grade(), k = j.trick, a = j.lift, b = j.touch, T = b - a, S = j.spin && j.spin.map(function (q) { return j.show(a + q) - a; }), L = [], n = k.half / 2, flop = g === 5;
+    function from() { var a = arguments; return a[Math.floor(rng(j.seed * 31 + L.length * 7 + 5)() * a.length)]; }       // where two places show a moment equally well, the dive itself decides, so every phone sees the same
+    if (S) L.push({ what: 'twist', view: from('board', 'board', 'high'), say: 'The twists', from: a + S[0] - 0.15, to: a + S[1] + 0.12, rate: 0.85, mid: 0.5, weight: 1.2 + k.twist * 0.5 });
+    else L.push({ what: 'shape', view: from('high', 'high', 'board'), say: 'In the air', from: a + 0.05, to: a + T * 0.62, rate: 0.9, mid: 0.5, weight: 1.3 + n * 0.3 });
+    L.push({ what: 'leave', view: from('above', 'board'), say: 'Off the board', from: a - 0.55, to: j.show(a + j.apex) + 0.35, rate: 0.85, mid: 0.4, weight: 1.6 });
+    var enters = j.show(a + j.apex); while (enters < j.aim && j.com(j.time(enters) - a)[1] > TOP - 0.9) enters += 0.02;      // when they come into that picture
+    L.push({ what: 'open', view: 'front', say: 'The line down', from: enters, to: b + 0.45, rate: 0.7, mid: 0.55, weight: [2.7, 1.9, 2.0, 2.4, 2.4, 1][g] });
     L.push({ what: 'whole', view: 'far', say: 'The whole dive', from: a - 0.35, to: b + 0.7, rate: 0.95, mid: 0.6, weight: 1.7 });
-    if (flop) L.push({ what: 'flop', view: 'water', say: 'The arrival', from: b - 0.55, to: b + 1.5, rate: 0.75, mid: 0.42, weight: 9 }, { what: 'hat', view: 'above', say: 'The cap', from: b + j.rest * 0.62, to: b + j.rest * 0.62 + 2.1, rate: 0.9, mid: 0.5, weight: 8 });
-    else L.push({ what: 'water', view: 'water', say: 'The water', from: b - 0.45, to: b + 0.95, rate: 0.75, mid: 0.4, weight: [3.4, 1.6, 1.5, 3.2, 5][g] }, { what: 'rings', view: 'above', say: 'The rings', from: b - 0.30, to: b + 2.0, rate: 0.95, mid: 0.4, weight: [2.6, 1.4, 1.2, 1.1, 1][g] });
+    if (flop) L.push({ what: 'flop', view: from('water', 'water', 'above'), say: 'The arrival', from: b - 0.36, to: b + 1.5, rate: 0.75, mid: 0.42, weight: 9 }, { what: 'hat', view: 'above', say: 'The cap', from: b + j.rest * 0.62, to: b + j.rest * 0.62 + 2.1, rate: 0.9, mid: 0.5, weight: 8 });
+    else L.push({ what: 'water', view: 'water', say: 'The water', from: b - 0.32, to: b + 0.95, rate: 0.75, mid: 0.4, weight: [3.4, 1.6, 1.5, 3.2, 5][g] }, { what: 'rings', view: 'above', say: 'The rings', from: b - 0.30, to: b + 2.0, rate: 0.95, mid: 0.4, weight: [2.6, 1.4, 1.2, 1.1, 1][g] });
     L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
   }
   // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up. The judges think meanwhile
-  function pace(P) { P.coast = 2.5; P.think = 0.4; return P; }
-  root.DiveJump = { TIERS: TIERS, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
+  function pace(P) { P.coast = 2.15; P.think = 0.4; return P; }
+  root.DiveJump = { TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.DiveJump;

@@ -59,6 +59,7 @@
     this.glow = tile(420, 420, 1, function (x) { var g = x.createRadialGradient(210, 210, 0, 210, 210, 210); g.addColorStop(0, 'rgba(' + P.glow + ',.80)'); g.addColorStop(0.3, 'rgba(' + P.glow + ',.34)'); g.addColorStop(1, 'rgba(' + P.glow + ',0)'); x.fillStyle = g; x.fillRect(0, 0, 420, 420); });
     this.lampGlow = tile(200, 200, 1, function (x) { var g = x.createRadialGradient(100, 100, 0, 100, 100, 100); g.addColorStop(0, 'rgba(255,240,205,.95)'); g.addColorStop(0.10, 'rgba(255,232,186,.55)'); g.addColorStop(0.4, 'rgba(255,222,170,.16)'); g.addColorStop(1, 'rgba(255,214,160,0)'); x.fillStyle = g; x.fillRect(0, 0, 200, 200); });
     this.puff = tile(64, 64, 1, function (x) { var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(' + P.flake + ',.85)'); g.addColorStop(0.55, 'rgba(' + P.flake + ',.42)'); g.addColorStop(1, 'rgba(' + P.flake + ',0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+    this.billow = ['#fff3df', '#ecd8dc', '#b4aed6'].map(function (c) { return tile(128, 128, 1, function (x) { var g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, rgba(c, 1)); g.addColorStop(0.70, rgba(c, 0.94)); g.addColorStop(0.86, rgba(c, 0.42)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }); });
     this.trees = [0, 1, 2, 3, 4].map(function (i) {   // the start screen's spruces, with the floodlight on their left
       var h = 150, w = h * lerp(0.36, 0.46, hash(i + 60)); return tile(w + 16, h + 8, d, function (x) {
         x.fillStyle = P.tree; Q.spruce(x, w / 2 + 8, h + 3, h, w, rng(i * 31 + 3)); x.globalCompositeOperation = 'source-atop'; x.lineCap = 'round'; var q = rng(i * 77 + 9), n = Math.round(h / 8);
@@ -72,18 +73,23 @@
   };
 
   /* ---------- the camera: worked out for the whole jump beforehand, so it can look ahead ---------- */
-  V.film = function (j, fell) {        // fell: nobody tapped, and the wait for it is over
-    this.jump = j; var h = 1 / 60, n = Math.ceil((j.over + 6) / h), T = [], u = this.u, H = this.H, W = this.W, px = this.PX, t, i, x, y, s, self = this, c = null, wide = clamp(this.W / 46, 8, 30);
-    var where = function (t) { var q = j.time(t) - j.wait, o; if (q < j.runs + j.air) { o = j.at(t); return o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; } q -= j.runs + j.air; var s = fell || j.told && j.grade() === 5 ? j.slid(q, Math.max(0, j.told && j.err < 0 ? q : q - A.LATE)) : sLerp(j.out, q), g = hill.down, p = near(g, s); return [p.x, p.y + 1.0]; };
+  // Two cameras. The first goes with them from the gate to the snow and stops where it closes over them; it is worked out without looking at the landing. The second stands lower on
+  // the hill, nearer: one cut to it, and they come out of the snow toward it. fell: they never tapped.
+  V.film = function (j) { this.jump = j; this.reel = this.track(j, 1); this.reel2 = null; };
+  V.reveal = function (fell) { this.reel2 = this.track(this.jump, 2, fell); };
+  V.track = function (j, which, fell) {
+    var h = 1 / 60, first = which === 1 ? 0 : Math.floor(j.touch / h), n = Math.ceil((which === 1 ? j.touch + 3 : j.over + 6) / h) - first, T = [], u = this.u, H = this.H, W = this.W, px = this.PX, t, i, x, y, s, self = this, c = null, wide = clamp(this.W / 46, 8, 30);
+    var where = function (t) { var q = j.time(t) - j.wait, o; if (q < j.runs + j.air) { o = j.at(t); return o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; } if (which === 1) { o = j.into(t - j.touch); return [o.ground.x, o.ground.y + 1.0]; } q -= j.runs + j.air; var s = fell || j.told && j.grade() === 5 ? j.slid(q, Math.max(0, j.told && j.err < 0 ? q : q - A.LATE)) : sLerp(j.out, q), g = hill.down, p = near(g, s); return [p.x, p.y + 1.0]; };
     var high = clamp((j.high - 3.5) / 6, 0, 1), room = W / px;       // how much hill the phone shows across
     for (i = 0; i <= n; i++) {
-      t = i * h; var p = where(t), a = t - j.lift, b = t - j.touch, z, ax, ay, look = 0; ax = 0.40; ay = 0.50; z = 1;
-      if (t < j.wait) { z = 1.18; ax = 0.34; ay = 0.47; }
+      t = (i + first) * h; var p = where(t), a = t - j.lift, b = t - j.touch, z, ax, ay, look = 0; ax = 0.40; ay = 0.50; z = 1;
+      if (which === 2) b = Math.max(0, b); if (t < j.wait) { z = 1.18; ax = 0.34; ay = 0.47; }
       else if (a < 0) { z = 1.18; ax = lerp(0.34, 0.44, smooth((t - j.wait) / 1.6)); ay = lerp(0.47, 0.60, smooth((t - j.wait - 0.8) / 2)); }
-      else if (b < 0) { var f = a / (j.touch - j.lift); z = lerp(1.18, lerp(1.32, 1.56, high), smooth(f / 0.40) * (1 - smooth((f - 0.44) / 0.34)));       // a slow breath in while they turn, and out again to the slope and the shadow long before the snow
+      else if (b < 0 && which === 1) { var f = a / (j.touch - j.lift); z = lerp(1.18, lerp(1.32, 1.56, high), smooth(f / 0.40) * (1 - smooth((f - 0.44) / 0.34)));       // a slow breath in while they turn, and out again to the slope and the shadow long before the snow
         ax = f < 0.45 ? lerp(0.44, lerp(0.44, 0.52, high), smooth(f / 0.40)) : lerp(lerp(0.44, 0.52, high), 0.42, smooth((f - 0.45) / 0.5)); ay = f < 0.42 ? lerp(0.60, lerp(0.46, 0.36, high), smooth(f / 0.42)) : lerp(lerp(0.46, 0.36, high), 0.575, smooth((f - 0.46) / 0.46)); }
+      else if (which === 1) { ax = 0.42; ay = 0.575; z = 1.18; }
       else { var home = smooth((b - 0.7) / 1.5), gap = END[0] - p[0]; if (gap > 0) { var most = 0.20 * W / (px * 1.18) / gap; home = home * most / Math.pow(Math.pow(home, 4) + Math.pow(most, 4), 0.25); }       // but never so soon that the athlete is left behind
-        p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)]; ax = lerp(0.42, 0.5, home); ay = lerp(0.575, 0.56, home); z = 1.18; }        // everybody ends in the same picture: the judges in the middle, the athlete to the right of them
+        p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)]; ax = lerp(lerp(NEXT.from, NEXT.to, smooth(b / 0.9)), 0.5, home); ay = lerp(NEXT.y, 0.56, home); z = lerp(NEXT.z, 1.18, smooth((b - 0.2) / 2.4)); }        // everybody ends in the same picture: the judges in the middle, the athlete to the right of them
       s = px * z; x = p[0] + (0.5 - ax) * W / s; y = p[1] + (ay - 0.5) * H / s;
       if (!c) c = { x: x, y: y, s: s, vx: 0, vy: 0 };
       // a camera with a little weight: it follows by a spring that never overshoots, and is told the subject's own speed so it does not trail behind
@@ -91,8 +97,9 @@
       T.push([c.x, c.y, c.s]);
     }
     for (var pass = 0; pass < 2; pass++) { var U = T.map(function (q, i) { var o = [0, 0, 0], n = 0; for (var d = -7; d <= 7; d++) { var e = T[clamp(i + d, 0, T.length - 1)], g = 8 - Math.abs(d); o[0] += e[0] * g; o[1] += e[1] * g; o[2] += e[2] * g; n += g; } return [o[0] / n, o[1] / n, o[2] / n]; }); T = U; }
-    this.reel = T;
+    T.first = first; return T;
   };
+  var NEXT = { from: 0.26, to: 0.50, y: 0.60, z: 1.62 };          // the second camera: where in the picture they come out of the snow, and how near it is
   var END = [43.5, hill.on(43.5).y + 2.7];
 
   /* ---------- the replays: each is one picture, composed first, that something then happens in ----------
@@ -121,19 +128,20 @@
   function sLerp(tab, t) { var i = clamp(t * 240, 0, tab.length - 1.001), j = Math.floor(i); return lerp(tab[j].s, tab[j + 1].s, i - j); }
   function near(G, s) { var lo = 0, hi = G.length - 1, m; if (s >= G[hi].s) return G[hi]; while (hi - lo > 1) { m = (lo + hi) >> 1; if (G[m].s > s) hi = m; else lo = m; } var t = (s - G[lo].s) / (G[hi].s - G[lo].s); return { x: lerp(G[lo].x, G[hi].x, t), y: lerp(G[lo].y, G[hi].y, t) }; }
   // the landing is known: if it changes where they end up, ease the camera over to the new path from this moment
-  V.landed = function (t) { var old = this.reel; this.film(this.jump, !this.jump.told); this.reel = this.reel.map(function (q, i) { var k = smooth((i / 60 - t) / 0.7), o = old[Math.min(i, old.length - 1)]; return [lerp(o[0], q[0], k), lerp(o[1], q[1], k), lerp(o[2], q[2], k)]; }); };
-  V.shot = function (t) { var i = clamp(t * 60, 0, this.reel.length - 1.001), j = Math.floor(i), a = this.reel[j], b = this.reel[j + 1]; return { x: lerp(a[0], b[0], i - j), y: lerp(a[1], b[1], i - j), s: lerp(a[2], b[2], i - j) }; };
+  V.landed = function (t) { var old = this.reel2; if (!old) return; this.reveal(!this.jump.told); var f = this.reel2.first; this.reel2 = this.reel2.map(function (q, i) { var k = smooth(((i + f) / 60 - t) / 0.7), o = old[Math.min(i, old.length - 1)]; return [lerp(o[0], q[0], k), lerp(o[1], q[1], k), lerp(o[2], q[2], k)]; }); this.reel2.first = f; };
+  V.shot = function (t) { var R = this.reel2 || this.reel, i = clamp(t * 60 - R.first, 0, R.length - 1.001), j = Math.floor(i), a = R[j], b = R[j + 1]; return { x: lerp(a[0], b[0], i - j), y: lerp(a[1], b[1], i - j), s: lerp(a[2], b[2], i - j) }; };
   V.X = function (x, z) { return this.W / 2 + (x + this.kx * z - this.cam.x) * this.cam.s; };
   V.Y = function (y, z) { return this.H / 2 - (y + this.ky * z - this.cam.y) * this.cam.s; };
 
   /* ---------- one frame ---------- */
+  // on: what a live landing adds. { own: seconds since the turn began, which go on while the jump's own stand still; gone: since the touch, or undefined; out: since they came out, or -1; felt: since the tap, or -1 }
   // who: { main: the athlete's colour }. cam: a camera of your own; with an angle of its own, if it has one. empty: nobody on the hill
-  V.draw = function (t, who, cam, empty) {
-    var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; this.cam = cam || this.shot(t); this.t = t; if (cam && cam.angle !== undefined) this.view(cam.angle);
+  V.draw = function (t, who, cam, empty, on) {
+    var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; this.cam = cam || this.shot(on && !this.reel2 ? on.own : t); this.jt = t; this.t = on ? on.own : t; if (cam && cam.angle !== undefined) this.view(cam.angle);
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
-    var o = j ? j.at(t) : null; if (o) this.shade(x, o); this.ramp(x, o);
-    if (o) { this.flakes(x, t, true); this.athlete(x, o, who || { main: RED }); this.flakes(x, t, false); }
-    this.snowFront(x); this.lights(x, true); if (this.guests) this.guests(x); this.front(x, t); this.snowAir(x, t); if (this.angle !== was) this.view(was); return o;
+    var gone = on ? on.gone : undefined, hid = gone !== undefined && on.out < 0, o = j ? hid ? j.into(gone) : j.at(t) : null; if (o && !(hid && gone > 0.24)) this.shade(x, o); this.ramp(x, o);
+    if (o) { this.flakes(x, t, true); if (gone !== undefined) this.cloud(x, gone, on.out, true); if (!(hid && gone > 0.24)) this.athlete(x, o, who || { main: RED }); this.flakes(x, t, false); if (gone !== undefined) this.cloud(x, gone, on.out, false); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, o, on, (who || {}).main || RED); }
+    this.snowFront(x); this.lights(x, true); if (this.guests) this.guests(x); this.front(x, this.t); this.snowAir(x, this.t); if (this.angle !== was) this.view(was); return o;
   };
   V.sky = function (x) {
     var W = this.W, H = this.H, c = this.cam, i, hz = this.hz = H * 0.70 + (c.y - 4.4) * this.PX * 0.03; x.fillStyle = vgrad(x, 0, hz, [[0, P.sky[0]], [0.34, P.sky[1]], [0.66, P.sky[2]], [0.86, P.sky[3]], [1, P.sky[4]]]); x.fillRect(0, 0, W, H);
@@ -220,7 +228,7 @@
     x.fillStyle = COATS[mod(i * 7 + 3, 8)]; x.beginPath(); x.ellipse(px, y, 0.30 * s, 0.42 * s, 0, Math.PI, 0); x.fill(); if (up) { x.strokeStyle = x.fillStyle; x.lineWidth = 0.13 * s; x.lineCap = 'round'; x.beginPath(); x.moveTo(px - 0.2 * s, y - 0.25 * s); x.lineTo(px - 0.36 * s, y - (0.62 + 0.3 * up) * s); x.moveTo(px + 0.2 * s, y - 0.25 * s); x.lineTo(px + 0.36 * s, y - (0.62 + 0.3 * up) * s); x.stroke(); }
     x.fillStyle = '#e2b394'; x.beginPath(); x.arc(px, y - 0.54 * s, 0.155 * s, 0, TAU); x.fill(); x.fillStyle = HATS[mod(i * 5 + (i >> 2), 6)]; x.beginPath(); x.arc(px, y - 0.58 * s, 0.17 * s, Math.PI, 0); x.fill();
   }
-  V.cheering = function () { var j = this.jump; if (this.party) return this.reduced ? 0 : 0.8; if (!j || this.none || this.reduced) return 0; var t = this.t - j.touch, g = j.grade(); return j.told && g < 4 ? smooth(t / 0.25) * (1 - smooth((t - 3.2) / 1.2)) * lerp(1, 0.45, g / 3) : 0; };
+  V.cheering = function () { var j = this.jump; if (this.party) return this.reduced ? 0 : 0.8; if (!j || this.none || this.reduced) return 0; var t = this.jt - j.touch - 0.35, g = j.grade(); return j.told && g < 4 ? smooth(t / 0.25) * (1 - smooth((t - 3.2) / 1.2)) * lerp(1, 0.45, g / 3) : 0; };
   V.stand = function (x) {        // two small stands, with the mountains left open between them
     var self = this, s = this.cam.s, rows = 4, joy = this.cheering(), gy = hill.on(50).y; [[32, 39.4], [52.5, 61]].forEach(function (S, k) {
       var x0 = S[0], x1 = S[1], y0 = hill.on(k ? 50 : 36).y, seats = Math.floor((x1 - x0 - 1.3) / 0.78) + 1, r, i;       // the end seats leave room for an arm in the air
@@ -272,6 +280,25 @@
     var L = this.jump.flakes(), T = this.jump.time(t), i, f, s = this.cam.s; if (this.reduced) return; x.fillStyle = 'rgb(' + P.flake + ')';
     for (i = 0; i < L.length; i++) { f = L[i]; var q = T - f.t0; if (q < 0 || q > f.l || (f.z > 0 || f.soft) !== behind) continue; var k = f.soft ? 3.2 : 1.5, e = (1 - Math.exp(-k * q)) / k, vx = f.x + f.vx * e, vy = f.y + f.vy * e - (f.soft ? 0.5 : 3.6) * q * q, u = q / f.l, px = this.X(vx, f.z), py = this.Y(vy, f.z);
       if (f.soft) { var r = f.r * (1 + 1.9 * u) * s * 1.5; x.globalAlpha = 0.62 * (1 - u) * (1 - u); x.drawImage(this.puff, px - r, py - r, r * 2, r * 2); } else { x.globalAlpha = clamp((1 - u) * 1.6, 0, 1) * 0.92; x.beginPath(); x.arc(px, py, Math.max(0.6, f.r * s), 0, TAU); x.fill(); } } x.globalAlpha = 1;
+  };
+  // The snow they went into. It goes up in a breath, hangs in the floodlight and leans a little down the hill; it is the same for every landing, and on every phone.
+  // Puffs in three tones, the light on their upper left, like the snow on the peaks. v: since the touch; out: since they came out of it, or -1
+  V.cloud = function (x, v, out, behind) {
+    var j = this.jump, s = this.cam.s, a = hill.on(j.hit.x).a, ca = Math.cos(a), sa = Math.sin(a), i, k, fade = out < 0 ? 1 : 1 - smooth(out / (behind ? 1.7 : 0.75)); if (this.reduced) v = Math.max(v, 1.2); if (fade <= 0.004) return; var big = clamp(0.86 + j.vDown / 90, 0.9, 1.06);
+    for (i = 0; i < 34; i++) for (k = 2; k >= 0; k--) {          // from the top and the back down to the snow in front, each with its own shade and its own light, so the whole has a form
+      var h = hash(i + 7100), q = 1 - (i + hash(i + 7200) * 0.9) / 34, m = hash(i + 7300), front = i % 4 !== 0; if (front === behind) continue; var born = 0.02 + q * 0.07 + h * 0.03, g = 1 - Math.exp(-Math.max(0, v - born) / 0.13); if (g <= 0) continue;
+      var along = lerp(-1.7, 4.5, h), tall = (1 - Math.pow(Math.abs(along - 1.2) / 3.4, 2) * 0.8) * 3.2, up = tall * Math.pow(q, 1.05), r = lerp(0.72, 1.30, m) * lerp(1.12, 0.92, q) * big, slow = 1 - Math.exp(-v / 1.6);
+      var px = j.hit.x + (0.7 + (along - 0.7) * g + 0.7 * slow) * ca, py = j.hit.y + (0.7 + (along - 0.7) * g + 0.7 * slow) * sa + up * g * big + 0.35 + 0.35 * slow * q + 0.05 * Math.sin(v * 1.3 + i), R = r * lerp(0.35, 1, g) * (1 + 0.14 * slow + (out > 0 ? out * 0.25 : 0)) * s * [0.74, 0.96, 1.08][k], off = [[-0.26, 0.28], [-0.04, 0.06], [0.14, -0.12]][k];
+      x.globalAlpha = fade * smooth(g * 2.2); var z = (m - 0.5) * 2; x.drawImage(this.billow[k], this.X(px + off[0] * r, z) - R, this.Y(py + off[1] * r, z) - R, R * 2, R * 2);
+    }
+    x.globalAlpha = 1; if (behind || this.reduced) return; x.fillStyle = 'rgb(' + P.flake + ')';        // and the fine snow that glitters down out of it
+    for (i = 0; i < 46; i++) { var w = v - 0.05 - hash(i + 7500) * 0.5, life = lerp(1.1, 2.4, hash(i + 7600)); if (w < 0 || w > life) continue; var fx = lerp(-3.2, 6.2, hash(i + 7700)), fy = lerp(2.2, 5.6, hash(i + 7800)) * (1 - Math.exp(-w / 0.22)) - 0.42 * w * w; x.globalAlpha = fade * clamp((1 - w / life) * 1.5, 0, 1) * 0.9; x.beginPath(); x.arc(this.X(j.hit.x + (0.7 + fx * (1 - Math.exp(-w / 0.3))) * ca, 0), this.Y(j.hit.y + fx * sa * 0.6 + fy, 0), Math.max(0.7, 0.045 * s * lerp(0.7, 1.5, hash(i + 7900))), 0, TAU); x.fill(); } x.globalAlpha = 1;
+  };
+  // The tap, felt: on the jumper's own phone, at once, wherever they are. Their colour warms the snow from inside and a handful of lit flakes goes up. It says "felt", and is the same for all six
+  V.felt = function (x, o, on, main) {
+    var u = on.felt, s = this.cam.s, air = on.gone === undefined, sole = A.turn(o.phi, o.J.sole), wx = air ? o.x + sole[0] * B : this.jump.hit.x + 1.1, wy = air ? o.y + sole[1] * B : this.jump.hit.y - 0.3, px = this.X(wx, 0), py = this.Y(wy, 0), i, end = on.out < 0 ? 1 : 1 - smooth(on.out / 0.4), k = 1 - Math.exp(-u / 0.10), R = (1.1 + 2.7 * (1 - Math.exp(-u / 0.32))) * s, a = k * (0.30 + 0.45 * Math.exp(-u / 0.45)) * end * (air ? 0.7 : 1);
+    var g = x.createRadialGradient(px, py - 0.5 * s, 0, px, py - 0.5 * s, R); g.addColorStop(0, rgba(main, a)); g.addColorStop(0.45, rgba(main, a * 0.55)); g.addColorStop(1, rgba(main, 0)); x.fillStyle = g; x.beginPath(); x.arc(px, py - 0.5 * s, R, 0, TAU); x.fill(); if (this.reduced) return;
+    for (i = 0; i < 26; i++) { var life = lerp(0.55, 1.05, hash(i + 8100)); if (u > life) continue; var d = lerp(-1.15, 1.15, hash(i + 8200)), v = lerp(3.4, 7.4, hash(i + 8300)), e = (1 - Math.exp(-2.6 * u)) / 2.6; x.globalAlpha = clamp((1 - u / life) * 1.7, 0, 1) * end; x.fillStyle = i % 5 < 3 ? main : P.lit; x.beginPath(); x.arc(px + Math.sin(d) * v * e * s, py - (Math.cos(d) * v * e - 2.4 * u * u) * s, Math.max(1.1, lerp(0.05, 0.105, hash(i + 8400)) * s), 0, TAU); x.fill(); } x.globalAlpha = 1;
   };
   V.snowAir = function (x, t) { if (this.reduced) t = 3; var W = this.W, H = this.H, c = this.cam; x.fillStyle = 'rgb(' + P.flake + ')'; for (var i = 0; i < this.air.length; i++) { var f = this.air[i], z = f[2]; x.globalAlpha = 0.66 * z; x.beginPath(); x.arc(mod(f[0] * (W + 40) - c.x * this.PX * 0.30 * z + Math.sin(t * 0.7 + i) * 9, W + 40) - 20, mod(f[1] * H + t * 24 * z + c.y * this.PX * 0.30 * z, H), 1.6 * z, 0, TAU); x.fill(); } x.globalAlpha = 1; };
 
