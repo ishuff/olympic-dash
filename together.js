@@ -106,7 +106,7 @@
   function pick() {
     bank = KIT.bank(); var gap = behind(), i = race.used.length, run = race.me.plan.seg[race.me.plan.seg.length - 1].run, lv = nextLevel(i, run, gap), se = race.world === 'winter' ? 'W' : 'S', old = KIT.stale(KIT.seen()), topics = {}, answers = {}, by = {}, want = KIT.tune(lv), best = null, bc = Infinity;
     bank.forEach(function (q) { by[q.id] = q; }); race.used.slice(-14).forEach(function (id) { if (by[id]) { topics[by[id].topic] = 1; answers[by[id].a[0]] = 1; } });
-    KIT.shuffle(bank.slice()).forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(q.level - want) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (old[q.id] || 0); if (c < bc) { bc = c; best = q; } });
+    KIT.shuffle(bank.slice()).forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(KIT.rank(q) - want) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (old[q.id] || 0); if (c < bc) { bc = c; best = q; } });
     if (!best) { race.used = []; return pick(); }                                             // every question asked: begin again
     KIT.remember([best.id]); race.used.push(best.id);
     return { q: best, wind: lv < Pace.level(i, run, 0, null), hard: run >= Pace.RUN && best.level === 3, lv: lv, gap: gap };

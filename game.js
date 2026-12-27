@@ -62,8 +62,10 @@
   lab = lab === true ? 2 : SCIENCE[lab] ? lab : 0;        // 0 is off; the flask fills to its first, second or third mark
   function cur() { return lab && sci.length >= ENOUGH ? sci : bank; }
   function seenKey() { return cur() === sci ? 'seensci' : 'seen'; }
-  // Easy, medium or hard, in science only. The race asks for a level from 1 to 3; medium gives it, easy mostly a step down, hard a step up or more.
-  function tune(lv) { var r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 || lv === 2 && r < 0.35 ? 2 : 1) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
+  // Easy, medium or hard, in science only. The race asks for a level from 1 to 3 and medium gives it. Easy asks for the questions marked easy (rank 0), with an
+  // ordinary level 1 where the climb would reach 3. Hard goes a step up or more.
+  function rank(q) { return q.easy ? 0 : q.level; }
+  function tune(lv) { var r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 ? 1 : 0) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
   // The line above the title: name a category and the title makes room for it, or '' to close it.
   function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
   function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; if (b.hidden) $('labtip').hidden = true; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Science mode, ' + SCIENCE[lab] : 'Science mode, off'); b.setAttribute('data-level', cur() === sci ? lab : 0);
@@ -80,7 +82,7 @@
   // come back, drawn at random: always taking the single oldest would replay the whole level in the same order.
   function stale(seen) {
     var at = {}, groups = {}, cost = {}; seen.forEach(function (id, i) { at[id] = i + 1; });
-    cur().forEach(function (q) { var g = q.season + q.level; (groups[g] = groups[g] || []).push(q); });
+    cur().forEach(function (q) { var g = q.season + rank(q); (groups[g] = groups[g] || []).push(q); });
     Object.keys(groups).forEach(function (g) { groups[g].filter(function (q) { return at[q.id]; }).sort(function (a, b) { return at[b.id] - at[a.id]; }).forEach(function (q, i) { cost[q.id] = i < groups[g].length / 2 ? 75 + 60 * Math.random() : 25 + 20 * Math.random(); }); });
     return cost;
   }
@@ -102,7 +104,7 @@
       var best = null, bc = Infinity;
       shuffle(pool.slice()).forEach(function (q) {
         if (used[q.id]) return;
-        var c = Math.abs(q.level - s.lv) * 60 + (!science && !!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0);
+        var c = Math.abs(rank(q) - s.lv) * 60 + (!science && !!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0);
         if (c < bc) { bc = c; best = q; }
       });
       if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;
@@ -355,7 +357,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, tune: tune, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();
