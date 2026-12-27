@@ -8,7 +8,8 @@
    The calls. While somebody is jumping a phone asks one question that is held until the landing is known, then one that is held until a replay can no longer be asked for. */
 (function (root) {
   'use strict';
-  var R = root.AerialRules, BEAT = 15000, HOLD = 12000, HEDGE = 1500, SOON = 600;
+  function Room(R) {                                  // R: the rules of the sport
+  var BEAT = 15000, HOLD = 12000, HEDGE = 1500, SOON = 600;
   // o: { url, group, me, id, startAt, people, fetch, clock, hidden, ready, out }
   function Wire(o) {
     this.o = o; this.lo = -Infinity; this.hi = Infinity; this.off = null; this.last = 0; this.calls = []; this.holding = false; this.told = {}; this.mine = {}; this.first = 0; this.ended = false; this.off_ = false; this.beat = 0; this.failed = 0;
@@ -62,6 +63,7 @@
       if (ev.lead && ev.again[r][id] === undefined && t > snow - 600 && t < end - 300) { this.hold({ r: r, w: ['ask', id] }, end); return; }
     }
   };
-  root.AerialRoom = Wire;
+  return Wire; }
+  root.AerialRoom = Room(root.AerialRules); root.AerialRoom.For = Room;
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialRoom;

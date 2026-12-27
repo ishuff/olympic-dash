@@ -1,0 +1,10 @@
+/* Olympics Dash, Diving: Aerials' own look (aerials.css), with the deep blue of the pool behind the words in place of the night blue of the snow. */
+.aerials.diving { background: #0c465e; }
+.diving .words::before { background: linear-gradient(rgba(12, 70, 94, 0), rgba(12, 70, 94, .80) 78px, rgba(12, 70, 94, .93)); } .aerials.diving .words p { color: #dcedf0; } .aerials.diving .words .big, .aerials.diving .words.score p.nm, .aerials.diving .words .yours { color: #fff; }
+.diving .ask::before { background: linear-gradient(rgba(12, 70, 94, 0), rgba(12, 70, 94, .86) 84px, #0c465e 60%); }
+.diving .words .dot.own { box-shadow: 0 0 0 2px rgba(12, 70, 94, .9), 0 0 0 3.5px #fff; }
+@media (orientation: landscape) and (max-height: 500px) { .diving .words.score::before { background: linear-gradient(90deg, rgba(12, 70, 94, .88), rgba(12, 70, 94, .72) 40%, rgba(12, 70, 94, 0) 46%, rgba(12, 70, 94, 0) 56%, rgba(12, 70, 94, .72) 60%, rgba(12, 70, 94, .88)); } }
+/* a little night along the top, so that the two buttons read over the pale roof of the stands */
+.aerials.diving header::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(-8px - var(--top)); width: 100vw; height: calc(var(--top) + 104px); transform: translateX(-50%); background: linear-gradient(rgba(16, 48, 78, .62), rgba(16, 48, 78, .38) 45%, rgba(16, 48, 78, 0)); pointer-events: none; } .aerials.diving .mat:not([hidden]) ~ header::before { display: none; }
+/* eight people on a small phone: the standings scroll, the way on stays in sight */
+.diving .sheet .primary { position: sticky; bottom: 0; box-shadow: 0 10px 0 7px var(--paper); } @media (max-height: 640px) and (orientation: portrait) { .aerials.diving .sheet { max-height: 71%; } }

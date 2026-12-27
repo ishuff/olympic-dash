@@ -157,7 +157,7 @@
       var mine = of(r), better = list.filter(function (q) { var o = of(q); return (o[0] - mine[0] || o[1] - mine[1] || o[2] - mine[2]) > 0; }).length;
       var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}; who.append(el('div', 'tn', r.n));
       if (b.summer) who.append(el('small', '', 'Rowing ' + c(b.summer))); if (b.winter) who.append(el('small', '', 'Skiing ' + c(b.winter))); if (b.biathlon) who.append(el('small', '', 'Biathlon ' + c(b.biathlon)));
-      if (b.aerials) who.append(el('small', '', 'Aerials ' + (b.aerials / 10).toFixed(1))); if (!b.summer && !b.winter && !b.biathlon && !b.aerials) who.append(el('small', '', 'No finish yet'));
+      if (b.aerials) who.append(el('small', '', 'Aerials ' + (b.aerials / 10).toFixed(1))); if (b.diving) who.append(el('small', '', 'Diving ' + (b.diving / 10).toFixed(1))); if (!b.summer && !b.winter && !b.biathlon && !b.aerials && !b.diving) who.append(el('small', '', 'No finish yet'));
       li.append(el('span', 'pl', better + 1), who);
       KINDS.forEach(function (k, i) { var d = el('div', 'hang ' + (mine[i] ? 'has' : 'no')); d.append(el('b', mine[i] ? k : '', mine[i])); d.setAttribute('role', 'img'); d.setAttribute('aria-label', mine[i] + ' ' + k); li.append(d); });
       ol.append(li);

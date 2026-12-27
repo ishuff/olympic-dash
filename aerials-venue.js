@@ -5,7 +5,7 @@
   'use strict';
   var Q = Scene.kit, A = AerialJump, hill = A.hill, hash = Q.hash, rng = Q.rng, lerp = Q.lerp, clamp = Q.clamp, mod = Q.mod, rgba = Q.rgba, smooth = Q.smooth, tile = Q.tile, poly = Q.poly, limb = Q.limb, RED = Q.RED, CREAM = Q.CREAM, TAU = Math.PI * 2, B = A.B, BLUE = '#2f6fb0';
   var P = { id: 'evening', sky: ['#1d2a5e', '#4a5593', '#b07c97', '#f3b795', '#ffd9a8'], glow: '255,206,150', far: ['#6d74a8', '#f0b9a6'], mid: ['#48528c', '#c490a0'], hill: '#384279', near: '#222c5c', haze: '#c795a0', tree: '#111a40', snowOn: '#f0d4cc',
-    lit: '#fff3df', lit2: '#fbe0cc', cut: ['#d9c3d3', '#a3a3cd', '#5f6cab', '#2b3873', '#182350'], shadow: '52,56,120', body: '#0f1738', flake: '255,246,232', window: '#ffd27a' };
+    lit: '#fff3df', lit2: '#fbe0cc', cut: ['#d9c3d3', '#a3a3cd', '#5f6cab', '#2b3873', '#182350'], shadow: '52,56,120', body: '#0f1738', figure: '#33305c', flake: '255,246,232', window: '#ffd27a' };
   function mix(a, b, t) { var p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = function (s) { return Math.round(lerp((p >> s) & 255, (q >> s) & 255, t)); }; return '#' + ((1 << 24) + (c(16) << 16) + (c(8) << 8) + c(0)).toString(16).slice(1); }
   function vgrad(x, y0, y1, stops) { var g = x.createLinearGradient(0, y0, 0, y1); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
 
@@ -282,7 +282,7 @@
   };
   var BASE = '#ffc861', BIB = '#fff6e4'; function bib(c) { var v = parseInt(c.slice(1), 16); return (v >> 16) + (v >> 8 & 255) + (v & 255) > 690 ? '#3a6fb8' : BIB; }          // an athlete in cream wears a blue one
   V.athlete = function (x, o, who) {
-    var self = this, S = B * this.cam.s, J = o.J, cf = Math.cos(o.phi), sf = Math.sin(o.phi), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cp = Math.cos(o.psi), sp = Math.sin(o.psi), body = P.body, main = who.main, C = this.cam;
+    var self = this, S = B * this.cam.s, J = o.J, cf = Math.cos(o.phi), sf = Math.sin(o.phi), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cp = Math.cos(o.psi), sp = Math.sin(o.psi), body = P.figure, main = who.main, C = this.cam;
     var u = [-sf * ct, cf * ct, st], f0 = [cf, sf, 0], n = [-sf * st, cf * st, -ct], f = [f0[0] * cp + n[0] * sp, f0[1] * cp + n[1] * sp, n[2] * sp], r = [n[0] * cp - f0[0] * sp, n[1] * cp - f0[1] * sp, n[2] * cp];
     // in the air the figure alone is seen from a little more above than the hill is, so that skis pointing at us are still skis; on the snow the two agree
     var more = o.phase === 'air' ? smooth(o.p / 0.10) * (1 - smooth((o.p - 0.74) / 0.2)) : 0, kx = lerp(this.kx, -0.26, more), ky = lerp(this.ky, 0.36, more), hx = this.X(o.x, 0), hy = this.Y(o.y, 0), pt = function (v) { var a = v[0] * f[0] + v[1] * u[0] + v[2] * r[0], b = v[0] * f[1] + v[1] * u[1] + v[2] * r[1], c = v[0] * f[2] + v[1] * u[2] + v[2] * r[2]; return [hx + (a + kx * c) * S, hy - (b + ky * c) * S, c]; };
@@ -291,7 +291,7 @@
       var s = i ? 1 : -1, hip = pt([0, 0, s * 0.045]), kn = pt(J['knee' + i]), an = pt(J['ank' + i]), so = J['sole' + i], pc = Math.cos(J['pitch' + i]), ps = Math.sin(J['pitch' + i]), sh = pt(J['sh' + i]), el = pt(J['elb' + i]), ha = pt(J['hand' + i]);
       var ski = function (d, h, w) { return pt([so[0] + pc * d - ps * h, so[1] + ps * d + pc * h, so[2] + w]); }, zs = (kn[2] + an[2]) / 2;
       if (!o.lost) add(zs + 0.004, function () { // a ski: dark on top, bright underneath, so it flashes as it goes over
-        var up = -ps * f[2] + pc * u[2], W = 0.030, L = [[-0.42, 0.012], [-0.38, 0], [0.38, 0], [0.47, 0.018], [0.535, 0.066]], a = L.map(function (q) { return ski(q[0], q[1], -W); }), b = L.map(function (q) { return ski(q[0], q[1], W); }); col(up > 0.10 ? BASE : body); x.lineWidth = 0.026 * S; x.lineJoin = 'round'; x.beginPath(); a.concat(b.reverse()).forEach(function (q, i) { if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.closePath(); x.fill(); x.stroke();
+        var up = -ps * f[2] + pc * u[2], W = 0.030, L = [[-0.42, 0.012], [-0.38, 0], [0.38, 0], [0.47, 0.018], [0.535, 0.066]], a = L.map(function (q) { return ski(q[0], q[1], -W); }), b = L.map(function (q) { return ski(q[0], q[1], W); }); col(up > 0.10 ? BASE : P.body); x.lineWidth = 0.026 * S; x.lineJoin = 'round'; x.beginPath(); a.concat(b.reverse()).forEach(function (q, i) { if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.closePath(); x.fill(); x.stroke();
       });
       add(zs, function () { col(body); limb(x, an, 0.050 * S, ski(0.055, 0.014, 0), 0.040 * S); limb(x, an, 0.050 * S, ski(-0.03, 0.014, 0), 0.036 * S); limb(x, kn, 0.066 * S, an, 0.048 * S); limb(x, hip, 0.090 * S, kn, 0.068 * S); if (!self.rim && !self.flat && r[2] * s < -0.25) { x.strokeStyle = main; x.lineWidth = 0.030 * S; x.lineCap = x.lineJoin = 'round'; x.beginPath(); x.moveTo(hip[0], hip[1]); x.lineTo(kn[0], kn[1]); x.lineTo(an[0], an[1]); x.stroke(); } });
       add((sh[2] + ha[2]) / 2 + (ha[2] < 0 ? -0.05 : 0.05), function () { col(who.coat ? '#fdfefe' : main); limb(x, sh, 0.058 * S, el, 0.047 * S); col(body); limb(x, el, 0.044 * S, ha, 0.036 * S); col(self.rim || mix(body, CREAM, 0.0)); x.beginPath(); x.arc(ha[0], ha[1], 0.042 * S, 0, TAU); x.fill(); });
@@ -312,7 +312,7 @@
     parts.sort(function (a, b) { return b[0] - a[0]; });
     // the floodlight first: the whole figure a hair up and to the left, in the light's own colour; then the athlete over it
     x.save(); x.translate(-Math.max(0.8, 0.020 * S), -Math.max(0.8, 0.018 * S)); this.rim = this.flat || '#ffdcae'; parts.forEach(function (p) { p[1](); }); this.rim = null; x.restore(); parts.forEach(function (p) { p[1](); });
-    if (o.ski) { x.save(); x.translate(this.X(o.ski.x, -0.6), this.Y(o.ski.y, -0.6)); x.rotate(-o.ski.a); x.strokeStyle = body; x.lineCap = 'round'; x.lineWidth = 0.045 * S; x.beginPath(); x.moveTo(-0.42 * S, -1); x.lineTo(0.42 * S, -1); x.quadraticCurveTo(0.5 * S, -1, 0.54 * S, -0.07 * S); x.stroke(); x.restore(); }
+    if (o.ski) { x.save(); x.translate(this.X(o.ski.x, -0.6), this.Y(o.ski.y, -0.6)); x.rotate(-o.ski.a); x.strokeStyle = P.body; x.lineCap = 'round'; x.lineWidth = 0.045 * S; x.beginPath(); x.moveTo(-0.42 * S, -1); x.lineTo(0.42 * S, -1); x.quadraticCurveTo(0.5 * S, -1, 0.54 * S, -0.07 * S); x.stroke(); x.restore(); }
   };
   window.Venue = Venue;
 })();

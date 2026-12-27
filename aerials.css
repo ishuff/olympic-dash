@@ -37,6 +37,6 @@
 @media (max-height: 640px) { .aerials h1 { font-size: 29px; } .aerials .score strong { font-size: 48px; } }
 @media (prefers-reduced-motion: reduce) { .aerials *, .aerials { animation: none !important; transition: none !important; } }
 
-/* inside the game: over the waiting room, under its own question about leaving. Five events make an odd number, so the last one has a row to itself */
-#tg .aerials { z-index: 1; } .seg [data-world=aerials] { grid-column: 1 / -1; }
+/* inside the game: over the waiting room, under its own question about leaving. */
+#tg .aerials { z-index: 1; }
 .aerials .dot.own { box-shadow: 0 0 0 2px rgba(24, 35, 80, .9), 0 0 0 3.5px #fff; } .aerials .sheet .dot.own { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px #15243f; } .aerials .words .yours { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: #fff; } .aerials .yours .dot { width: 15px; height: 15px; margin-left: 4px; }

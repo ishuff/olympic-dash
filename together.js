@@ -16,8 +16,10 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Half your speed gone';
 
-  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; var TAG = RULES + 't21', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w; };        // biathlon is raced on the winter course
+  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't23', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
 
+  // the events that are not races: when their questions are from, and where people are while one is on
+  var SHOWS = { aerials: { season: 'W', name: 'Aerials', at: 'hill' }, diving: { season: 'S', name: 'Diving', at: 'pool' } };
   var root = $('tg'), view = null, range = null, me = store.get('id', ''), mode = 'off', world = 'summer', sky = 0, room = [], race = null, off = null, rtt = 1e9, lost = 0, queue = [], busy = false, timer = 0, overAt = 0, calm = 0, cam = 0, last = 0, drawn = 0, ask = null, bank = [], lock = null, crew = [], same = false, wish = {}, LEVEL = ['', 'Easy', 'Medium', 'Hard'];
   if (!/^[a-z0-9]{8,16}$/.test(me) || me.indexOf(TAG)) { me = TAG + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 9); while (me.length < 12) me += '7'; store.set('id', me); }
   var now = function () { return clock() + (race && race.off !== undefined ? race.off : off || 0); };          // the room's own time
@@ -40,7 +42,7 @@
     if (queue.length) return queue.shift();
     if (mode === 'lobby') return { room: 'row', id: me, race: 0, ev: [], done: 0 };
     if (mode === 'joining' || mode === 'full') return { room: 'join', id: me, name: KIT.player(), world: world, lv: KIT.level(), q: KIT.counts() };
-    if (mode === 'wait') return { room: 'look' };
+    if (mode === 'wait') return { room: 'look', id: me };
     if ((mode === 'race' || mode === 'done') && !race.cut) return { room: 'row', id: me, race: race.id, ev: race.ev, sh: race.sh, done: race.done };
     return null;
   }
@@ -63,7 +65,7 @@
     world = d.world; same = !!d.same; sky = (d.phase === 'race' ? d.id : d.id + 1) % 3;                        // the same sky on every phone, from the waiting room to the finish
     if (d.wait) { mode = 'wait'; overAt = 0; }
     if (mode === 'wait') {                                                                    // give the finishers a moment with their podium, then go in
-      room = d.players; var over = d.phase === 'lobby' || d.players.every(function (p) { return p.done || d.now - p.seen > AWAY; }) || d.now > d.startAt + (d.world === 'aerials' ? 20 * 60000 : LIMIT);
+      room = d.players; var over = d.phase === 'lobby' || d.players.every(function (p) { return p.done || d.now - p.seen > AWAY; }) || d.now > d.startAt + (SHOWS[d.world] ? 20 * 60000 : LIMIT);
       if (!over) overAt = 0; else if (!overAt) overAt = clock(); if (over && (d.phase === 'lobby' || clock() - overAt > 6000)) mode = 'joining'; paint(); return;
     }
     if (d.out) { mode = 'joining'; return; }
@@ -105,17 +107,17 @@
   function again() { KIT.fade(function () { open(); race = null; ask = null; room = []; crew = []; wish = {}; mode = 'joining'; view.clear(); keep(); paint(); pull(); }); }
   function awake() { if (navigator.wakeLock && navigator.wakeLock.request && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () { /* the phone said no */ }); }
 
-  /* ---------- Aerials: another kind of event, all in its own files (aerials*.js). It keeps its own time and makes its own calls until it is over ---------- */
+  /* ---------- Aerials and Diving: another kind of event, all in its own files (aerials*.js, diving*.js). It keeps its own time and makes its own calls until it is over ---------- */
   function fly(d) {
-    race = null; ask = null; mode = 'air'; keep(); paint(); var end = function () { land(); again(); }, n = d.pool ? d.pool[KIT.level() ? 1 : 0] : 0, all = KIT.bank();
-    air = { room: new AerialRoom({ url: ROOM, group: KIT.group(), me: me, id: d.id, startAt: d.startAt, people: d.from, hidden: function () { return document.visibilityState === 'hidden'; }, out: end, ready: function (w) {
-      air.event = Aerials.open({ root: root, kit: KIT, bank: n ? all.slice(0, n) : all, season: 'W', ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v) { w.send(k, r, v); }, done: end, next: 'Back to the waiting room', leave: function () { $('tgquit').hidden = false; } }); } }) };
+    race = null; ask = null; mode = 'air'; keep(); paint(); var end = function () { land(); again(); }, n = d.pool ? d.pool[KIT.level() ? 1 : 0] : 0, all = KIT.bank(), Wire = Aerials.SPORTS[d.world].room || AerialRoom;
+    air = { room: new Wire({ url: ROOM, group: KIT.group(), me: me, id: d.id, startAt: d.startAt, people: d.from, hidden: function () { return document.visibilityState === 'hidden'; }, out: end, ready: function (w) {
+      air.event = Aerials.open({ sport: d.world, root: root, kit: KIT, bank: n ? all.slice(0, n) : all, season: SHOWS[d.world].season, ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v) { w.send(k, r, v); }, done: end, next: 'Back to the waiting room', leave: function () { $('tgquit').hidden = false; } }); } }) };
   }
   function land() { if (!air) return; air.room.close(); if (air.event) air.event.close(); air = null; }
 
   /* ---------- the race ---------- */
   function begin(d) {
-    if (d.world === 'aerials') return fly(d);
+    if (SHOWS[d.world]) return fly(d);
     race = { id: d.id, world: d.world, startAt: d.startAt, same: !!d.same, pool: d.pool || null, off: off, lanes: d.players.map(function (p) { return { id: p.id, n: p.n }; }), ev: [], sh: [], done: 0, used: [], cut: false }; setup(); question.first = false; mode = 'race'; news(d); keep(); paint();
   }
   function setup() { window.__od.tab = 'together';
@@ -194,7 +196,7 @@
 
   /* ---------- words on the screen ---------- */
   function say(big, small) { if (view) view.hush = view.t + 1.8; var c = $('tgcall'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
-  function dot(lane, own) { var i = el('i', 'dot'); i.style.background = world === 'aerials' && !race ? Aerials.COLOURS[lane] : Above.vest(world, sky, lane, own); return i; }
+  function dot(lane, own) { var i = el('i', 'dot'); i.style.background = SHOWS[world] && !race ? Aerials.COLOURS[lane] : Above.vest(world, sky, lane, own); return i; }
   function sign(lv) { return el('i', 'lv lv' + lv); }       // the signs of a Canadian ski hill: green circle, blue square, black diamond
   function dress() { var s = Above.skin(look(world), sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
   function paint() {
@@ -204,11 +206,11 @@
     if (lobby) {
       var late = room.filter(function (p) { return p.id.indexOf(TAG); }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' of 8 at the start'; list.textContent = '';
       room.forEach(function (p, i) { var c = el('li', p.id === me ? 'mine' : ''); c.append(el('span', 'no', i + 1), dot(i, p.id === me), el('span', 'nm', p.n)); if (lvOf(p.id)) { var s = sign(lvOf(p.id)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', LEVEL[lvOf(p.id)]); c.append(s); } list.append(c); }); if (in_ && room.length === 1) list.append(el('li', 'open', 'Waiting for the others\u2026'));
-      root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_ || b.dataset.world === 'aerials' && !!late.length || b.dataset.world === 'shoot' && room.some(function (p) { return p.id.indexOf(RULES + 't2'); }); }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; } else if (late.length && lost < 2) { n.hidden = false; n.textContent = 'For aerials, ' + late.join(' and ') + (late.length > 1 ? ' need' : ' needs') + ' to refresh the page.'; }
-      var sm = $('tgsame'), plain = room.filter(function (p) { return p.lv === undefined; }).map(function (p) { return p.n; }), mixed = room.some(function (p) { return lvOf(p.id) !== lvOf(me); }); sm.hidden = world === 'shoot' || world === 'aerials'; sm.disabled = !in_ || !!plain.length; sm.setAttribute('aria-checked', same); sm.firstChild.textContent = plain.length && in_ ? 'Same questions: ' + plain.join(' and ') + (plain.length > 1 ? ' need' : ' needs') + ' to refresh' : same && mixed ? 'Same questions at each level' : 'Same questions for everyone';
-      $('tgstart').disabled = !in_ || old.length > 0; $('tgstart').textContent = room.length > 1 ? world === 'aerials' ? 'Start the event' : 'Start the race' : 'Start alone, for practice';
+      root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_ || !!SHOWS[b.dataset.world] && !!late.length || b.dataset.world === 'shoot' && room.some(function (p) { return p.id.indexOf(RULES + 't2'); }); }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; } else if (late.length && lost < 2) { n.hidden = false; n.textContent = 'For aerials and diving, ' + late.join(' and ') + (late.length > 1 ? ' need' : ' needs') + ' to refresh the page.'; }
+      var sm = $('tgsame'), plain = room.filter(function (p) { return p.lv === undefined; }).map(function (p) { return p.n; }), mixed = room.some(function (p) { return lvOf(p.id) !== lvOf(me); }); sm.hidden = world === 'shoot' || !!SHOWS[world]; sm.disabled = !in_ || !!plain.length; sm.setAttribute('aria-checked', same); sm.firstChild.textContent = plain.length && in_ ? 'Same questions: ' + plain.join(' and ') + (plain.length > 1 ? ' need' : ' needs') + ' to refresh' : same && mixed ? 'Same questions at each level' : 'Same questions for everyone';
+      $('tgstart').disabled = !in_ || old.length > 0; $('tgstart').textContent = room.length > 1 ? SHOWS[world] ? 'Start the event' : 'Start the race' : 'Start alone, for practice';
     } else $('tgcount').textContent = '';
-    if (mode === 'wait') { var left = room.filter(function (p) { return !p.done; }).length; $('tgwaith').textContent = world === 'aerials' ? 'Aerials is under way' : 'A race is under way'; $('tgwaitp').textContent = (room.length ? room.map(function (p) { return p.n; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + (room.length > 1 ? ' are' : ' is') + ' out on the ' + (world === 'summer' ? 'water' : world === 'shoot' ? 'range' : world === 'aerials' ? 'hill' : 'trail') + (left < room.length && left ? ', with ' + left + ' still to finish' : '') + '. ' : '') + 'Stay on this page and you will be let in when it ends.'; }
+    if (mode === 'wait') { var left = room.filter(function (p) { return !p.done; }).length; $('tgwaith').textContent = SHOWS[world] ? SHOWS[world].name + ' is under way' : 'A race is under way'; $('tgwaitp').textContent = (room.length ? room.map(function (p) { return p.n; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + (room.length > 1 ? ' are' : ' is') + ' out on the ' + (world === 'summer' ? 'water' : world === 'shoot' ? 'range' : SHOWS[world] ? SHOWS[world].at : 'trail') + (left < room.length && left ? ', with ' + left + ' still to finish' : '') + '. ' : '') + 'Stay on this page and you will be let in when it ends.'; }
     if (mode === 'full') { $('tgwaith').textContent = 'All eight lanes are taken'; $('tgwaitp').textContent = 'Stay on this page: you will be let in as soon as a lane opens.'; }
     if (mode === 'done') results(t); size();
   }
@@ -243,7 +245,7 @@
         return { id: b.id, lane: b.lane, name: b.name, own: b.own, d: b.shown, v: v * 1000 / race.V, slowed: over ? 0 : Math.min(1, wrong * 1.6), away: b.away, over: over && t > b.F + 3500, note: note, since: since, push: t < 0 ? 0 : push, run: now_.run, right: now_.right, aiming: !!sp.stand && !over, flash: shot ? (t - shot.t) / 1000 : 9, loop: over ? 0 : sp.loop, loops: over ? 0 : sp.loops, range: b.plan.stops.map(function (s) { return s.shots.filter(function (q) { return q.t <= t; }).map(function (q) { return q.hit; }); }) }; }) };
       $('tgplace').textContent = t < 0 ? 'Ready' : race.boats.length > 1 ? nth(place.indexOf(m) + 1) + ' of ' + place.length : 'Practice'; $('tgclock').textContent = time(Math.max(0, race.done || Math.min(t, LIMIT))); var me_ = Pace.spot(m.plan, Math.max(0, Math.min(t, LIMIT))); $('tgm').textContent = t > 0 && mode === 'race' && me_.loops ? 'Loop ' + Math.min(me_.loops, Math.floor(me_.loop) + 1) + ' of ' + me_.loops : duel() ? m.shown + ' of 20' : metres(my);
     } else if (world === 'shoot') { cam = 1000; st = { cam: 1000, gates: [1000], metres: 3000, idle: true, record: null, boats: mode === 'lobby' ? room.map(function (p, i) { return { id: p.id, lane: i, name: p.n, own: p.id === me, d: 1000, v: 0, slowed: 0, note: '', since: 1e9, push: 0, run: 0, right: 0 }; }) : [] };
-    } else { var W0 = Pace.WORLDS[look(world)]; cam = 0; st = { cam: 0, gates: W0.gates, metres: W0.metres, idle: true, record: null, boats: mode === 'lobby' ? room.map(function (p, i) { return { id: p.id, lane: i, name: p.n, own: p.id === me, main: world === 'aerials' ? Aerials.COLOURS[i] : null, d: 0, v: 0, slowed: 0, note: '', since: 1e9, push: 0, run: 0, right: 0 }; }) : [] }; }
+    } else { var W0 = Pace.WORLDS[look(world)]; cam = 0; st = { cam: 0, gates: W0.gates, metres: W0.metres, idle: true, record: null, boats: mode === 'lobby' ? room.map(function (p, i) { return { id: p.id, lane: i, name: p.n, own: p.id === me, main: SHOWS[world] ? Aerials.COLOURS[i] : null, d: 0, v: 0, slowed: 0, note: '', since: 1e9, push: 0, run: 0, right: 0 }; }) : [] }; }
     var tally = null; if (duel()) {        // everyone stays at the range; the strip at the top counts targets
       tally = { metres: 20, record: null, boats: st.boats.map(function (b) { return Object.assign({}, b, { d: Math.min(20, b.d) }); }) }; st.cam = 1000; st.metres = 3000; st.gates = [1000]; st.record = null;
       st.boats.forEach(function (b) { var f = race.boats.filter(function (o) { return o.id === b.id; })[0], sp = Pace.spot(f.plan, t); b.note = t < 0 ? '' : b.away ? 'away' : sp.d + ' of 20'; b.right = b.d; b.d = 1000; b.over = false; b.aiming = true; b.range = [f.plan.stops[sp.stop].shots.filter(function (q) { return q.t <= t; }).map(function (q) { return q.hit; })]; });

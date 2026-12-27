@@ -7,24 +7,24 @@
     winter: [
       { id: 'alpenglow', ink: 'dark', sky: ['#3f5f8c', '#7f9cbf', '#e3b9ab', '#fbdcbc'], sun: '#fff0cf', glow: '255,214,170', sunAt: [0.78, 0.60],
         far: ['#a3aecb', '#f5cdbb'], mid: ['#7588b0', '#f9dccb'], hill: '#566c97', near: '#2f4870', haze: '#e6c6c0', tree: '#1d3355', snowOn: '#fbe6dc',
-        ground: ['#fff6ee', '#f1ecf0', '#dde6f2', '#cfdcec'], back: ['#e9dfe6', '#cfd6e6'], shadow: '74,98,150', body: '#15243f', flake: '255,255,255' },
+        ground: ['#fff6ee', '#f1ecf0', '#dde6f2', '#cfdcec'], back: ['#e9dfe6', '#cfd6e6'], shadow: '74,98,150', body: '#15243f', figure: '#403a5c', flake: '255,255,255' },
       { id: 'morning', ink: 'dark', sky: ['#3f83b4', '#86bbd4', '#cfe4e2', '#fcebc9'], sun: '#fffbe8', glow: '255,240,200', sunAt: [0.74, 0.46],
         far: ['#aec8da', '#fff3e0'], mid: ['#7fa5c4', '#fffaf1'], hill: '#5b88a6', near: '#33607d', haze: '#d9e8ea', tree: '#1c4058', snowOn: '#ffffff',
-        ground: ['#ffffff', '#f3f8fb', '#e2edf5', '#d3e3ef'], back: ['#e6eff4', '#c9dcea'], shadow: '70,120,165', body: '#12293f', flake: '255,255,255' },
+        ground: ['#ffffff', '#f3f8fb', '#e2edf5', '#d3e3ef'], back: ['#e6eff4', '#c9dcea'], shadow: '70,120,165', body: '#12293f', figure: '#2c4262', flake: '255,255,255' },
       { id: 'aurora', ink: 'light', night: true, sky: ['#0a1330', '#13294f', '#235272', '#6fa9a8'], sun: '#eaf6ee', glow: '150,220,205', sunAt: [0.89, 0.34],
         far: ['#2f5073', '#7fb0bd'], mid: ['#213f66', '#6a9db4'], hill: '#183358', near: '#0f2446', haze: '#4d8593', tree: '#081730', snowOn: '#9cc4d2',
-        ground: ['#c4dde6', '#7fa5c0', '#345782', '#1d3560'], back: ['#6f9ab2', '#3f648c'], shadow: '14,34,74', body: '#07142b', flake: '225,240,250' }
+        ground: ['#c4dde6', '#7fa5c0', '#345782', '#1d3560'], back: ['#6f9ab2', '#3f648c'], shadow: '14,34,74', body: '#07142b', figure: '#07142b', flake: '225,240,250' }
     ],
     summer: [
       { id: 'sunrise', ink: 'light', sky: ['#315a83', '#6f9cb0', '#efc898', '#fce4b8'], sun: '#fff5d8', glow: '255,220,160', sunAt: [0.90, 0.60],
         far: ['#90a6b6', '#f0c8a2'], mid: ['#66858f', '#dfb795'], hill: '#4b6f78', near: '#2a4b52', haze: '#ecc9a0', tree: '#14313a', snowOn: '#e9b987',
-        ground: ['#f0cc9c', '#8fafa9', '#295a66', '#123b47'], shadow: '10,40,52', body: '#0c2530', flake: '255,238,205' },
+        ground: ['#f0cc9c', '#8fafa9', '#295a66', '#123b47'], shadow: '10,40,52', body: '#0c2530', figure: '#1f2a38', figureUp: '#2b2a3a', flake: '255,238,205' },
       { id: 'dusk', ink: 'light', sky: ['#28275a', '#6d4a7f', '#dd7c6c', '#fbc188'], sun: '#ffe2ad', glow: '255,180,120', sunAt: [0.72, 0.74],
         far: ['#94709a', '#eda08c'], mid: ['#65507f', '#c97f86'], hill: '#473e6c', near: '#2b2750', haze: '#e08d78', tree: '#17173a', snowOn: '#e08a78',
-        ground: ['#f5af82', '#a8678a', '#40366a', '#1c1d45'], shadow: '18,16,50', body: '#100f2c', flake: '255,214,170' },
+        ground: ['#f5af82', '#a8678a', '#40366a', '#1c1d45'], shadow: '18,16,50', body: '#100f2c', figure: '#100f2c', flake: '255,214,170' },
       { id: 'noon', ink: 'light', sky: ['#2472a8', '#66adcb', '#b9dcd8', '#f1f2d8'], sun: '#fffdee', glow: '255,250,215', sunAt: [0.89, 0.40],
         far: ['#97bac8', '#f3f2e2'], mid: ['#5f929c', '#a9c7b4'], hill: '#3f7f78', near: '#23594f', haze: '#cfe4d8', tree: '#103b38', snowOn: '#7fb08c',
-        ground: ['#cfe8df', '#5fa9b5', '#185f74', '#0e4256'], shadow: '8,50,66', body: '#0a2a36', flake: '255,255,235' }
+        ground: ['#cfe8df', '#5fa9b5', '#185f74', '#0e4256'], shadow: '8,50,66', body: '#0a2a36', figure: '#37415a', figureUp: '#2a3350', flake: '255,255,235' }
     ]
   };
 
@@ -178,11 +178,11 @@
     var e = back * (0.10 + 0.035 * flap) * s, f = [b[0] + e, b[1] + len], g = [a[0] + e * 0.25, a[1] + len * 0.92]; x.fillStyle = COAT; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(a[0] + e * 0.05, a[1] + len * 0.5, g[0], g[1]); x.quadraticCurveTo((f[0] + g[0]) / 2, (f[1] + g[1]) / 2 + 0.03 * s * flap, f[0], f[1]); x.quadraticCurveTo(b[0] + e * 0.35, b[1] + len * 0.45, b[0], b[1]); x.closePath(); x.fill();
     x.strokeStyle = FOLD; x.lineWidth = 0.010 * s; x.beginPath(); x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + len * 0.15); x.lineTo((f[0] + g[0]) / 2, (f[1] + g[1]) / 2 - len * 0.06); x.stroke();
   }
-  function skier(x, s, w, t, col, ghost) {
+  function skier(x, s, w, t, col, ghost, gear) {        // gear: the skis and poles, in the scenery's own dark
     var coat = Scene.lab && !ghost;
     var p = {}, k, n, bob = Math.sin(t * 2.1) * 0.006;
     for (k in SKI.glide) { p[k] = [0, 0]; for (n in w) { p[k][0] += SKI[n][k][0] * w[n] * s; p[k][1] += SKI[n][k][1] * w[n] * s; } if (k !== 'ank' && k !== 'knee') p[k][1] += bob * s; }
-    x.fillStyle = x.strokeStyle = col; x.lineCap = 'round'; x.lineJoin = 'round';
+    x.fillStyle = col; x.strokeStyle = gear || col; x.lineCap = 'round'; x.lineJoin = 'round';
     x.lineWidth = 0.034 * s; x.beginPath(); x.moveTo(-0.62 * s, 0); x.lineTo(0.55 * s, 0); x.quadraticCurveTo(0.70 * s, -0.005 * s, 0.76 * s, -0.075 * s); x.stroke();
     x.lineWidth = 0.016 * s; x.beginPath(); x.moveTo(p.hand2[0], p.hand2[1]); x.lineTo(p.hand2[0] + (p.pole[0] - p.hand[0]) * lerp(1, -0.9, w.cheer), p.hand2[1] + p.pole[1] - p.hand[1]); x.stroke();
     limb(x, p.elb2, 0.042 * s, p.hand2, 0.034 * s); if (coat) { x.fillStyle = FAR; limb(x, p.elb2, 0.050 * s, between(p.elb2, p.hand2, 0.72), 0.044 * s); } limb(x, p.sho, (coat ? 0.064 : 0.055) * s, p.elb2, (coat ? 0.050 : 0.042) * s); x.fillStyle = col;        // the far arm, its sleeve in shade
@@ -202,7 +202,7 @@
     x.beginPath(); x.arc(-r * 0.72, -r * 1.42, r * 0.36, 0, TAU); x.fill(); if (coat) { x.fillStyle = GLASS; x.beginPath(); x.ellipse(r * 0.62, r * 0.20, r * 0.42, r * 0.24, 0.05, 0, TAU); x.fill(); } x.restore();
   }
   // A single sculler. The boat goes right; the rower sits facing left, as rowers do.
-  function sculler(x, s, phase, cheer, col, ghost) {
+  function sculler(x, s, phase, cheer, col, ghost, gear) {
     var c = mod(phase, 1), drive = c < 0.40, u = drive ? smooth(c / 0.40) : 1 - smooth((c - 0.40) / 0.60);   // 0 at the catch, 1 at the finish of the stroke
     var seat = lerp(-0.13, 0.20, smooth(u * 1.5)), swing = lerp(-0.42, 0.34, smooth(u * 1.25 - 0.18)), arm = smooth(u * 1.9 - 0.85);
     seat = lerp(seat, 0.14, cheer); swing = lerp(swing, 0.10, cheer);
@@ -215,15 +215,15 @@
     var bx = piv[0] - (hx - piv[0]) * 1.75, lift = lerp(drive && c > 0.02 && c < 0.38 ? 0 : 1, 0, cheer), nearY = (lift ? 0.07 : 0.165) * s, farY = (lift ? -0.17 : -0.10) * s;
     x.lineCap = 'round';
     var oar = function (y, w, k) {
-      x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.moveTo(hx, -0.24 * s); x.lineTo(piv[0], piv[1]); x.lineTo(bx * k, y); x.stroke();
+      x.strokeStyle = gear || col; x.lineWidth = w; x.beginPath(); x.moveTo(hx, -0.24 * s); x.lineTo(piv[0], piv[1]); x.lineTo(bx * k, y); x.stroke();
       x.save(); x.translate(bx * k, y); x.rotate(Math.atan2(y - piv[1], bx * k - piv[0])); x.fillStyle = ghost ? col : RED; x.beginPath(); x.ellipse(0.06 * s, 0, 0.115 * s, (lift ? 0.020 : 0.042) * s, 0, 0, TAU); x.fill(); x.restore();
     };
     oar(farY, 0.014 * s, 0.86);
-    x.fillStyle = col; x.beginPath(); x.moveTo(-1.62 * s, -0.045 * s); x.quadraticCurveTo(-0.7 * s, -0.115 * s, 0, -0.105 * s); x.quadraticCurveTo(0.9 * s, -0.110 * s, 1.72 * s, -0.050 * s); x.quadraticCurveTo(0.8 * s, 0.045 * s, 0, 0.045 * s); x.quadraticCurveTo(-0.9 * s, 0.045 * s, -1.62 * s, -0.045 * s); x.fill();
+    x.fillStyle = gear || col; x.beginPath(); x.moveTo(-1.62 * s, -0.045 * s); x.quadraticCurveTo(-0.7 * s, -0.115 * s, 0, -0.105 * s); x.quadraticCurveTo(0.9 * s, -0.110 * s, 1.72 * s, -0.050 * s); x.quadraticCurveTo(0.8 * s, 0.045 * s, 0, 0.045 * s); x.quadraticCurveTo(-0.9 * s, 0.045 * s, -1.62 * s, -0.045 * s); x.fill();
     if (!ghost) {
       x.fillStyle = CREAM; x.beginPath(); x.moveTo(-1.5 * s, -0.048 * s); x.quadraticCurveTo(0, -0.085 * s, 1.6 * s, -0.052 * s); x.quadraticCurveTo(0, -0.045 * s, -1.5 * s, -0.048 * s); x.fill();
-      x.fillStyle = RED; x.beginPath(); x.arc(1.72 * s, -0.052 * s, 0.032 * s, 0, TAU); x.fill(); x.fillStyle = col;
-    }
+      x.fillStyle = RED; x.beginPath(); x.arc(1.72 * s, -0.052 * s, 0.032 * s, 0, TAU); x.fill();
+    } x.fillStyle = col;
     limb(x, knee, 0.058 * s, foot, 0.040 * s); limb(x, hip, 0.085 * s, knee, 0.062 * s); limb(x, hip, 0.082 * s, sho, 0.094 * s);
     var coat = Scene.lab && !ghost; if (coat) { tails(x, [hip[0] - 0.05 * s, hip[1] - 0.02 * s], [hip[0] + 0.082 * s, hip[1] - 0.05 * s], 1, 0.075 * s, Math.sin(phase * TAU), s); x.fillStyle = COAT; limb(x, hip, 0.086 * s, sho, 0.097 * s); x.fillStyle = RED; limb(x, between(hip, sho, 0.94), 0.054 * s, between(hip, sho, 1.10), 0.050 * s); x.fillStyle = col; }
     else if (!ghost) { x.fillStyle = RED; limb(x, between(hip, sho, 0.32), 0.080 * s, between(hip, sho, 0.9), 0.088 * s); x.fillStyle = col; }
@@ -366,11 +366,11 @@
     if (win) {
       var slope = Math.atan2(this.groundAt(ax + 14) - this.groundAt(ax - 14), 28);
       x.save(); x.translate(ax, ay + 2); x.transform(1, 0.115, 1.5, -0.38, 0, 0); x.globalAlpha = 0.26; skier(x, this.size, this.w, t, 'rgb(' + P.shadow + ')', true); x.restore();
-      x.save(); x.translate(ax, ay); x.rotate(slope - this.w.wobble * 0.10 * Math.sin(t * 9)); skier(x, this.size, this.w, t, P.body, false); x.restore();
+      x.save(); x.translate(ax, ay); x.rotate(slope - this.w.wobble * 0.10 * Math.sin(t * 9)); skier(x, this.size, this.w, t, P.figure, false, P.body); x.restore();
     } else {
       var bob = this.reduced ? 0 : Math.sin(t * 1.3) * 1.2, che = smooth(this.w.cheer); sz = this.size * 0.86;
       x.save(); x.translate(ax, ay + bob + 5); x.scale(1, -0.72); x.globalAlpha = 0.30; sculler(x, sz, this.phase, che, P.body, true); x.restore();
-      x.save(); x.translate(ax, ay + bob); x.rotate(this.w.wobble * 0.05 * Math.sin(t * 8)); o = sculler(x, sz, this.phase, che, P.body, false); x.restore();
+      x.save(); x.translate(ax, ay + bob); x.rotate(this.w.wobble * 0.05 * Math.sin(t * 8)); o = sculler(x, sz, this.phase, che, P.figure, false, P.body); x.restore();
       this.wake(x, ax, ay, sz, o, P);
     }
     this.particles(x, gy, cam);

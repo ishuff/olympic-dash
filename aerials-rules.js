@@ -5,7 +5,8 @@
    the order, which jump, and what should be on the screen at this moment. What is only skiing comes from SPORT: its jumps by worth, its grades, its moments. */
 (function (root) {
   'use strict';
-  var SPORT = root.AerialJump, ASKED = 10, SECS = 90, ROUNDS = 3;
+  function Rules(SPORT) { var root = {};            // one set of rules, made for a sport: the marks, the order and the programme are the same for all of them
+  var ASKED = 10, SECS = 90, ROUNDS = 3;
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function hash(s) { var h = 2166136261, i; s = String(s); for (i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; }
@@ -65,6 +66,7 @@
     if (over > 0) { m.from += over * m.mid; m.to -= over * (1 - m.mid); } else m.rate = Math.max(0.5, (m.to - m.from) / room); m.long = (m.to - m.from) / m.rate; return run([m]);
   }
   function full(j) { var L = SPORT.moments(j).slice(0, 2), t = 0, k; L.forEach(function (m) { t += m.long; }); k = clamp(t, 6, 8.5) / t; L.forEach(function (m) { var r = clamp(m.rate / k, 0.45, 1); m.long = (m.to - m.from) / r; m.rate = r; }); return run(L.sort(function (a, b) { return a.from - b.from; })); }
+  if (SPORT.pace) { var ours = pace; pace = function (n, lead) { return SPORT.pace(ours(n, lead), n); }; }        // a sport may need pauses of its own (pace, below)
   function run(L) { var t = 0; L.forEach(function (m) { m.at = t; t += m.long; }); L.long = t; return L; }
   function cut(L, t) { if (!L.length || t < 0 || t >= L.long) return null; var i = L.length - 1; while (L[i].at > t) i--; return { m: L[i], i: i, t: L[i].from + (t - L[i].at) * L[i].rate, u: (t - L[i].at) / L[i].long }; }
 
@@ -110,5 +112,7 @@
   }
   function begin(o) { var n = o.rounds || ROUNDS, i, ev = { id: o.id, seed: String(o.seed), startAt: o.startAt, rounds: n, people: o.people, lead: o.lead || 0, me: o.me, go: [] }; ['right', 'tap', 'at', 'again'].forEach(function (k) { ev[k] = []; for (i = 0; i < n; i++) ev[k].push({}); }); return ev; }
   root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, LAND: LAND, mark: mark, cards: cards, form: form, tier: tier, trick: trick, deal: deal, begin: begin, best: best, result: result, table: table, ids: ids, order: order, brief: brief, full: full, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, HEAR: HEAR, ENCORES: ENCORES };
+  return root.AerialRules; }
+  root.AerialRules = Rules(root.AerialJump); root.AerialRules.For = Rules;
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialRules;
