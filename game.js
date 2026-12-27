@@ -245,7 +245,7 @@
   function gap() { if (!race.ghost) return ''; var d = Math.round(race.dist - race.ghost.g[race.i]), own = race.ghost.name === 'Your best' ? 'your best' : race.ghost.name; return d ? ' ' + m(Math.abs(d)) + (d > 0 ? ' ahead of ' : ' behind ') + own + '.' : ' Level with ' + own + '.'; }
   function finish() {
     var score = Math.round(race.dist), kind = medalFor(score), r = race, pb = store.get('pb', {}), key = player.toLowerCase() + '|' + race.mode, record = score > race.prev;
-    race.done = true; scene.finish(kind === 'gold'); scene.setGhost(null);
+    race.done = true; scene.finish(kind === 'gold');
     if (record) { pb[key] = score; store.set('pb', pb); }
     var md = $('medal'); md.className = kind || 'none'; md.textContent = kind ? '' : race.right + '/7'; if (kind) md.append(leaf());
     $('total').textContent = m(score); race.score = score;
