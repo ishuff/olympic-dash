@@ -16,10 +16,10 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Half your speed gone';
 
-  WORDS.biathlon = WORDS.winter; var look = function (w) { return w === 'biathlon' ? 'winter' : w; };        // biathlon is raced on the winter course
+  WORDS.biathlon = WORDS.shoot = WORDS.winter; var TAG = RULES + 't20', duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' ? 'winter' : w; };        // biathlon is raced on the winter course
 
   var root = $('tg'), view = null, range = null, me = store.get('id', ''), mode = 'off', world = 'summer', sky = 0, room = [], race = null, off = null, rtt = 1e9, lost = 0, queue = [], busy = false, timer = 0, overAt = 0, calm = 0, cam = 0, last = 0, drawn = 0, ask = null, bank = [], lock = null;
-  if (!/^[a-z0-9]{8,16}$/.test(me) || me.indexOf(RULES)) { me = RULES + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 10); while (me.length < 12) me += '7'; store.set('id', me); }
+  if (!/^[a-z0-9]{8,16}$/.test(me) || me.indexOf(TAG)) { me = TAG + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 9); while (me.length < 12) me += '7'; store.set('id', me); }
   var now = function () { return clock() + (race && race.off !== undefined ? race.off : off || 0); };          // the room's own time
   var T = function () { return race ? now() - race.startAt : 0; };
   var time = function (ms) { var t = Math.floor(ms / 100); return Math.floor(t / 600) + ':' + ('0' + Math.floor(t / 10) % 60).slice(-2) + '.' + t % 10; };
@@ -55,6 +55,7 @@
       else if (body.room === 'start' || body.room === 'world') after(700, function () { if (mode === 'lobby') act(body); }); return;
     }
     if (mode === 'race' || mode === 'done') { if (d.phase === 'race' && d.id === race.id && !d.out) news(d); else if (!race.cut) { race.cut = true; keep(); } paint(); return; }
+    if (body.room === 'row' && body.race) return;                                             // a late reply about the race just left
     if (d.phase === 'race' && !d.wait && !d.out && d.players.some(function (p) { return p.id === me; })) { begin(d); return; }
     world = d.world; sky = (d.phase === 'race' ? d.id : d.id + 1) % 3;                        // the same sky on every phone, from the waiting room to the finish
     if (d.wait) { mode = 'wait'; overAt = 0; }
@@ -92,9 +93,11 @@
       if (b.own && (ev.length < race.ev.length || sh.length < race.sh.length)) return; var had = b.plan.seg.length - 1; b.ev = ev; b.sh = sh; if (b.own) { race.ev = ev; race.sh = sh; } fresh(b); b.heard = t; b.big = b.plan.seg.slice(had + 1).some(function (g) { return g.push === 2; }); b.err = b.own ? 0 : b.shown - pos(b, t);        // a late word eases the boat to its true place
     });
   }
-  function finished(b, t) { return !!(b.in || (b.own ? race.done : t > b.F + 9000)); }
+  function score(b, t) { return duel() ? t >= b.F ? time(b.F) : Pace.at(b.plan, t) + ' of 20' : null; }
+  function closed(t) { return duel() ? t >= Math.min.apply(null, race.boats.map(function (b) { return b.F; })) + 900 : t >= race.me.F; }        // the shoot-out ends for everyone when one of them has twenty
+  function finished(b, t) { return !!(duel() || b.in || (b.own ? race.done : t > b.F + 9000)); }
   function order(t) { // everyone still in the race, first to last
-    return race.boats.filter(function (b) { return b.own || (!b.left && !b.away); }).sort(function (a, b) { var x = t >= a.F, y = t >= b.F; return x && y ? a.F - b.F : x ? -1 : y ? 1 : b.shown - a.shown; });
+    return race.boats.filter(function (b) { return b.own || (!b.left && !b.away); }).sort(function (a, b) { var x = t >= a.F, y = t >= b.F; return x && y ? a.F - b.F : x ? -1 : y ? 1 : b.shown - a.shown || a.sh.length - b.sh.length; });
   }
   function behind() { var top = 0; race.boats.forEach(function (b) { if (!b.own && !b.left && !b.away) top = Math.max(top, Math.min(race.metres, b.shown)); }); return Math.max(0, top - race.me.shown); }
 
@@ -108,7 +111,7 @@
     return { q: best, wind: lv < Pace.level(i, run, 0, null), hard: run >= Pace.RUN && best.level === 3, lv: lv, gap: gap };
   }
   function question(back) {
-    if (mode !== 'race' || race.done || !bank.length) return; ask = back || pick(); var q = ask.q, box = $('tgchoices'), opts = KIT.deal(q);
+    if (mode !== 'race' || race.done || !bank.length || duel()) return; ask = back || pick(); var q = ask.q, box = $('tgchoices'), opts = KIT.deal(q);
     $('tgq').textContent = q.q; $('tgq').className = q.q.length > 84 ? 'long' : ''; $('tgwind').hidden = !ask.wind; $('tghard').hidden = !ask.hard || ask.wind; box.textContent = ''; box.className = opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); }); ask.opts = opts; ask.open = true; keep(); paint(); $('tgq').focus({ preventScroll: true });
   }
@@ -121,19 +124,19 @@
   function shoot(at, t) {
     var P = Scene.SKIES.winter[sky], s = race.me.plan.stops[at.stop]; if (!range) range = new Range2($('rgview'), { reduced: KIT.reduced, now: T, fire: fired, sound: function (k) { if (window.__music && window.__music.play) window.__music.play(k); } });
     if (range.on && range.stop === at.stop) return; if (!race.dial || race.dial.stop !== at.stop) race.dial = { stop: at.stop, wind: 0, far: 50, step: 0 };
-    range.start({ stop: at.stop, P: P, seed: Math.floor(race.startAt / 1000), at: s.t * 1000, fit: Pace.speed(race.me.plan, s.t * 1000 - 5) * 1000 / race.me.plan.V, shots: s.shots, dial: race.dial }); keep(); paint(); size();
+    range.start({ stop: at.stop, P: P, seed: Math.floor(race.startAt / 1000), at: s.t * 1000, fit: duel() ? 0.8 : Pace.speed(race.me.plan, s.t * 1000 - 5) * 1000 / race.me.plan.V, shots: s.shots, dial: race.dial }); keep(); paint(); size();
   }
   function fired(code) {
     race.sh = race.sh.concat(code); race.me.sh = race.sh; fresh(race.me); keep(); pull(); }
   function away(s) { say(s.miss ? s.miss + (s.miss > 1 ? ' penalty loops' : ' penalty loop') : s.near > 0.6 ? 'Flying start' : 'All five', s.miss ? 'A long streak wins it back' : s.near >= 0.4 ? 'Close shots, fast exit' : 'No penalty loops'); }
   function dials() {
     var d = range.dial, txt = d.wind ? (d.wind < 0 ? '\u2190 ' : '') + Math.abs(d.wind) + (d.wind > 0 ? ' \u2192' : '') : 'None', put = function (id, v) { var e = $(id); if (e.textContent !== v) e.textContent = v; }, ph = range.phase, n = range.shots.length, five = $('rgfive');
-    put('rgwind', txt); put('rgfar', d.far + '\u00a0m'); $('rgwk').style.transform = 'rotate(' + d.wind * 30 + 'deg)'; $('rgfk').style.transform = 'rotate(' + (d.far - 50) * 4 + 'deg)'; put('rgsay', range.words); put('rgheart', String(Math.round(84 + 96 * range.heart()))); put('rgstop', range.stop ? 'Standing' : 'Lying down');
-    put('rgfire', ph === 'wind' ? 'Set the wind' : ph === 'far' ? 'Set the distance' : ph === 'aim' ? 'Fire' : ph === 'shot' ? 'Reloading' : 'Skis on'); $('rgfire').className = 'primary ' + ph; $('rgw').hidden = d.step !== 0; $('rgd').hidden = d.step !== 1; $('rgaim').hidden = d.step < 2;
+    put('rgwind', txt); put('rgfar', d.far + '\u00a0m'); $('rgwk').style.transform = 'rotate(' + d.wind * 30 + 'deg)'; $('rgfk').style.transform = 'rotate(' + (d.far - 50) * 4 + 'deg)'; put('rgsay', range.words); put('rgheart', String(Math.round(84 + 96 * range.heart()))); put('rgstop', range.stop % 2 ? 'Standing' : 'Lying down');
+    put('rgfire', ph === 'wind' ? 'Set the wind' : ph === 'far' ? 'Set the distance' : ph === 'aim' ? 'Fire' : ph === 'shot' ? 'Reloading' : duel() ? 'Next five' : 'Skis on'); $('rgfire').className = 'primary ' + ph; $('rgw').hidden = d.step !== 0; $('rgd').hidden = d.step !== 1; $('rgaim').hidden = d.step < 2;
     var br = $('rgbreath'); put('rgbt', range.breath === 'held' ? 'Holding' : range.breath === 'spent' ? 'Breathing' : 'Hold breath'); br.className = range.breath; $('rgair').style.transform = 'scaleX(' + range.air.toFixed(3) + ')'; var key = range.shots.map(function (s) { return s.hit ? 1 : 0; }).join(''); if (five.dataset.k !== key) { five.dataset.k = key; five.textContent = ''; for (var i = 0; i < 5; i++) five.append(el('i', range.shots[i] ? range.shots[i].hit ? 'hit' : 'miss' : '')); five.setAttribute('aria-label', key.replace(/0/g, '').length + ' hit of ' + key.length); }
   }
   function finish() {
-    race.done = race.me.F; race.me.in = true; ask = null; mode = 'done'; calm = performance.now() + 1000; keep(); queue.push({ room: 'row', id: me, race: race.id, ev: race.ev, sh: race.sh, done: race.done }); pull(); paint(); say(race.boats.length > 1 ? nth(order(T()).indexOf(race.me) + 1) : 'Finished', time(race.done));
+    var top = order(T())[0]; race.done = isFinite(race.me.F) ? race.me.F : Math.max(1, Math.round(T())); race.me.in = true; ask = null; mode = 'done'; calm = performance.now() + 1000; keep(); queue.push({ room: 'row', id: me, race: race.id, ev: race.ev, sh: race.sh, done: race.done }); pull(); paint(); if (duel()) say(top.own ? 'All twenty' : top.name + ' wins', score(race.me, T())); else say(race.boats.length > 1 ? nth(order(T()).indexOf(race.me) + 1) : 'Finished', time(race.done));
   }
   function timeUp() { ask = null; mode = 'done'; calm = performance.now() + 1000; race.out = true; keep(); paint(); }
 
@@ -146,23 +149,24 @@
     $('tglobby').hidden = !lobby; $('tgwait').hidden = mode !== 'wait' && mode !== 'full'; var gun = mode === 'race' && !!range && range.on; $('tgrange').hidden = !gun; $('tgask').hidden = mode !== 'race' || gun; $('tgdone').hidden = mode !== 'done'; $('tghud').hidden = mode !== 'race' && mode !== 'done'; $('tghead').hidden = !$('tghud').hidden;
     var n = $('tgnote'); n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.';
     if (lobby) {
-      var in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' at the start'; list.textContent = '';
+      var late = room.filter(function (p) { return p.id.indexOf(TAG); }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' at the start'; list.textContent = '';
       room.forEach(function (p, i) { var c = el('li', p.id === me ? 'mine' : ''); c.append(dot(i, p.id === me), el('span', '', p.n)); list.append(c); }); if (in_ && room.length < 8) list.append(el('li', 'open', room.length === 1 ? 'Waiting for the others\u2026' : 'Room for ' + (8 - room.length) + ' more'));
-      root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_; }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; }
+      root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_ || b.dataset.world === 'shoot' && !!late.length; }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; } else if (late.length && lost < 2) { n.hidden = false; n.textContent = 'For the shoot-out, ' + late.join(' and ') + (late.length > 1 ? ' need' : ' needs') + ' to refresh the page.'; }
       $('tgstart').disabled = !in_ || old.length > 0; $('tgstart').textContent = room.length > 1 ? 'Start the race' : 'Start alone, for practice';
     } else $('tgcount').textContent = '';
-    if (mode === 'wait') { var left = room.filter(function (p) { return !p.done; }).length; $('tgwaith').textContent = 'A race is under way'; $('tgwaitp').textContent = (room.length ? room.map(function (p) { return p.n; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + (room.length > 1 ? ' are' : ' is') + ' out on the ' + (world === 'summer' ? 'water' : 'trail') + (left < room.length && left ? ', with ' + left + ' still to finish' : '') + '. ' : '') + 'Stay on this page and you will be let in when it ends.'; }
+    if (mode === 'wait') { var left = room.filter(function (p) { return !p.done; }).length; $('tgwaith').textContent = 'A race is under way'; $('tgwaitp').textContent = (room.length ? room.map(function (p) { return p.n; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + (room.length > 1 ? ' are' : ' is') + ' out on the ' + (world === 'summer' ? 'water' : world === 'shoot' ? 'range' : 'trail') + (left < room.length && left ? ', with ' + left + ' still to finish' : '') + '. ' : '') + 'Stay on this page and you will be let in when it ends.'; }
     if (mode === 'full') { $('tgwaith').textContent = 'All eight lanes are taken'; $('tgwaitp').textContent = 'Stay on this page: you will be let in as soon as a lane opens.'; }
     if (mode === 'done') results(t); size();
   }
   function results(t) {
-    var list = order(t), at = list.indexOf(race.me), rest = list.filter(function (b) { return !finished(b, t); }), all = !rest.length || t > LIMIT || race.cut, solo = race.boats.length === 1, right = race.ev.filter(function (v) { return v > 0; }).length, md = $('tgmedal'), kind = race.out || solo ? null : ['gold', 'silver', 'bronze'][at];
-    var key = [race.id, at, all, list.map(function (b) { return b.id + finished(b, t) + (finished(b, t) ? 0 : Math.floor(b.shown / 10)); }).join(), race.out].join('|'); if (results.k === key) return; results.k = key;
-    md.className = 'medal ' + (kind || 'none'); md.textContent = ''; if (kind) md.append(KIT.leaf()); else md.textContent = race.out || solo ? right : nth(at + 1); $('tgtime').textContent = race.out ? metres(race.me.shown) : time(race.done);
+    var list = order(t), at = list.indexOf(race.me), rest = list.filter(function (b) { return !finished(b, t); }), all = !rest.length || t > LIMIT || race.cut, solo = race.boats.length === 1, right = duel() ? Pace.at(race.me.plan, 1e12) : race.ev.filter(function (v) { return v > 0; }).length, md = $('tgmedal'), kind = race.out || solo ? null : ['gold', 'silver', 'bronze'][at];
+    var key = [race.id, at, all, list.map(function (b) { return b.id + finished(b, t) + (finished(b, t) ? 0 : Math.floor(b.shown / 10)) + score(b, t); }).join(), race.out].join('|'); if (results.k === key) return; results.k = key;
+    md.className = 'medal ' + (kind || 'none'); md.textContent = ''; if (kind) md.append(KIT.leaf()); else md.textContent = race.out || solo ? right : nth(at + 1); $('tgtime').textContent = duel() ? score(race.me, t) : race.out ? metres(race.me.shown) : time(race.done);
     $('tgsum').textContent = (race.out ? 'Time ran out. ' : solo ? '' : nth(at + 1) + ' of ' + list.length + (all ? '. ' : ' so far. ')) + right + ' of ' + race.ev.length + ' right' + (race.world === 'biathlon' ? ', ' + race.sh.filter(function (x) { return Pace.shot(x).hit; }).length + ' of 10 targets' : '') + (race.out ? '.' : ', ' + time(race.done - Pace.WORLDS[race.world].limit * 1000) + ' ' + WORDS[race.world].off + '.');
+    if (duel()) $('tgsum').textContent = (solo ? '' : nth(at + 1) + ' of ' + list.length + '. ') + right + ' hits from ' + race.sh.length + ' shots.';
     var pod = $('tgpod'), ol = $('tgrows'); pod.textContent = ''; ol.textContent = ''; pod.hidden = !all || list.length < 2; var on = pod.hidden ? 0 : 3;
-    if (on) [1, 0, 2].forEach(function (i) { var b = list[i], d = el('div', 'step p' + (i + 1) + (b ? '' : ' empty') + (b && b.own ? ' mine' : '')); d.append(el('div', 'pn', b ? b.name : ''), el('div', 'ps', b ? (t >= b.F ? time(b.F) : metres(b.shown)) : ''), el('div', 'bl ' + (b ? ['gold', 'silver', 'bronze'][i] : ''), i + 1)); pod.append(d); });
-    if (!solo) list.slice(on).forEach(function (b, i) { var li = el('li', b.own ? 'mine' : ''), f = finished(b, t); li.append(el('span', '', i + on + 1), dot(b.lane, b.own), el('span', 'nm', b.name), el('span', 'tm' + (f ? '' : ' still'), f ? time(b.F) : metres(b.shown))); ol.append(li); });
+    if (on) [1, 0, 2].forEach(function (i) { var b = list[i], d = el('div', 'step p' + (i + 1) + (b ? '' : ' empty') + (b && b.own ? ' mine' : '')); d.append(el('div', 'pn', b ? b.name : ''), el('div', 'ps', b ? score(b, t) || (t >= b.F ? time(b.F) : metres(b.shown)) : ''), el('div', 'bl ' + (b ? ['gold', 'silver', 'bronze'][i] : ''), i + 1)); pod.append(d); });
+    if (!solo) list.slice(on).forEach(function (b, i) { var li = el('li', b.own ? 'mine' : ''), f = finished(b, t); li.append(el('span', '', i + on + 1), dot(b.lane, b.own), el('span', 'nm', b.name), el('span', 'tm' + (f ? '' : ' still'), score(b, t) || (f ? time(b.F) : metres(b.shown)))); ol.append(li); });
     ol.hidden = !ol.children.length; var go = $('tgagain'); go.disabled = !all; go.textContent = all ? 'Race together again' : 'Waiting for ' + (rest.length === 1 ? rest[0].name : rest.length + ' others');
   }
   function size() { var p = $('tgpanel').getBoundingClientRect(), lob = $('tghud').hidden, h = $(lob ? 'tghead' : 'tghud').getBoundingClientRect(); size.y0 = Math.round(h.bottom + (lob ? 6 : 24)); size.y1 = Math.round(p.top); size.line = h.bottom + 9; }
@@ -171,9 +175,9 @@
   function loop(ms) {
     if (mode === 'off') { open.on = false; return; } requestAnimationFrame(loop); var dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)), t = T(), m = race && race.me, st; last = ms;
     if (race) {
-      race.boats.forEach(function (b) { var d = pos(b, Math.min(t, LIMIT)); b.err *= Math.exp(-dt * K / 0.7); b.shown = b.own ? d : Math.max(b.shown, d + (Math.abs(b.err) < 0.05 ? 0 : b.err)); });
-      if (mode === 'race') { if (t >= 0 && !question.first && bank.length) { question.first = true; if (t < 2000) say('Go', ''); question(); } var at = Pace.spot(m.plan, t); if (t >= m.F) finish(); else if (t > LIMIT) timeUp();
-        if (mode === 'race' && at.stand) { shoot(at, t); range.frame(dt * K); dials(); } else if (range && range.on) { range.on = false; if (mode === 'race') { calm = performance.now() + 350; away(m.plan.stops[range.stop]); if (ask && ask.open) question(ask); } paint(); size(); } }
+      race.boats.forEach(function (b) { var d = pos(b, Math.min(t, LIMIT)); b.err *= Math.exp(-dt * K / 0.7); b.shown = b.own || duel() ? d : Math.max(b.shown, d + (Math.abs(b.err) < 0.05 ? 0 : b.err)); });
+      if (mode === 'race') { if (t >= 0 && !question.first && bank.length) { question.first = true; if (t < 2000) say('Go', ''); question(); } var at = Pace.spot(m.plan, t); if (closed(t)) finish(); else if (t > LIMIT) timeUp();
+        if (mode === 'race' && at.stand) { shoot(at, t); range.frame(dt * K); dials(); } else if (range && range.on) { range.on = false; if (mode === 'race' && !duel()) { calm = performance.now() + 350; away(m.plan.stops[range.stop]); if (ask && ask.open) question(ask); } paint(); size(); } }
       if (mode === 'done' && ms - (loop.p || 0) > 500) { loop.p = ms; paint(); }
     }
     count(race ? t : 1e9); if (KIT.reduced && ms - drawn < 1000 && loop.m === mode) return; drawn = ms; loop.m = mode;
@@ -183,11 +187,16 @@
         var over = t >= b.F, v = over ? Pace.speed(b.plan, b.F) * Math.exp(-(t - b.F) * Pace.speed(b.plan, b.F) / GLIDE) : Pace.speed(b.plan, t), now_ = Pace.state(b.plan, t), since = b.own || !b.heard ? now_.since : Math.min(now_.since, Math.max(0, (t - b.heard) / 1000)), push = !b.own && b.big && now_.push > 0 ? 2 : now_.push, wrong = push < 0 && since < 1.5 ? 1 - since / 1.5 : 0, sp = Pace.spot(b.plan, Math.min(t, LIMIT)), stop = b.plan.stops[sp.stop], shot = sp.stand && sp.shots ? stop.shots[sp.shots - 1] : null; if (sp.stand) { push = 0; since = 99; } else if (sp.loops && push === 2) push = 1;        // a rival's push is seen when it is heard of
         var gap = Math.round(Math.min(race.metres, b.shown) - my), note = t < 0 ? '' : over ? time(b.F) : b.away ? 'away' : mode === 'done' ? metres(b.shown) : b.own ? Math.round(v * 3600) + '\u00a0km/h' : gap ? (gap > 0 ? '+' : '\u2212') + Math.abs(gap) + '\u00a0m' : 'level'; if (t > 0 && !over && !b.away && mode !== 'done') { if (sp.stand) note = 'shooting'; else if (sp.loops) note = 'loop ' + Math.min(sp.loops, Math.floor(sp.loop) + 1) + ' of ' + sp.loops; }
         return { id: b.id, lane: b.lane, name: b.name, own: b.own, d: b.shown, v: v * 1000 / race.V, slowed: over ? 0 : Math.min(1, wrong * 1.6), away: b.away, over: over && t > b.F + 3500, note: note, since: since, push: t < 0 ? 0 : push, run: now_.run, right: now_.right, aiming: !!sp.stand && !over, flash: shot ? (t - shot.t) / 1000 : 9, loop: over ? 0 : sp.loop, loops: over ? 0 : sp.loops, range: b.plan.stops.map(function (s) { return s.shots.filter(function (q) { return q.t <= t; }).map(function (q) { return q.hit; }); }) }; }) };
-      $('tgplace').textContent = t < 0 ? 'Ready' : race.boats.length > 1 ? nth(place.indexOf(m) + 1) + ' of ' + place.length : 'Practice'; $('tgclock').textContent = time(Math.max(0, race.done || Math.min(t, LIMIT))); var me_ = Pace.spot(m.plan, Math.max(0, Math.min(t, LIMIT))); $('tgm').textContent = t > 0 && mode === 'race' && me_.loops ? 'Loop ' + Math.min(me_.loops, Math.floor(me_.loop) + 1) + ' of ' + me_.loops : metres(my);
+      $('tgplace').textContent = t < 0 ? 'Ready' : race.boats.length > 1 ? nth(place.indexOf(m) + 1) + ' of ' + place.length : 'Practice'; $('tgclock').textContent = time(Math.max(0, race.done || Math.min(t, LIMIT))); var me_ = Pace.spot(m.plan, Math.max(0, Math.min(t, LIMIT))); $('tgm').textContent = t > 0 && mode === 'race' && me_.loops ? 'Loop ' + Math.min(me_.loops, Math.floor(me_.loop) + 1) + ' of ' + me_.loops : duel() ? m.shown + ' of 20' : metres(my);
+    } else if (world === 'shoot') { cam = 1000; st = { cam: 1000, gates: [1000], metres: 3000, idle: true, record: null, boats: mode === 'lobby' ? room.map(function (p, i) { return { id: p.id, lane: i, name: p.n, own: p.id === me, d: 1000, v: 0, slowed: 0, note: '', since: 1e9, push: 0, run: 0, right: 0 }; }) : [] };
     } else { cam = 0; st = { cam: 0, gates: Pace.WORLDS[world].gates, metres: Pace.WORLDS[world].metres, idle: true, record: null, boats: mode === 'lobby' ? room.map(function (p, i) { return { id: p.id, lane: i, name: p.n, own: p.id === me, d: 0, v: 0, slowed: 0, note: '', since: 1e9, push: 0, run: 0, right: 0 }; }) : [] }; }
-    view.set(look(world), race ? race.lanes.length : Math.max(4, Math.min(8, Math.ceil(room.length / 2) * 2)), sky); view.resize(); if (size.H !== view.H || size.W !== view.W) { size.H = view.H; size.W = view.W; size(); } st.y0 = size.y0; st.y1 = size.y1; view.frame(dt, st); if (race) view.course(st, 24, size.line, view.W - 48);
+    var tally = null; if (duel()) {        // everyone stays at the range; the strip at the top counts targets
+      tally = { metres: 20, record: null, boats: st.boats.map(function (b) { return Object.assign({}, b, { d: Math.min(20, b.d) }); }) }; st.cam = 1000; st.metres = 3000; st.gates = [1000]; st.record = null;
+      st.boats.forEach(function (b) { var f = race.boats.filter(function (o) { return o.id === b.id; })[0], sp = Pace.spot(f.plan, t); b.note = t < 0 ? '' : b.away ? 'away' : sp.d + ' of 20'; b.right = b.d; b.d = 1000; b.over = false; b.aiming = true; b.range = [f.plan.stops[sp.stop].shots.filter(function (q) { return q.t <= t; }).map(function (q) { return q.hit; })]; });
+    }
+    view.set(look(world), race ? race.lanes.length : Math.max(4, Math.min(8, Math.ceil(room.length / 2) * 2)), sky); view.resize(); if (size.H !== view.H || size.W !== view.W) { size.H = view.H; size.W = view.W; size(); } st.y0 = size.y0; st.y1 = size.y1; view.frame(dt, st); if (race) view.course(tally || st, 24, size.line, view.W - 48);
   }
-  function count(t) { var c = $('tgcountdown'), s = Math.ceil(-t / 1000), txt = t >= 0 || s > 3 ? '' : String(s), g = $('tgready'), ready = t < 0; if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('go'); void c.offsetWidth; if (txt) c.classList.add('go'); } if (g.hidden === ready) { g.hidden = !ready; $('tgbody').hidden = ready; } if (ready) { g.querySelector('b').textContent = 'Starts in ' + s; $('tghow').textContent = world === 'biathlon' ? 'Ski by answering, as before. Twice you stop to shoot: set the wind, set the distance, then five shots. Close shots send you off faster, and every miss is a 50 m penalty loop.' : 'A right answer is one push, then you glide. Three in a row is a surge.'; } }
+  function count(t) { var c = $('tgcountdown'), s = Math.ceil(-t / 1000), txt = t >= 0 || s > 3 ? '' : String(s), g = $('tgready'), ready = t < 0; if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('go'); void c.offsetWidth; if (txt) c.classList.add('go'); } if (g.hidden === ready) { g.hidden = !ready; $('tgbody').hidden = ready; } if (ready) { g.querySelector('b').textContent = 'Starts in ' + s; $('tghow').textContent = world === 'shoot' ? 'Set the wind, set the distance, then five shots. Then five more in a new wind. First to 20 targets wins.' : world === 'biathlon' ? 'Ski by answering, as before. Twice you stop to shoot: set the wind, set the distance, then five shots. Close shots send you off faster, and every miss is a 50 m penalty loop.' : 'A right answer is one push, then you glide. Three in a row is a surge.'; } }
 
   /* ---------- wiring ---------- */
   root.addEventListener('click', function (e) { if (performance.now() < calm) { e.stopPropagation(); e.preventDefault(); } }, true);

@@ -48,7 +48,7 @@
   R.frame = function (dt) {                           // dt in race seconds
     if (!this.on) return; this.t += dt; this.since += dt; var h = this.heart(), over = this.shots.length > 4;
     if (this.till > 0) { this.till -= dt; if (this.till <= 0 && !over) { this.mark = null; this.slide = 0; this.p += 1.9; } }
-    else if (this.dial.step > 1 && !over) this.p += dt * TAU / (lerp(EASE.lap[0], EASE.lap[1], h) * (this.stop ? EASE.stand : 1)) * lerp(1, EASE.slow, this.calm);
+    else if (this.dial.step > 1 && !over) this.p += dt * TAU / (lerp(EASE.lap[0], EASE.lap[1], h) * (this.stop % 2 ? EASE.stand : 1)) * lerp(1, EASE.slow, this.calm);
     if (this.breath === 'held') { this.air -= dt / EASE.hold; if (this.air <= 0) { this.air = 0; this.breath = 'spent'; this.sound(7); } } else if (this.breath === 'spent') { this.air += dt / EASE.rest; if (this.air >= 1) { this.air = 1; this.breath = 'ready'; } }
     this.calm += ((this.breath === 'held' ? 1 : 0) - this.calm) * (1 - Math.exp(-dt * 8)); this.slide = Math.min(1, this.slide + dt * 4); this.kick *= Math.exp(-dt * 7); this.flap += dt * (1.5 + Math.abs(this.lean) * 2.6); var k = 1 - Math.exp(-dt * 14); this.needle += (this.dial.wind - this.needle) * k; this.reach += (this.dial.far - this.reach) * k; this.draw(h);
   };
