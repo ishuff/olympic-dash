@@ -247,7 +247,7 @@
   Scene.kit = { rng: rng, hash: hash, lerp: lerp, clamp: clamp, mod: mod, rgba: rgba, smooth: smooth, tile: makeTile, poly: poly, limb: limb, spruce: spruce, windPine: windPine, range: range, RED: RED, CREAM: CREAM, FONT: FONT };   // for above.js
   var S = Scene.prototype;
 
-  S.reset = function () { this.cam = 0; this.vel = 0; this.gates = []; this.parts = []; this.trail = []; this.move = null; this.finishX = null; this.finished = false; this.ghost = null; this.dist = 0; this.wT = 'glide'; this.wob = 0; };
+  S.reset = function () { this.cam = 0; this.vel = 0; this.gates = []; this.parts = []; this.trail = []; this.move = null; this.finishX = null; this.finished = false; this.dist = 0; this.wT = 'glide'; this.wob = 0; };
   S.resize = function () {
     var b = this.c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, this.cap);
     if (!b.width || !b.height || (this.W === b.width && this.H === b.height && this.dpr === dpr)) return;
@@ -319,7 +319,6 @@
     if (this.reduced) { this.wT = 'cheer'; return; }
     this.move = { t: 0, d: 3.0, x0: this.cam, dx: 340, end: true }; this.wT = 'tuck';
   };
-  S.setGhost = function (g) { if (!g) { this.ghost = null; return; } if (!this.ghost) this.ghost = { d: g.d }; this.ghost.name = g.name; this.ghost.to = g.d; };
   S.burst = function (x, y, n, rgb, k) { for (var i = 0; i < n && this.parts.length < 150; i++) this.parts.push({ x: this.cam + x, y: y - this.gy, vx: this.vel * 0.6 + (Math.random() - 0.5) * 130 * k, vy: -Math.random() * 120 * k - 20, l: 1, d: lerp(0.9, 1.9, Math.random()), r: lerp(1, 3, Math.random()), c: rgb, g: 160 }); };
   S.confetti = function () { var cs = ['214,48,58', '255,250,240', '240,189,74']; for (var i = 0; i < 80; i++) this.parts.push({ x: this.cam + Math.random() * this.W, y: -this.gy - Math.random() * 170, vx: (Math.random() - 0.5) * 30, vy: 40 + Math.random() * 50, l: 1, d: 0.15, r: 2.6 + Math.random() * 1.6, c: cs[i % 3], g: 8, flat: Math.random() * 6 }); };
 
@@ -336,7 +335,6 @@
     for (k in this.w) { this.w[k] += ((k === this.wT ? 1 : 0) - this.w[k]) * (this.reduced ? 1 : 1 - Math.exp(-dt * 7)); tot += this.w[k]; }
     for (k in this.w) this.w[k] /= tot;
     if (!this.reduced) this.phase += dt * (this.move && !this.move.end ? 0.95 : this.wT === 'wobble' ? 0.15 : 0.36);
-    if (this.ghost) this.ghost.d += (this.ghost.to - this.ghost.d) * (this.reduced ? 1 : 1 - Math.exp(-dt * 2.2));
     if (!this.reduced) {
       if (this.world === 'winter' && this.vel > 90) { var n = this.vel > 300 ? 4 : 1; while (n-- && this.parts.length < 150) this.parts.push({ x: this.cam + this.ax - 24 - Math.random() * 14, y: -2, vx: this.vel * 0.45 + Math.random() * 60, vy: -14 - Math.random() * Math.min(80, this.vel * 0.18), l: 1, d: 1.7, r: 0.8 + Math.random() * 2.1, c: this.pal.flake, g: 90 }); }
       this.gates.forEach(function (g) { if (!g.done && self.cam + self.ax >= g.x) { g.done = true; self.burst(self.ax, self.gy - 24, 26, rgbOf(MEDAL[g.kind]), 1.3); } });
@@ -364,7 +362,6 @@
     if (win) { strip(x, this.L.near, cam * 0.32, hor - 128, W); this.snowfield(x, W, H, P, gy, cam); }
     else this.lake(x, W, H, P, gy, hor, cam, t);
     this.props(x, W, P, cam, t, win);
-    this.drawGhost(x, win);
     var ax = this.ax, ay = this.groundAt(ax), o, sz;
     if (win) {
       var slope = Math.atan2(this.groundAt(ax + 14) - this.groundAt(ax - 14), 28);
@@ -478,14 +475,6 @@
     x.strokeStyle = P.body; x.lineWidth = 3; x.beginPath(); x.moveTo(a, ya + 3); x.lineTo(a, topY - 17); x.moveTo(b, yb + 3); x.lineTo(b, topY - 17); x.stroke();
     x.fillStyle = RED; x.fillRect(a, topY, 78, 27); x.fillStyle = '#fffaf2'; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('ARRIV\u00c9E', (a + b) / 2, topY + 8.5); x.fillText('FINISH', (a + b) / 2, topY + 19.5);
     this.flag(x, a, topY - 18, 27, 14, t); this.flag(x, b, topY - 18, 27, 14, t + 0.7);
-  };
-  S.drawGhost = function (x, win) {
-    var g = this.ghost, m = this.move; if (!g || this.finished) return; var my = this.dist - (m ? (m.x0 + m.dx - this.cam) / PX : 0);
-    var diff = g.d - my, room = diff > 0 ? this.W - this.ax - 46 : this.ax - 34, sx = this.ax + (diff > 0 ? 1 : -1) * room * (1 - Math.exp(-Math.abs(diff) / 95));
-    var y = this.groundAt(sx), col = this.pal.night || !win ? '#f4f7ff' : '#4c6694', tk = this.w.tuck; x.save(); x.globalAlpha = 0.46; x.translate(sx, y - (win ? 3 : 9));
-    if (win) { x.rotate(0.11); skier(x, this.size * 0.86, { glide: 1 - tk, tuck: tk, wobble: 0, cheer: 0 }, this.t + 1, col, true); } else sculler(x, this.size * 0.64, this.phase + 0.3, 0, col, true);
-    x.restore(); x.font = '600 12px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; var tw = x.measureText(g.name).width / 2 + 6; sx = clamp(sx, tw, this.W - tw); y -= this.size * (win ? 1.0 : 0.62) + 13;
-    x.lineWidth = 3; x.lineJoin = 'round'; x.strokeStyle = rgba(this.pal.body, 0.85); x.strokeText(g.name, sx, y); x.fillStyle = '#fff'; x.fillText(g.name, sx, y);
   };
   S.particles = function (x, gy, cam) {
     for (var i = 0; i < this.parts.length; i++) {

@@ -203,10 +203,9 @@
         setWorld(mode === 'all' ? pick(['winter', 'summer']) : mode);
         var lead = rows(mode).filter(function (r) { return Array.isArray(r.g) && r.g.length === 7; })[0];
         race.ghost = lead ? { name: same(lead.n, player) ? 'Your best' : lead.n, g: lead.g.map(Number) } : null;
-        if (race.ghost) scene.setGhost({ name: race.ghost.name, d: 0 });
         drawCourse(0); nextQuestion(); layout(true); start.busy = false;
         if (!store.get('told', 0)) { store.set('told', 1); callout('', 'Right answers carry you forward'); }
-        else if (race.ghost) callout('', 'Racing ' + (race.ghost.name === 'Your best' ? 'your own best' : race.ghost.name) + ', ' + m(lead.s));
+        else if (race.ghost) callout('', (race.ghost.name === 'Your best' ? 'Your best: ' : 'To beat: ' + race.ghost.name + ', ') + m(lead.s));
       });
     }).catch(function () { start.busy = false; toast('The questions did not load. Check the connection and try again.'); setTimeout(function () { location.reload(); }, 2600); });
   }
@@ -233,7 +232,6 @@
     race.opts.forEach(function (o) { o.b.classList.add(o.ok ? 'right' : o.b === b ? 'wrong' : 'dim'); o.b.disabled = true; });
     if (ok) { gain = STEP + QUICK * Math.min(1, Math.max(0, (SECONDS - t) / (SECONDS - GRACE))); race.right++; }
     race.dist += gain; race.hits.push(ok); race.splits.push(Math.round(race.dist));
-    if (race.ghost) scene.setGhost({ name: race.ghost.name, d: race.ghost.g[race.i] });
     if (ok) scene.surge(before, gain, LINES); else scene.stumble();
     drawCourse(reduced ? 0 : 2700);
     var line = LINES.filter(function (l) { return before < l.at && race.dist >= l.at; }).pop(); $('told').classList.toggle('good', ok);
