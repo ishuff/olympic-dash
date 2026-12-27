@@ -114,26 +114,25 @@
   }
   function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
   function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
-  // Wins in Race together, counted the way we keep score at the table: four strokes, and the fifth across them.
-  function gates(n) {
-    var box = el('div', 'gates'); box.setAttribute('aria-hidden', 'true');
-    for (; n > 0; n -= 5) { var k = Math.min(n, 5), d = ''; for (var i = 0; i < Math.min(k, 4); i++) d += 'M' + (3 + i * 6 + (i % 2 ? 0.6 : 0)) + ' ' + (2 + (i % 3) * 0.7) + 'l' + (i % 2 ? -0.7 : 0.5) + ' 14'; if (k === 5) d += 'M0.500 13.500L24.500 4';
-      var v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); v.setAttribute('viewBox', '-1 0 27 18'); p.setAttribute('d', d); v.append(p); box.append(v); }
-    return box;
-  }
+  // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes. The medals hang from the line above.
   function drawWins(ol) {
-    var list = rows('together');
-    list.forEach(function (r, i) {
-      var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}, c = function (ms) { var s = Math.floor(ms / 100); return Math.floor(s / 600) + ':' + ('0' + Math.floor(s / 10) % 60).slice(-2) + '.' + s % 10; };
-      who.append(el('div', 'tn', r.n)); if (r.s) who.append(gates(r.s));
-      if (b.summer || b.winter) { var t = el('small', '', 'Best: '); if (b.summer) t.append(el('span', '', 'rowing ' + c(b.summer))); if (b.summer && b.winter) t.append(', '); if (b.winter) t.append(el('span', '', 'skiing ' + c(b.winter))); who.append(t); }
-      var w = el('div', 'wins'); w.append(el('b', '', r.s), el('span', '', (r.s === 1 ? 'win in ' : 'wins in ') + r.q)); li.append(el('span', 'pl', place(list, i)), who, w); ol.append(li);
+    var list = rows('together'), KINDS = ['gold', 'silver', 'bronze'], of = function (r) { return [r.s, r.two || 0, r.three || 0]; };
+    var c = function (ms) { var s = Math.floor(ms / 100); return Math.floor(s / 600) + ':' + ('0' + Math.floor(s / 10) % 60).slice(-2) + '.' + s % 10; };
+    if (list.length) { var top = el('li', 'th'); top.append(el('span', ''), el('span', ''), el('span', '', 'Wins'), el('span', '', '2nd'), el('span', '', '3rd')); ol.append(top); }
+    list.forEach(function (r) {
+      var mine = of(r), better = list.filter(function (q) { var o = of(q); return (o[0] - mine[0] || o[1] - mine[1] || o[2] - mine[2]) > 0; }).length;
+      var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}; who.append(el('div', 'tn', r.n));
+      if (b.summer) who.append(el('small', '', 'Rowing ' + c(b.summer))); if (b.winter) who.append(el('small', '', 'Skiing ' + c(b.winter)));
+      if (!b.summer && !b.winter) who.append(el('small', '', 'No finish yet'));
+      li.append(el('span', 'pl', better + 1), who);
+      KINDS.forEach(function (k, i) { var d = el('div', 'hang ' + (mine[i] ? 'has' : 'no')); d.append(el('b', mine[i] ? k : '', mine[i])); d.setAttribute('role', 'img'); d.setAttribute('aria-label', mine[i] + ' ' + k); li.append(d); });
+      ol.append(li);
     });
   }
   function drawBoard() {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.mode === tabMode); });
     var list = rows(tabMode), pod = $('podium'), ol = $('rows'); pod.textContent = ''; ol.textContent = '';
-    var wins = tabMode === 'together'; ol.className = wins ? 'tally' : ''; pod.hidden = wins; $('bwhat').textContent = wins ? 'Wins in Race together, both seasons. A race counts when at least two people start it.' : 'Best race for each player, out of 1,000 m.'; if (wins) return drawWins(ol);
+    var wins = tabMode === 'together'; ol.className = wins ? 'tally' : ''; pod.hidden = wins; $('bwhat').textContent = wins ? 'Medals from Race together, both seasons, with best times. Golds count first, then silvers, then bronzes. A race counts when at least two people start it.' : 'Best race for each player, out of 1,000 m.'; if (wins) return drawWins(ol);
     [1, 0, 2].forEach(function (i) {
       var r = list[i], pl = r ? place(list, i) : i + 1, d = el('div', 'step p' + pl + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
       d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][pl - 1] : ''), pl)); pod.append(d);
