@@ -1,0 +1,113 @@
+/* Olympics Dash, waiting for an event: everybody at the edge of the pool, or at the top of the hill beside the gate, the moment before.
+   The two places are the events' own pictures (diving-venue.js, aerials-venue.js), used as they are; only the people, their names and where we stand are added here, on a canvas of its own
+   over the one the races use, so the other four sports are not touched.
+     Waiting.frame(world, dt, st)   draws if world is one of the two and says so; otherwise steps aside. st: { boats: [{ id, lane, name, own, main }], y0, y1 }, as the races have it
+     Waiting.skin(world)            the colours of the words and buttons below
+     Waiting.rest()                 gives the memory back
+     Waiting.x0, lw, cy, S          where the people are, named as in above.js, for the science tags */
+(function () {
+  'use strict';
+  var Q = Scene.kit, lerp = Q.lerp, clamp = Q.clamp, smooth = Q.smooth, rgba = Q.rgba, hash = Q.hash, limb = Q.limb, FONT = Q.FONT, TAU = Math.PI * 2, D = Math.PI / 180;
+  var SKIN = { diving: { ink: 'light', panel: '#0e4a60', veil: 'rgba(8,40,54,.74)' }, aerials: { ink: 'light', panel: '#182350', veil: 'rgba(15,23,56,.74)' } };
+  var W_ = { x0: 0, lw: 72, cy: 0, S: 60 }, c = null, v = null, at = '', folk = [], cam = null, t = 0, slow = 0.016, n = 0, cap = 2, sheet = null, glass = null, H0 = 0, still = false;
+
+  /* ---------- the two places ---------- */
+  var BIG = { diving: DiveJump.B / 2.05, aerials: AerialJump.B / 2.05 }, Z = 9.46, LIP = 0.32, STEP = { diving: [0.86 * BIG.diving, 1.42 * BIG.diving], aerials: [1.0 * BIG.aerials, 1.5 * BIG.aerials] }, TALL = { diving: 2.28 * BIG.diving, aerials: 2.60 * BIG.aerials };       // metres: how far back from us the divers stand; the deck above the water; from one person to the next, at least and at most; how tall they are drawn, cap and all
+  // (BIG: the events draw their athletes a little larger than life, and may change by how much; everything about the people here goes by that)
+  var GATE, TOPY, HEAD = { '#e8623f': '#cfe3f7' };
+  function ground(x) { return TOPY + Math.max(0, -34.8 - x) * 1.5 / 25.2; }         // the top of the run-up is level, and rises a very little behind
+  function open(world) {
+    if (at === world) return; rest(); at = world; cam = null; folk = []; if (!c) { c = document.createElement('canvas'); c.id = 'waits'; c.setAttribute('aria-hidden', 'true'); var a = document.getElementById('above'); a.parentNode.insertBefore(c, a.nextSibling); } c.hidden = false; c.style.display = 'block';
+    if (world === 'diving') {
+      v = new DiveVenue(c, { reduced: still }); v.cap = cap; v.cheering = function () { return 0; }; v.judges = pool; v.shine = function (x, t) { DiveVenue.prototype.shine.call(this, x, t); mirror(this, x); };
+      var shades = v.shades; v.shades = function (x, L) { shades.call(this, x, L.filter(function (q) { return q[4] !== 10.4; })); };       // the judges have not come out yet, nor has their table
+    } else { var g = AerialJump.hill.along(AerialJump.hill.gate); GATE = g.x; TOPY = g.y; v = new Venue(c, { reduced: still }); v.cap = cap; v.front = function () {}; v.woodsBehind = trees; v.hut = shelter; v.snowFront = brow; v.guests = hill; v.moon = 12; }
+    H0 = v.H;
+  }
+  function rest() { v = null; at = ''; folk = []; sheet = glass = null; if (c) { c.width = c.height = 1; c.style.display = 'none'; } }
+  W_.rest = rest; W_.skin = function (world) { return SKIN[world] || null; };
+
+  /* ---------- who is here ---------- */
+  function gather(st, dt) {        // somebody new appears in a breath, and the others make room
+    var first = !folk.length; folk.forEach(function (p) { p.here = false; });
+    st.boats.forEach(function (b, i) { var p = folk.filter(function (q) { return q.id === b.id; })[0]; if (!p) folk.push(p = { id: b.id, a: first || still ? 1 : 0, i: i, since: t }); p.here = true; p.want = i; p.name = b.name; p.own = b.own; p.main = b.main; p.trim = HEAD[b.main]; });
+    folk = folk.filter(function (p) { return p.here || p.a > 0.02 && !still; }); folk.forEach(function (p) { p.a = still ? 1 : clamp(p.a + dt * (p.here ? 0.9 : -1.6), 0, 1); p.i = still || first ? p.want : p.i + (p.want - p.i) * (1 - Math.exp(-dt * 3)); });
+  }
+  function place(p) { return cam.xa + p.i * cam.d; }
+
+  /* ---------- where we stand ---------- */
+  // the people are always whole, between the header (or their tags) and their names; when there are few of them we see more of the place they are in
+  function stand(st, dt) {
+    var W = v.W, N = Math.max(1, st.boats.length), dive = at === 'diving', G = STEP[at], T = TALL[at], tags = st.tags, top = st.y0 + (tags ? 33 : 10), foot = dive ? 0.40 : 0.16, room = Math.min(W, 760) - 112, two = N > 1 && room / (N - 1) < 62 ? 2 : 1, want, k, i, d, far, s;
+    var under = function (s) { return foot * s + 8 + two * 16 + (tags ? 27 : dive ? 14 : 18); }; s = Math.min(W / 8.8 / BIG[at], room / Math.max((N - 1) * G[0], 0.1), 72 / BIG[at]); if (!dive) T += ground(GATE - 0.5 - (N - 1) * clamp(room / Math.max(N - 1, 1) / s, G[0], G[1])) - TOPY; for (i = 0; i < 4; i++) s = Math.min(s, (st.y1 - under(s) - top) / T); s = Math.max(s, 18);
+    d = N < 2 ? G[1] : clamp(room / (N - 1) / s, G[0], Math.max(G[1], 33 / s)); far = (N - 1) * d; var low = st.y1 - under(s), y = Math.min(low, Math.max(top + T * s, st.y0 + (st.y1 - st.y0) * (dive ? 0.70 : 0.76))), q = clamp((far * s) / room, 0, 1);
+    want = dive ? { xa: Math.max(1.35, 0.35 + far / 2) - far / 2, mid: lerp(0.68, 0.5, q) } : { xa: GATE - 0.5 - far, mid: lerp(0.42, 0.5, q) }; if (W > 700) want.mid = 0.5; want.s = s; want.y = y; want.d = d;
+    want.x = want.xa + far / 2; if (!cam || still || cam.W !== W) cam = want; else { k = 1 - Math.exp(-dt * 2.6); ['x', 'mid', 's', 'y', 'xa', 'd'].forEach(function (f) { cam[f] += (want[f] - cam[f]) * k; }); } cam.W = W; cam.two = two;
+    s = cam.s; W_.lw = cam.d * s; W_.x0 = W * cam.mid - (cam.x - cam.xa) * s - W_.lw / 2; var a = cam.y - T * s - 28 + 43, b = st.y1 - 69; W_.cy = (a + b) / 2; W_.S = b - a;        // the tags hang their own distances above and below these: just over the heads, and the line that explains them on the dark at the foot of the picture
+  }
+
+  /* ---------- at the pool ---------- */
+  function breath(p, slow) { return still ? 0 : Math.sin(t * (slow || 1.25) + hash(p.id.length + p.want * 7) * 6); }
+  function now(p, every, long) { if (still) return 0; var u = (t + p.want * every / 8 * 3 % every) % every; return smooth(u / (long * 0.4)) * (1 - smooth((u - long * 0.6) / (long * 0.4))); }        // now and then, and not all at once
+  function diver(p) {
+    var A = DiveJump, P = A.POSE, k = now(p, 15, 4.4), b = breath(p), pose = A.mix(P.stand, P.breath, 0.10 + 0.05 * b + 0.75 * k), N, x = place(p), side = clamp((cam.x - x) * 5, -13, 13);
+    pose.toe = 0; pose.a0 = Math.max(pose.a0, 11 + b * 0.8); pose.a1 = Math.max(pose.a1, 11 + b * 0.8); pose.k0 = pose.k1 = 9; pose.ab = 3.2; pose.hd = -3 + 11 * now(p, 23, 5); N = A.joints(pose);
+    return { x: x + Z * v.pr.r[2], y: LIP + Z * v.pr.u[2] - Math.min(N.toe0[1], N.toe1[1], N.ank0[1], N.ank1[1]) * A.B + 0.05, z: Z, phi: 0, psi: (90 - side) * D, tilt: 0, pose: pose, J: N, phase: 'wait' };
+  }
+  function pool(x) { var s = v.eye.s; folk.forEach(function (p) { var q = v.at3(place(p), LIP, Z); x.fillStyle = 'rgba(' + v.P.shadow + ',' + 0.24 * p.a + ')'; Q.poly(x, [[q[0] - 0.14 * s, q[1]], [q[0] + 0.14 * s, q[1]], [q[0] - 0.75 * s, q[1] - 0.17 * s], [q[0] - 1.0 * s, q[1] - 0.17 * s]]); }); folk.forEach(function (p) { veil(x, p, function (y) { v.athlete(y, diver(p), p); }); }); }       // the low sun is behind them, on the right
+  // the row of them again in the still water: drawn whole on a sheet of its own first, then laid on in narrow bands that sway a little, more the deeper they lie
+  function mirror(v, x) {
+    var d = v.dpr, W = v.W, y0 = v.edge()[1][1], s = v.eye.s, h = Math.min(v.H - y0, 2.5 * s), w = Math.ceil(W * d), g = Math.ceil(h * d), q, i, u; if (h < 4 || !folk.length) return; glass = glass || document.createElement('canvas');
+    if (glass.width !== w || glass.height < g) { glass.width = w; glass.height = g; glass.left = 0; }
+    if (glass.y0 !== y0 || !(glass.left-- > 0)) { glass.y0 = y0; glass.left = 2; q = glass.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, glass.height); q.setTransform(d, 0, 0, d, 0, -y0 * d); folk.forEach(function (p) { var o = diver(p); q.save(); q.globalAlpha = p.a; q.translate(0, -2 * o.z * v.pr.u[2] * s); v.athlete(q, o, p, true); q.restore(); }); }
+    x.save(); for (i = 0; i < g; i += 3) { u = i / g; x.globalAlpha = 0.66 * (1 - 0.55 * u); x.drawImage(glass, 0, i, w, Math.min(3, g - i), Math.sin(i / d * 0.19 - (still ? 0 : t) * 1.5) * (0.3 + 1.6 * u) * s / 46, y0 + i / d, w / d, Math.min(3, g - i) / d); } x.restore();
+  }
+
+  /* ---------- at the top of the hill ---------- */
+  function trees(x) {               // the wood stands back here, so that the valley and the mountains are open
+    var s = v.cam.s; [[-14.6, 7.2, 1], [-12.9, 5.4, 3], [-11.4, 8.0, 0], [-9.9, 6.0, 2], [-8.2, 4.4, 4], [5.6, 4.6, 1], [8.4, 6.0, 3]].forEach(function (f) { var T = v.trees[f[2]], h = f[1] * s, q = h / T.h, wx = GATE + f[0], X = v.X(wx, 12); x.drawImage(T, X - T.w * q / 2, v.Y(wx > GATE ? AerialJump.hill.before(wx).y : ground(wx), 12) - h + 0.35 * s, T.w * q, T.h * q); });
+  }
+  function brow(x) { var z = -6.5; x.fillStyle = Venue.P.lit2; Q.poly(x, [[v.X(-60, z), v.Y(TOPY + 1.5, z)], [v.X(-34.8, z), v.Y(TOPY, z)], [v.X(-34.8, z), v.Y(TOPY, z) + 2], [v.X(-60, z), v.Y(TOPY, z) + 2]]); Venue.prototype.snowFront.call(this, x); }        // the event never looks this far left, where the near edge of the snow is level and the snow is not
+  function shelter(x) { var y = v.Y(TOPY, 5), s = v.cam.s; x.save(); x.translate(Math.min(0, v.W - 80 - v.X(GATE - 0.3, 5) - 2 * s), y); x.scale(1, 0.86); x.translate(0, -y); Venue.prototype.hut.call(v, x); x.restore(); }          // a little lower than it is, and never so far right that its pennant flies behind the flask
+  function skier(p) {
+    var A = AerialJump, air = breath(p, 1.1), k = now(p, 19, 4), x = place(p), pose = A.mix(A.POSE.shrug, A.POSE.shrug, 0); pose.hf0 = 3; pose.hf1 = 3; pose.kf0 = pose.kf1 = 5; pose.lean = 0; pose.ab = 4;
+    pose.e0 = 4; pose.a0 = 17 + air; pose.k0 = 14; pose.e1 = 26; pose.a1 = 44 + air * 0.6; pose.k1 = 58; pose.hd = -2 + 8 * now(p, 29, 5); var o = A.still(x, ground(x), pose, 84 - 24 * k); o.lost = true; return o;
+  }
+  function hill(x) {
+    var s = v.cam.s * BIG.aerials; folk.forEach(function (p) { var wx = place(p), X = v.X(wx, 0), Y = v.Y(ground(wx), 0); x.fillStyle = 'rgba(52,56,120,' + 0.30 * p.a + ')'; x.beginPath(); x.ellipse(X + 0.34 * s, Y + 0.05 * s, 0.62 * s, 0.10 * s, 0, 0, TAU); x.fill(); });
+    folk.forEach(function (p) { veil(x, p, function (y) { var o = skier(p); skis(y, p, s); v.athlete(y, o, p); }); steam(x, p, s); });
+  }
+  function skis(x, p, s) {          // stood in the snow beside them, bases to us
+    var wx = place(p) + 0.43 * BIG.aerials, X = v.X(wx, 0), Y = v.Y(ground(wx), 0) + 0.02 * s, k; [[-0.075, -0.035], [0.06, 0.03]].forEach(function (q, i) {
+      var a = X + q[0] * s, b = X + q[1] * s, h = 1.72 * s, w = 0.052 * s; for (k = 0; k < 2; k++) { x.strokeStyle = k ? i ? '#ffc861' : '#eeb04e' : '#0f1738'; x.lineWidth = k ? 2 * w * 0.70 : 2 * w; x.lineCap = 'round'; x.beginPath(); x.moveTo(a, Y); x.lineTo(b, Y - h); x.quadraticCurveTo(b + (i ? 0.01 : -0.01) * s, Y - h - 0.10 * s, b + (i ? 0.07 : -0.07) * s, Y - h - 0.14 * s); x.stroke(); }
+    });
+    x.fillStyle = '#fff3df'; x.beginPath(); x.ellipse(X, Y + 0.02 * s, 0.17 * s, 0.05 * s, 0, 0, TAU); x.fill();
+  }
+  function steam(x, p, s) { if (still) return; var e = 4.6, u = ((t + hash(p.want + 40) * e) % e) / 1.9; if (u > 1) return; var X = v.X(place(p), 0), Y = v.Y(ground(place(p)), 0) - 1.60 * s, r = lerp(0.09, 0.34, u) * s; x.globalAlpha = 0.42 * p.a * Math.sin(Math.PI * Math.sqrt(u)); x.drawImage(v.puff, X + lerp(0.05, 0.42, u) * s - r, Y - 0.10 * u * s - r, r * 2, r * 2); x.globalAlpha = 1; }
+
+  /* ---------- both ---------- */
+  function veil(x, p, draw) {       // somebody arriving is drawn whole on a sheet first, so that no limb shows through another
+    if (p.a > 0.98) { draw(x); return; } var d = v.dpr; sheet = sheet || document.createElement('canvas'); if (sheet.width !== c.width || sheet.height !== Math.ceil(v.H * d)) { sheet.width = c.width; sheet.height = Math.ceil(v.H * d); }
+    var q = sheet.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, sheet.width, sheet.height); q.setTransform(d, 0, 0, d, 0, 0); draw(q); x.save(); x.globalAlpha = smooth(p.a); x.drawImage(sheet, 0, 0, sheet.width / d, sheet.height / d); x.restore();
+  }
+  function names(x) {
+    var s = cam.s, dive = at === 'diving', y = cam.y + (dive ? 0.40 : 0.16) * s + 7; x.textAlign = 'center'; x.textBaseline = 'top'; x.lineJoin = 'round';
+    folk.forEach(function (p) {
+      var X = W_.x0 + W_.lw * (p.i + 0.5), room = Math.min(W_.lw * cam.two - 7, 2 * Math.min(X, v.W - X) - 6), size = 15, nm = p.name, m = function () { x.font = '600 ' + size + 'px ' + FONT; return x.measureText(nm).width; }; while (m() > room && size > 12) size -= 0.5; if (m() > room) { while (nm.length > 2 && x.measureText(nm + '\u2026').width > room) nm = nm.slice(0, -1); nm = nm.trim() + '\u2026'; }
+      var Y = y + (cam.two > 1 && p.want % 2 ? 16 : 0); x.globalAlpha = smooth(p.a); x.lineWidth = 3; x.strokeStyle = dive ? 'rgba(10,58,76,.62)' : 'rgba(255,243,223,.85)'; x.strokeText(nm, X, Y); x.fillStyle = dive ? p.own ? '#ffe2a3' : '#fff' : p.own ? '#961420' : '#15243f'; x.fillText(nm, X, Y);
+    }); x.globalAlpha = 1;
+  }
+  W_.frame = function (world, dt, st) {
+    if (!SKIN[world]) { if (v) rest(); return false; } still = !!st.still; open(world); var x, b, g, k, P = SKIN[world].panel;
+    b = c.getBoundingClientRect(); if (b.width !== v.W || b.height !== H0) { v.W = 0; v.resize(); H0 = v.H; cam = null; } if (!v.W) return true;
+    if (n++ > 40 && dt < 0.2) { slow = slow * 0.97 + dt * 0.03; if (n % 90 === 0 && slow > 0.026 && cap > 1.25) { cap = v.cap -= 0.5; slow = 0.016; v.W = 0; v.H = H0; v.resize(); H0 = v.H; } }
+    dt = Math.min(dt, 0.05); if (!still) t += dt; v.H = st.y1; var strip = st.y1 - st.y0 < 96; gather(strip ? { boats: [] } : st, dt); stand(st, dt);
+    if (strip) { W_.lw = clamp((v.W - 44) / Math.max(4, st.boats.length), 34, 72); W_.x0 = (v.W - W_.lw * st.boats.length) / 2; W_.cy = st.y0; W_.S = 2 * (st.y1 - st.y0); }        // a phone on its side leaves only a strip: the place, and the levels in a row, as in the other sports
+    x = v.x;          // the picture ends where the words begin
+    if (world === 'diving') { k = v.home.k; var e = { view: 'live', s: cam.s }; e.x = cam.x + Z * 0.32 * k + (0.5 - cam.mid) * v.W / cam.s; e.y = LIP + Z * k + (cam.y - v.H / 2) / cam.s; v.draw(t, null, e, true); }
+    else v.draw(t, null, { x: cam.x + (0.5 - cam.mid) * v.W / cam.s, y: TOPY + (cam.y - v.H / 2) / cam.s, s: cam.s }, true);
+    k = world === 'diving' ? '#2a527a' : '#1a2657'; g = x.createLinearGradient(0, 0, 0, st.y0 + 56); g.addColorStop(0, rgba(k, 0.94)); g.addColorStop(0.45, rgba(k, 0.70)); g.addColorStop(1, rgba(k, 0)); x.fillStyle = g; x.fillRect(0, 0, v.W, st.y0 + 56);        // deeper at the top, for the heading and the two buttons
+    k = world === 'diving' ? 58 : 40; g = x.createLinearGradient(0, st.y1 - k, 0, st.y1); g.addColorStop(0, rgba(P, 0)); g.addColorStop(1, P); x.fillStyle = g; x.fillRect(0, st.y1 - k, v.W, k + 1); x.fillStyle = P; x.fillRect(0, st.y1, v.W, H0 - st.y1 + 1); names(x); return true;
+  };
+  window.Waiting = W_;
+})();

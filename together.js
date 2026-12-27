@@ -21,7 +21,7 @@
   // the events that are not races: when their questions are from, and where people are while one is on
   var SHOWS = { aerials: { season: 'W', name: 'Aerials', at: 'hill' }, diving: { season: 'S', name: 'Diving', at: 'pool' } };
   var root = $('tg'), view = null, range = null, me = store.get('id', ''), mode = 'off', world = 'summer', sky = 0, room = [], race = null, off = null, rtt = 1e9, lost = 0, queue = [], busy = false, timer = 0, overAt = 0, calm = 0, cam = 0, last = 0, drawn = 0, ask = null, bank = [], lock = null, crew = [], same = false, wish = {}, LEVEL = ['', 'Easy', 'Medium', 'Hard'];
-  if (!/^[a-z0-9]{8,16}$/.test(me) || me.indexOf(TAG)) { me = TAG + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 9); while (me.length < 12) me += '7'; store.set('id', me); }
+  if (!/^[a-z0-9]{8,16}$/.test(me) || me.indexOf(TAG)) { var gone = me; me = TAG + (Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 9); while (me.length < 12) me += '7'; store.set('id', me); }
   var now = function () { return clock() + (race && race.off !== undefined ? race.off : off || 0); };          // the room's own time
   var T = function () { return race ? now() - race.startAt : 0; };
   var time = function (ms) { var t = Math.floor(ms / 100); return Math.floor(t / 600) + ':' + ('0' + Math.floor(t / 10) % 60).slice(-2) + '.' + t % 10; };
@@ -83,10 +83,11 @@
     if (d.kept && d.kept !== me && man(d.kept)) { var k = man(d.kept), by = man(k.by); tip(k.lv ? (by ? by.n : k.n) + (k.by === k.id ? ' chose ' : ' set ' + (k.id === me ? 'you' : k.n) + ' to ') + LEVEL[k.lv].toLowerCase() : k.n + ' left science mode'); }
     mine = man(me); if (mine && mine.lv !== undefined && wish[me] === undefined && mine.lv !== KIT.level()) { if (mine.v) KIT.labTo(mine.lv); else if (mode !== 'race' || T() < 0) wanted(me, KIT.level()); }       // the flask and the tag are one thing
   }
+  function seen() { return SHOWS[world] && !race ? Waiting : view; }       // whichever picture is on the screen: the two events have a waiting place of their own (waiting.js)
   var KEY = 'key';       // under the boats: what the signs above them mean
   function tip(t) { tip.say = t; tip.till = performance.now() + 3200; }
   function tags(st) {
-    var box = $('tgtags'), line = $('tgtip'), on = st && world !== 'shoot' && (mode === 'lobby' || mode === 'race' && T() < 0) ? st.boats.filter(function (b) { return lvOf(b.id); }) : [], key = on.map(function (b) { return b.id; }).join(); box.hidden = !on.length;
+    var view = seen(), box = $('tgtags'), line = $('tgtip'), on = st && world !== 'shoot' && (mode === 'lobby' || mode === 'race' && T() < 0) ? st.boats.filter(function (b) { return lvOf(b.id); }) : [], key = on.map(function (b) { return b.id; }).join(); box.hidden = !on.length;
     if (tags.key !== key) { tags.key = key; box.textContent = ''; on.forEach(function (b) { var e = el('button'); e.type = 'button'; e.append(el('span')); e.onclick = function () { wanted(b.id, lvOf(b.id) % 3 + 1); if (b.id === me) KIT.labTo(wish[me]); }; box.append(e); }); }
     var bow = view.cy - view.S / 2, slim = view.lw < 92, foot = Math.round(view.cy + view.S / 2 + 40);
     on.forEach(function (b, i) {
@@ -198,13 +199,13 @@
   function say(big, small) { if (view) view.hush = view.t + 1.8; var c = $('tgcall'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
   function dot(lane, own) { var i = el('i', 'dot'); i.style.background = SHOWS[world] && !race ? Aerials.COLOURS[lane] : Above.vest(world, sky, lane, own); return i; }
   function sign(lv) { return el('i', 'lv lv' + lv); }       // the signs of a Canadian ski hill: green circle, blue square, black diamond
-  function dress() { var s = Above.skin(look(world), sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
+  function dress() { var s = !race && Waiting.skin(world) || Above.skin(look(world), sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
   function paint() {
     if (mode === 'off') return; KIT.lab(mode === 'lobby'); if (mode === 'air') { $('tglobby').hidden = $('tgwait').hidden = true; return; } dress(); var lobby = mode === 'lobby' || mode === 'joining' && !race, t = T();
     $('tglobby').hidden = !lobby; $('tgwait').hidden = mode !== 'wait' && mode !== 'full'; var gun = mode === 'race' && !!range && range.on; $('tgrange').hidden = !gun; $('tgask').hidden = mode !== 'race' || gun; $('tgdone').hidden = mode !== 'done'; $('tghud').hidden = mode !== 'race' && mode !== 'done'; $('tghead').hidden = !$('tghud').hidden;
     var n = $('tgnote'); n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.';
     if (lobby) {
-      var late = room.filter(function (p) { return p.id.indexOf(TAG) && now() - p.seen < 21000; }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' of 8 at the start'; list.textContent = '';
+      var late = room.filter(function (p) { return p.id.indexOf(TAG) && p.id !== gone && now() - p.seen < 21000; }).map(function (p) { return p.n; }), in_ = room.some(function (p) { return p.id === me; }), list = $('tgwho'); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : room.length === 1 ? 'You are the first one here' : room.length + ' of 8 at the start'; list.textContent = '';
       room.forEach(function (p, i) { var c = el('li', p.id === me ? 'mine' : ''); c.append(el('span', 'no', i + 1), dot(i, p.id === me), el('span', 'nm', p.n)); if (lvOf(p.id)) { var s = sign(lvOf(p.id)); s.setAttribute('role', 'img'); s.setAttribute('aria-label', LEVEL[lvOf(p.id)]); c.append(s); } list.append(c); }); if (in_ && room.length === 1) list.append(el('li', 'open', 'Waiting for the others\u2026'));
       root.querySelectorAll('[data-world]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.world === world); b.disabled = !in_ || !!SHOWS[b.dataset.world] && !!late.length || b.dataset.world === 'shoot' && room.some(function (p) { return p.id.indexOf(RULES + 't2'); }); }); var old = room.filter(function (p) { return p.id.indexOf(RULES); }).map(function (p) { return p.n; }); if (old.length && lost < 2) { n.hidden = false; n.textContent = old.join(' and ') + (old.length > 1 ? ' need' : ' needs') + ' to refresh the page to get the new race.'; } else if (late.length && lost < 2) { n.hidden = false; n.textContent = 'For aerials and diving, ' + late.join(' and ') + (late.length > 1 ? ' need' : ' needs') + ' to refresh the page.'; }
       var sm = $('tgsame'), plain = room.filter(function (p) { return p.lv === undefined; }).map(function (p) { return p.n; }), mixed = room.some(function (p) { return lvOf(p.id) !== lvOf(me); }); sm.hidden = world === 'shoot' || !!SHOWS[world]; sm.disabled = !in_ || !!plain.length; sm.setAttribute('aria-checked', same); sm.firstChild.textContent = plain.length && in_ ? 'Same questions: ' + plain.join(' and ') + (plain.length > 1 ? ' need' : ' needs') + ' to refresh' : same && mixed ? 'Same questions at each level' : 'Same questions for everyone';
@@ -229,14 +230,14 @@
 
   /* ---------- every frame ---------- */
   function loop(ms) {
-    if (mode === 'off' || mode === 'air') { open.on = false; return; } requestAnimationFrame(loop); var dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)), t = T(), m = race && race.me, st; last = ms;
+    if (mode === 'off' || mode === 'air') { open.on = false; Waiting.rest(); return; } requestAnimationFrame(loop); var dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)), t = T(), m = race && race.me, st; last = ms;
     if (race) {
       race.boats.forEach(function (b) { var d = pos(b, Math.min(t, LIMIT)); b.err *= Math.exp(-dt * K / 0.7); b.shown = b.own || duel() ? d : Math.max(b.shown, d + (Math.abs(b.err) < 0.05 ? 0 : b.err)); });
       if (mode === 'race') { if (t >= 0 && !question.first && bank.length) { question.first = true; if (t < 2000) say('Go', ''); question(); } var at = Pace.spot(m.plan, t); if (closed(t)) finish(); else if (t > LIMIT) timeUp();
         if (mode === 'race' && at.stand) { shoot(at, t); range.frame(dt * K); dials(); } else if (range && range.on) { range.on = false; if (mode === 'race' && !duel()) { calm = performance.now() + 350; away(m.plan.stops[range.stop]); if (ask && ask.open) question(ask); } paint(); size(); } }
       if (mode === 'done' && ms - (loop.p || 0) > 500) { loop.p = ms; paint(); }
     }
-    count(race ? t : 1e9); if (KIT.reduced && loop.st && view.cy) tags(loop.st); if (KIT.reduced && ms - drawn < 1000 && loop.m === mode) return; drawn = ms; loop.m = mode;
+    count(race ? t : 1e9); if (KIT.reduced && loop.st && seen().cy) tags(loop.st); if (KIT.reduced && ms - drawn < 1000 && loop.m === mode + world) return; drawn = ms; loop.m = mode + world;
     if (race) {
       var watch = null; if (mode === 'done') order(t).forEach(function (b) { if (!watch && t < b.F) watch = b; }); var aim = mode === 'race' || race.out || t < m.F + 5000 ? m.shown : watch ? watch.shown : race.metres + GLIDE; if (mode === 'race' || KIT.reduced) cam = aim; else cam += (aim - cam) * (1 - Math.exp(-dt * K * 1.5));
       var place = order(t), my = Math.min(race.metres, m.shown); st = { cam: cam, metres: race.metres, idle: t < 0, gates: Pace.WORLDS[race.world].gates, record: t > 0 ? Math.min(race.metres, Pace.line(race.world, t)) : null, recordName: WORDS[race.world].rec, boats: race.boats.filter(function (b) { return !b.left; }).map(function (b) {
@@ -250,6 +251,7 @@
       tally = { metres: 20, record: null, boats: st.boats.map(function (b) { return Object.assign({}, b, { d: Math.min(20, b.d) }); }) }; st.cam = 1000; st.metres = 3000; st.gates = [1000]; st.record = null;
       st.boats.forEach(function (b) { var f = race.boats.filter(function (o) { return o.id === b.id; })[0], sp = Pace.spot(f.plan, t); b.note = t < 0 ? '' : b.away ? 'away' : sp.d + ' of 20'; b.right = b.d; b.d = 1000; b.over = false; b.aiming = true; b.range = [f.plan.stops[sp.stop].shots.filter(function (q) { return q.t <= t; }).map(function (q) { return q.hit; })]; });
     }
+    st.y0 = size.y0; st.y1 = size.y1; st.still = KIT.reduced; st.tags = levels().length > 0; if (Waiting.frame(race ? '' : world, dt, st)) { loop.st = st; tags(st); return; }
     view.set(look(world), race ? race.lanes.length : Math.max(4, Math.min(8, Math.ceil(room.length / 2) * 2)), sky); view.resize(); if (size.H !== view.H || size.W !== view.W) { size.H = view.H; size.W = view.W; size(); } st.y0 = size.y0; st.y1 = size.y1; view.frame(dt, st); loop.st = st; tags(st); if (race) view.course(tally || st, 24, size.line, view.W - 48);
   }
   function count(t) { var c = $('tgcountdown'), s = Math.ceil(-t / 1000), txt = t >= 0 || s > 3 ? '' : String(s), g = $('tgready'), ready = t < 0; if (c.textContent !== txt) { c.textContent = txt; c.classList.remove('go'); void c.offsetWidth; if (txt) c.classList.add('go'); } if (g.hidden === ready) { g.hidden = !ready; $('tgbody').hidden = ready; } if (ready) { g.querySelector('b').textContent = 'Starts in ' + s; $('tghow').textContent = world === 'shoot' ? 'Set the wind, set the distance, then five shots. Then five more in a new wind. First to 20 targets wins.' : world === 'biathlon' ? 'Ski by answering, as before. Twice you stop to shoot: set the wind, set the distance, then five shots. Close shots send you off faster, and every miss is a 50 m penalty loop.' : 'A right answer is one push, then you glide. Three in a row is a surge.'; if (race.same && world !== 'shoot') $('tghow').textContent += levels().some(function (p) { return lvOf(p.id) !== lvOf(me); }) || levels().length && levels().length < crew.length ? ' Same questions at each level.' : ' Everyone gets the same questions.'; } }
@@ -267,7 +269,8 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && mode !== 'off') { awake(); pull(); } }); window.addEventListener('online', function () { if (mode !== 'off') pull(); }); window.addEventListener('resize', function () { if (mode !== 'off') size(); });
   if (window.ResizeObserver) new ResizeObserver(function () { if (mode !== 'off') size(); }).observe($('tgpanel'));
 
-  KIT.ready.then(function () { bank = KIT.bank(); var was = store.get('room', null);          // came back after a reload or a phone call: straight into the same lane
+  KIT.ready.then(function () { if (gone && KIT.player()) post({ room: 'leave', id: gone }).then(null, function () { /* it is dropped by itself after twenty seconds */ });        // a new version gives this phone a new id: sign its old self out, so that nobody is asked to refresh who just has
+    bank = KIT.bank(); var was = store.get('room', null);          // came back after a reload or a phone call: straight into the same lane
     if (!was || mode !== 'off' || !KIT.player()) return;
     if (was.air && clock() - was.air < 20 * 60000) { mode = 'joining'; open(); paint(); pull(); return; }        // the room knows where the event has got to
     if (was.race && Pace.WORLDS[was.race.world] && clock() + was.race.off - was.race.startAt < LIMIT && was.race.lanes.some(function (l) { return l.id === me; })) {
