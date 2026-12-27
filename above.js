@@ -142,7 +142,7 @@
   };
   A.surge = function (b, st) { return this.reduced || st.idle || b.push !== 2 || b.over ? 0 : smooth(clamp(b.since / 0.16, 0, 1)) * (b.since < 1.5 ? 1 : 1 - smooth(clamp((b.since - 1.5) / 1.4, 0, 1))); };
   A.arch = function (st) { var y = this.cy + this.lens(st.metres - st.cam) - this.S / 2; return lerp(y, Math.max(y, Math.min(this.cy + this.S / 2 + 14, this.y1 - 62)), smooth(this.home || 0)); };
-  A.colours = function (b) { var P = this.P; return { win: this.world === 'winter', main: b.own ? RED : VEST[mod(b.lane, 8)], body: P.body, shade: 'rgba(' + P.shadow + ',' + (P.ink === 'dark' ? 0.24 : 0.34) + ')', foam: rgba(P.sky[3], 0.7) }; };
+  A.colours = function (b) { var P = this.P; return { win: this.world === 'winter', main: b.main || (b.own ? RED : VEST[mod(b.lane, 8)]), body: P.body, shade: 'rgba(' + P.shadow + ',' + (P.ink === 'dark' ? 0.24 : 0.34) + ')', foam: rgba(P.sky[3], 0.7) }; };
 
   /* state: { cam, metres, boats: [{ id, lane, name, d, v (share of record pace), own, since (seconds from the last answer), push (1 stroke, 2 surge, -1 slip, 0 the gun), run, right, slowed (0 to 1), away, over, note }], record, recordName, y0, y1, idle } */
   A.frame = function (dt, st) {
