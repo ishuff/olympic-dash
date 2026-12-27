@@ -1,4 +1,4 @@
-/* Olympic Dash: the landscapes and athletes. Everything is drawn here in code; there are no image files.
+/* Olympics Dash: the landscapes and athletes. Everything is drawn here in code; there are no image files.
    Distant layers are painted once into wide tiles that repeat, then slid past at different speeds. */
 (function () {
   'use strict';

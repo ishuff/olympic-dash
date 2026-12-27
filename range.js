@@ -1,4 +1,4 @@
-/* Olympic Dash, biathlon: the shooting range. Three steps: set the wind, set the distance, then shoot. A gold marker shows what each dial says;
+/* Olympics Dash, biathlon: the shooting range. Three steps: set the wind, set the distance, then shoot. A gold marker shows what each dial says;
    line it up with the flag, then with the targets. After that the target drifts about in the sight and one tap fires. Holding your breath is a
    bonus: for a moment the sight is much steadier, then you breathe out and have to wait before you can hold it again. together.js is told only the
    time of a shot and how far off it was. */

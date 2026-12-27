@@ -1,4 +1,4 @@
-/* Olympic Dash, racing together: how a boat or a skier moves. No screen, no network: a position is worked out from answer times alone,
+/* Olympics Dash, racing together: how a boat or a skier moves. No screen, no network: a position is worked out from answer times alone,
    so every phone that knows the same answers puts everybody in the same place.
    A right answer is one push. Between pushes you glide, slowing all the time until you are nearly standing still. The third right answer
    in a row is a surge. A wrong answer takes half the speed you have left and ends the run.

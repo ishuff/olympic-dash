@@ -1,4 +1,4 @@
-/* Olympic Dash: the soundtrack. Two original pieces, played by the phone itself, note by note; there are no recordings.
+/* Olympics Dash: the soundtrack. Two original pieces, played by the phone itself, note by note; there are no recordings.
    Rowing: "Across the Lake", a slow rolling six-beat in D for piano and strings. Skiing: "First Light on the Mountain", a bright brass march in B flat.
    The band grows with a run of right answers; a surge brings everybody in. The button at the top left turns it off, and the phone remembers. */
 (function () {

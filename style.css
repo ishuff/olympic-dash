@@ -31,8 +31,10 @@ h1, h2, p { margin: 0; }
 #title { position: absolute; top: calc(var(--top) + clamp(12px, 2.4vh, 60px)); left: 0; right: 0; display: flex; flex-direction: column; text-align: center; color: #fff; text-shadow: 0 2px 18px rgba(15, 28, 60, .38); transition: opacity .4s; }
 #title h1 { font-weight: 400; line-height: .95; text-transform: uppercase; }
 #title h1 span { display: block; }
-#title h1 span:first-child { font-size: 21px; font-weight: 500; letter-spacing: .44em; margin-right: -.44em; }
-#title h1 span:last-child { font-size: clamp(62px, 20vw, 104px); letter-spacing: .13em; margin: 6px -.13em 0 0; }
+#title h1 .oly, #title h1 .cat { font-size: 21px; font-weight: 500; letter-spacing: .44em; margin-right: -.44em; }
+/* The category line above the title: closed, it takes no room; opened, the title glides down and it drops in. Any category can use it (category() in game.js). */
+#title h1 .cat { height: 0; opacity: 0; transform: translateY(-16px); white-space: nowrap; transition: height .45s cubic-bezier(.3, 1.45, .5, 1), transform .45s cubic-bezier(.3, 1.45, .5, 1), opacity .22s; } #title.has h1 .cat { height: 29px; opacity: 1; transform: none; }
+#title h1 .dash { font-size: clamp(62px, 20vw, 104px); letter-spacing: .13em; margin: 6px -.13em 0 0; }
 #title p { order: -1; font-size: 17px; font-weight: 500; margin-bottom: 14px; }
 #stage:not(.athome) #title { opacity: 0; pointer-events: none; }
 #callout { position: absolute; left: 0; right: 0; top: calc(var(--top) + 76px); text-align: center; color: #fff; font-size: 40px; font-weight: 600; text-shadow: 0 2px 14px rgba(10, 20, 45, .55); opacity: 0; pointer-events: none; }
@@ -126,6 +128,7 @@ a.primary { display: grid; place-items: center; text-decoration: none; }
 #toast { position: absolute; left: 50%; bottom: calc(var(--bot) + 22px); transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 12px 18px; font-size: 17px; color: #fff; background: #15243f; border-radius: 12px; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); overflow-wrap: anywhere; }
 
 @media (max-width: 374px) { #q { font-size: 20px; } #q.long { font-size: 18.5px; } .choice { font-size: 18px; } #panel { padding-left: 14px; padding-right: 14px; } }
-@media (max-height: 600px) { #gatep.brief { display: none; } #gaterooms { max-height: 32vh; } #title h1 span:last-child { font-size: 54px; } #title p { display: none; } .mode { min-height: 52px; } .mode small { display: none; } #q, #q.long { font-size: 19px; } .choice { min-height: 46px; } }
-@media (orientation: landscape) and (max-height: 500px) { #panel, .boardin { width: min(100%, 620px); } #title { top: 6px; } #title h1 span:first-child, #title p { display: none; } #title h1 span:last-child { font-size: 34px; } #modes { grid-template-columns: repeat(3, 1fr); } .mode .lead { display: none; } #choices { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 720px) { #title p { display: none; } }
+@media (max-height: 600px) { #gatep.brief { display: none; } #gaterooms { max-height: 32vh; } #title h1 .dash { font-size: 54px; transition: font-size .3s; } #title.has h1 .dash { font-size: 46px; } .mode { min-height: 52px; } .mode small { display: none; } #q, #q.long { font-size: 19px; } .choice { min-height: 46px; } }
+@media (orientation: landscape) and (max-height: 500px) { #panel, .boardin { width: min(100%, 620px); } #title { top: 6px; } #title h1 .oly, #title h1 .cat, #title p { display: none; } #title h1 .dash, #title.has h1 .dash { font-size: 34px; } #modes { grid-template-columns: repeat(3, 1fr); } .mode .lead { display: none; } #choices { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } #callout.go { animation: hold 1.8s both !important; } @keyframes hold { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } #fade { transition-duration: .2s !important; } }

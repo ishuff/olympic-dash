@@ -1,4 +1,4 @@
-/* Olympic Dash: the race, the scoring and the group standings. */
+/* Olympics Dash: the race, the scoring and the group standings. */
 (function () {
   'use strict';
 
@@ -64,8 +64,10 @@
   function seenKey() { return cur() === sci ? 'seensci' : 'seen'; }
   // Easy, medium or hard, in science only. The race asks for a level from 1 to 3; medium gives it, easy mostly a step down, hard a step up or more.
   function tune(lv) { var r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 || lv === 2 && r < 0.35 ? 2 : 1) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
+  // The line above the title: name a category and the title makes room for it, or '' to close it.
+  function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
   function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; if (b.hidden) $('labtip').hidden = true; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Science mode, ' + SCIENCE[lab] : 'Science mode, off'); b.setAttribute('data-level', cur() === sci ? lab : 0);
-    var y = [13.7, 16.7, 13.7, 10.7][lab], e = (y - 8.2) * 0.5258; b.querySelector('.mix').setAttribute('d', 'M' + (9.8 - e) + ' ' + y + 'H' + (14.2 + e) + 'L19.3 17.9a2.2 2.2 0 0 1-1.95 3.3H6.65A2.2 2.2 0 0 1 4.7 17.9z'); Scene.lab = cur() === sci; }
+    var y = [13.7, 16.7, 13.7, 10.7][lab], e = (y - 8.2) * 0.5258; b.querySelector('.mix').setAttribute('d', 'M' + (9.8 - e) + ' ' + y + 'H' + (14.2 + e) + 'L19.3 17.9a2.2 2.2 0 0 1-1.95 3.3H6.65A2.2 2.2 0 0 1 4.7 17.9z'); Scene.lab = cur() === sci; category(Scene.lab ? 'Science' : ''); }
   function more(d, bank) {
     var by = {}; bank.forEach(function (q) { by[q.id] = q; });
     (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
@@ -291,7 +293,7 @@
     var c = $('gatecode'), code = kind === 'join'; c.value = kind === 'name' ? roomName(boards) : ''; c.maxLength = code ? 300 : 14; c.setAttribute('autocapitalize', code ? 'characters' : 'words'); $('gatego').textContent = code ? 'Join' : kind === 'new' ? 'Make the group' : 'Save'; say(code ? 'Group link or code' : 'Group name'); $('gatenum').lastElementChild.textContent = (group.slice(0, 5) + ' ' + group.slice(5)).toUpperCase(); $('gateshare').hidden = !ready_; $('gatefriend').hidden = kind !== 'invite'; $('gateplay').textContent = kind === 'made' ? 'Start playing' : 'Back';
     show('gate'); layout(true);
   }
-  function invite() { var n = roomName(boards); return 'Olympic Dash: a trivia race. This link opens our private group' + (n ? ', ' + n : '') + '.'; }
+  function invite() { var n = roomName(boards); return 'Olympics Dash: a trivia race. This link opens our private group' + (n ? ', ' + n : '') + '.'; }
   function link() { return location.origin + location.pathname + (group ? '#' + group : ''); }
   function say(t) { $('gatesay').textContent = t; }        // beside the box, where nothing is covered
   function join() {
@@ -303,9 +305,9 @@
     call(made ? { make: true, name: n } : { rename: n }).then(function (d) { if (!d || !d.ok) throw d; $('gatecode').blur(); if (made) store.set('room', null); gate(made ? 'made' : 'rooms'); }).catch(function (d) { b.textContent = t; say(d && d.error === 'no more rooms' ? 'No new groups just now. Try again in an hour.' : 'No connection just now. Try again.'); }).then(function () { b.disabled = false; });
   }
   // The phone's own share menu: text, email, whatever it offers. Where there is none, the link is copied.
-  function send(text, url) { if (navigator.share) navigator.share({ title: 'Olympic Dash', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(text + ' ' + url, url); }); else copy(text + ' ' + url, url); }
+  function send(text, url) { if (navigator.share) navigator.share({ title: 'Olympics Dash', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(text + ' ' + url, url); }); else copy(text + ' ' + url, url); }
   function share() {
-    var url = link(), s = race && race.done ? 'I went ' + Math.round(race.score) + ' m in Olympic Dash (' + MODE[race.mode] + '). Can you beat me?' : 'Olympic Dash: seven questions, one race. Come and play.';
+    var url = link(), s = race && race.done ? 'I went ' + Math.round(race.score) + ' m in Olympics Dash (' + MODE[race.mode] + '). Can you beat me?' : 'Olympics Dash: seven questions, one race. Come and play.';
     send(s, url);
   }
   function copy(text, url) {
@@ -329,7 +331,8 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
   // Tap for the next level, hold to turn it off. A small tip beside the flask says so for a few seconds.
-  function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); t.hidden = false; clearTimeout(labTip.t); labTip.t = setTimeout(function () { t.hidden = true; }, ms || 3200); }
+  function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); var h = $('title'), home = stage.classList.contains('athome');   // on the start screen it waits below the title, which is moving
+    t.style.right = home ? '14px' : ''; t.style.top = home ? Math.max(104, h.offsetTop + h.offsetHeight - $('cat').offsetHeight + 29) + 'px' : ''; t.hidden = false; clearTimeout(labTip.t); labTip.t = setTimeout(function () { t.hidden = true; }, ms || 3200); }
   function labSet(v) { lab = v; store.set('lab', lab); labShow(); labTip(); }
   (function (b) {
     var timer = 0, held = false, stop = function () { clearTimeout(timer); };
@@ -340,7 +343,7 @@
     b.onkeydown = function (e) { if (e.key === 'Escape' && lab) labSet(0); };
     b.onclick = function () { stop(); if (held) { held = false; return; } labSet(lab % 3 + 1); };
   })($('lab'));
-  $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympic Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
+  $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympics Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
   window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
   if (window.ResizeObserver) new ResizeObserver(function () { layout(); }).observe($('panel'));

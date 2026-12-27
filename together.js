@@ -1,4 +1,4 @@
-/* Olympic Dash, racing together: one waiting room, one start, everybody on the same water. A right answer is one push; then you glide.
+/* Olympics Dash, racing together: one waiting room, one start, everybody on the same water. A right answer is one push; then you glide.
    A phone sends only the times of its answers; each phone works out every boat from them (pace.js) and draws it from above (above.js). */
 (function () {
   'use strict';

@@ -1,4 +1,4 @@
-/* Olympic Dash, racing together: the same lake and the same snow as the start screen, with the camera risen straight up.
+/* Olympics Dash, racing together: the same lake and the same snow as the start screen, with the camera risen straight up.
    Colours come from Scene.SKIES and the trees, pines and peaks from art.js, so the two views stay one place at one hour.
    Near your boat the picture is true to scale; farther off, rivals, lines and the finish are drawn closer than they are (never out
    of order), so everybody stays in the picture. The metres beside each name are the true gap. */
