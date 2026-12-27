@@ -75,6 +75,8 @@
     var snow = world === 'winter', self = this;
     if (kind === 1) this.hiss(t, 0.75, 0.10, 'bandpass', snow ? 3200 : 1300, snow ? 1500 : 420, 0.35, 0.09);
     if (kind === 2) { [0, 0.2, 0.4].forEach(function (d, i) { self.hiss(t + d, 0.6, 0.10 + i * 0.03, 'bandpass', snow ? 3400 : 1500, snow ? 1500 : 450, 0.4, 0.06); }); this.hiss(t + 0.3, 2.6, 0.12, 'highpass', 4200, 6500, 0.8, 0.35); (snow ? [70, 74, 77, 82] : [69, 74, 78, 81]).forEach(function (n, i) { self.piano(n, t + 0.08 * i, 0.6, 0.12, 0.3 - i * 0.2); }); }
+    if (kind === 6) { this.hiss(t, 0.45, 0.10, 'bandpass', 900, 2600, 0.2, 0.25); return; }        // breathing in, then out
+    if (kind === 7) { this.hiss(t, 0.80, 0.09, 'bandpass', 1900, 500, 0.2, 0.08); return; }
     if (kind > 3) { this.hiss(t, 0.20, 0.34, 'highpass', 1800, 700, 0.5, 0.002); this.drum(t, 0.42, 150); if (kind === 4) [88, 95].forEach(function (n) { self.piano(n, t + 0.16, 0.30, 0.13, 0.1); }); else this.hiss(t + 0.17, 0.22, 0.10, 'lowpass', 500, 160, 0.15, 0.01); }        // a shot; then the plate rings, or the bank takes it
     if (kind === -1) { this.drum(t, 0.34, 74); this.hiss(t, 0.4, 0.07, 'lowpass', 900, 200, 0.2, 0.02); }
   };
@@ -117,7 +119,7 @@
     if (g.n !== seen) { if (g.n > seen) band.move(g.kind, g.world, t + 0.02); seen = g.n; } if (next < t) next = t + 0.05; while (next < t + 0.55) next += band.bar(g.world, bar++, next, g.e);
   }
   function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
-  window.__music = { Band: Band, now: now, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
+  window.__music = { Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
   if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);
