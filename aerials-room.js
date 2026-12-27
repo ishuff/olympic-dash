@@ -5,7 +5,8 @@
    nor the answer have left after it was received, so each one gives an earliest and a latest for the difference between the two clocks. All of them together
    leave a narrow gap, and the middle of it is taken. A held answer is as good as a quick one. Once the show is on, a better figure is eased in, never jumped to.
 
-   The calls. While somebody is jumping a phone asks one question that is held until the landing is known, then one that is held until a replay can no longer be asked for. */
+   The calls. While somebody is jumping a phone asks one question that is held until the landing is known, then one that is held until a replay can no longer be asked for.
+   While the standings are up it asks for the start of the next round, held in the same way. */
 (function (root) {
   'use strict';
   function Room(R) {                                  // R: the rules of the sport
@@ -37,16 +38,16 @@
   };
   W.take = function (d) {
     var ev = this.ev; if (d.out) { this.close(); if (this.o.out) this.o.out(d); return; } ev.veil = d.veil; ev.wait = d.wait;
-    d.go.forEach(function (g, k) { ev.go[k] = g[0]; ev.right[k] = g[1]; Object.keys(d.tap[k]).forEach(function (id) { ev.tap[k][id] = d.tap[k][id][0]; ev.at[k][id] = d.tap[k][id][1]; }); Object.keys(d.ask[k]).forEach(function (id) { ev.again[k][id] = d.ask[k][id]; }); });
+    d.go.forEach(function (g, k) { if (d.next && d.next[k]) ev.next[k] = d.next[k]; ev.go[k] = g[0]; ev.right[k] = g[1]; Object.keys(d.tap[k]).forEach(function (id) { ev.tap[k][id] = d.tap[k][id][0]; ev.at[k][id] = d.tap[k][id][1]; }); Object.keys(d.ask[k]).forEach(function (id) { ev.again[k][id] = d.ask[k][id]; }); });
     var me = this.o.me; if (!this.telling) ev.tap.forEach(function (T, k) { if (T[me] !== undefined && ev.at[k][me] === undefined) this.tell({ r: k, tap: T[me] }); }, this);        // the scoreboard answers again, and does not have their landing: once more
     if (!this.first++ && this.o.ready) this.o.ready(this);
   };
   // something that must arrive: said again if no answer comes soon, without waiting for the first to fail
-  W.tell = function (body) { var self = this, done = false, n = 0, tap = body.tap !== undefined; if (tap) this.telling = true; (function go() { if (done || self.off_ || n >= 6) { if (tap) self.telling = false; return; } n++; self.post(body).then(function () { done = true; }, function () { /* the next copy is on its way */ }); setTimeout(go, n === 1 && body.tap !== undefined ? SOON : HEDGE * (n < 3 ? 1 : 2)); })(); };        // a landing has only as long as the snow hides it, so its second copy goes at once
+  W.tell = function (body) { var self = this, done = false, n = 0, tap = body.tap !== undefined; if (tap) this.telling = true; (function go() { if (done || self.off_ || n >= 6) { if (tap) self.telling = false; return; } n++; self.post(body).then(function () { done = true; }, function () { /* the next copy is on its way */ }); setTimeout(go, n === 1 && (tap || body.ask) ? SOON : HEDGE * (n < 3 ? 1 : 2)); })(); };        // a landing has only as long as the snow hides it, and a request for a replay only until the turn is over, so their second copy goes at once
   W.hold = function (body, till) { var self = this, t = this.now(); this.holding = true; this.post(Object.assign(body, { till: Math.round(till) }), Math.max(0, till - t)).then(function () { self.holding = false; self.step(); }, function () { setTimeout(function () { self.holding = false; }, 600); }); };
 
   // what this phone's person did
-  W.send = function (kind, r, v) { if (kind === 'sofar') this.mine[r] = [v, 0]; if (kind === 'right') { this.mine[r] = [v, 1]; this.step(); } if (kind === 'tap') this.tell({ r: r, tap: v }); if (kind === 'again') this.tell({ r: r, ask: v }); };
+  W.send = function (kind, r, v) { if (kind === 'sofar') this.mine[r] = [v, 0]; if (kind === 'right') { this.mine[r] = [v, 1]; this.step(); } if (kind === 'tap') this.tell({ r: r, tap: v }); if (kind === 'again') this.tell({ r: r, ask: v }); if (kind === 'next') this.tell({ r: r, next: 1 }); };
 
   W.step = function () {
     if (this.off_) return; if (this.o.hidden && this.o.hidden()) { this.slept = true; return; } if (this.slept) { this.slept = false; this.post({ r: 0 }).catch(function () { /* the next call will tell */ }); } var self = this, ev = this.ev, me = this.o.me, c = this.clock();
@@ -57,6 +58,7 @@
       if (c - this.beat > BEAT) this.post({ r: r, right: m[0] }).catch(function () { self.beat -= BEAT - 2000; }); return;
     }
     if (w.phase === 'medals') { if (!this.ended && !this.busy) { this.busy = true; this.post({ r: r, sum: R.table(ev, r, R.ids(ev)).map(function (x) { return [x.p.id, x.total]; }) }).then(function () { self.ended = true; self.close(); }, function () { setTimeout(function () { self.busy = false; }, 1500); }); } return; }
+    if (w.phase === 'table') { if (this.shown !== r) { this.shown = r; this.post({ r: r }).catch(function () { /* the held call will tell */ }); } if (!ev.next[r]) this.hold({ r: r, w: ['next'] }, t + HOLD); return; }        // until somebody starts the next round
     if (w.phase !== 'gather' && w.phase !== 'jump') return;
     for (k = 0; k < w.show.slots.length; k++) {
       var q = w.show.slots[k], id = q.p.id, T = ev.go[r] + q.from * 1000, snow = T + q.aim * 1000, seen = T + q.shown * 1000, end = T + q.askBy * 1000;

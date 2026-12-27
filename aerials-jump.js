@@ -252,14 +252,15 @@
   function moments(j) {
     var g = j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, air = b - a, turns = 0, most = null, T = k.turns || [], lost = j.told && j.err < 0 ? b : b + LATE;
     var when = function (p) { return a + j.turned[Math.round(clamp(p, 0, 1) * 400)] / j.air * air; }; T.forEach(function (q) { turns += q[2]; if (!most || q[2] / (q[1] - q[0]) >= most[2] / (most[1] - most[0])) most = q; });
-    if (T.length) { var f = Math.max(a + 0.1, when(T[0][0])), e = when(T[T.length - 1][1]); L.push({ what: 'twist', from: f, to: e, rate: 0.8, mid: clamp((when((most[0] + most[1]) / 2) - f) / (e - f), 0, 1), weight: 1 + turns * 0.8 }); }
-    else L.push({ what: 'shape', from: a + air * 0.12, to: a + air * 0.62, rate: 0.8, mid: 0.5, weight: k.flips ? 1.6 : 1.5 });
-    L.push({ what: 'whole', from: a - 0.35, to: b + 0.25, rate: 0.95, mid: 0.5, weight: 1.2 + Math.max(0, j.high - 6.5) * 0.45 });
-    if (g === 5) L.push({ what: 'tumble', from: lost - 0.45, to: lost + 1.35, rate: 0.62, mid: 0.45, weight: 9 }, { what: 'sit', from: b + j.rest * 0.80, to: b + j.rest * 0.80 + 2.1, rate: 0.9, mid: 0.4, weight: 8 });
-    else L.push({ what: g === 4 ? 'hand' : 'snow', from: b - 0.35, to: b + 1.0, rate: g === 4 ? 0.55 : 0.62, mid: 0.45, weight: [3.2, 1.2, 1.7, 4, 6][g] });
+    if (T.length) { var f = Math.max(a + 0.1, when(T[0][0])), e = when(T[T.length - 1][1]); L.push({ what: 'twist', view: 'beside', from: f, to: e, rate: 0.8, mid: clamp((when((most[0] + most[1]) / 2) - f) / (e - f), 0, 1), weight: 1 + turns * 0.8 }); }
+    else L.push({ what: 'shape', view: 'beside', from: a + air * 0.12, to: a + air * 0.62, rate: 0.8, mid: 0.5, weight: k.flips ? 1.6 : 1.5 });
+    var top = j.show(j.wait + j.runs + j.apex); L.push({ what: 'leave', view: 'ramp', from: a - 0.65, to: a + 0.85, rate: 0.75, mid: 0.45, weight: 1.5 }, { what: 'fall', view: 'down', from: top - 0.2, to: b - 0.05, rate: 0.95, mid: 0.6, weight: 1.4 });
+    L.push({ what: 'whole', view: 'far', from: a - 0.35, to: b + 0.25, rate: 0.95, mid: 0.5, weight: 1.2 + Math.max(0, j.high - 6.5) * 0.45 });
+    if (g === 5) L.push({ what: 'tumble', view: 'snow', from: lost - 0.45, to: lost + 1.35, rate: 0.62, mid: 0.45, weight: 9 }, { what: 'sit', view: 'snow', from: b + j.rest * 0.80, to: b + j.rest * 0.80 + 2.1, rate: 0.9, mid: 0.4, weight: 8 });
+    else L.push({ what: g === 4 ? 'hand' : 'snow', view: 'snow', from: b - 0.35, to: b + 1.0, rate: g === 4 ? 0.55 : 0.62, mid: 0.45, weight: [3.2, 1.2, 1.7, 4, 6][g] });
     L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
   }
   function still(x, y, pose, psi) { var N = joints(pose), phi = -pose.lean * D, o = turn(phi, N.sole); return { x: x - o[0] * B, y: y - o[1] * B, phi: phi, psi: psi * D, tilt: 0, pose: pose, J: N, ground: at(DOWN, 'x', x), phase: 'out', v: 0 }; }       // somebody just standing there
-  root.AerialJump = { TIERS: TIERS, SOON: SOON, QUIET: QUIET, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
+  root.AerialJump = { TIERS: TIERS, seen: 'snow', SOON: SOON, QUIET: QUIET, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialJump;

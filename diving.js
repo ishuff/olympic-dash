@@ -32,8 +32,9 @@
     x.globalAlpha = 1; if (V.reduced) return; x.fillStyle = '#fffaf0'; for (i = 0; i < 34; i++) { var life = 0.6 + hash(i + 700) * 0.7, a = v - hash(i + 730) * 0.3; if (a < 0 || a > life) continue; x.globalAlpha = Math.min(1, (1 - a / life) * 1.6) * 0.9; x.beginPath(); x.arc(at[0] + (hash(i + 760) * 2 - 1) * (0.6 + 1.6 * a) * s, at[1] - (0.4 + (2.6 + 3.4 * hash(i + 790)) * a - 4.4 * a * a) * s, Math.max(0.8, 0.035 * s * (0.6 + hash(i + 820))), 0, 7); x.fill(); } x.globalAlpha = 1;
   }
   Aerials.SPORTS.diving = {
-    name: 'Diving', look: 'diving', rules: rules, room: window.AerialRoom ? AerialRoom.For(rules) : null, jump: D, venue: DiveVenue, sounds: SOUNDS,
+    name: 'Diving', look: 'diving', rules: rules, room: window.AerialRoom ? AerialRoom.For(rules) : null, jump: D, venue: DiveVenue, sounds: SOUNDS, everyone: true,        // everyone: at the medals the rest of the group is there too, sitting on the edge of the pool
+   
     second: 'water', back: 0.35, hide: hide, say: function (j, g) { return g === 5 ? j.says() : D.GRADES[g].say; },
-    more: 'The more you get right, the harder your dive.', last: 'The leader dives last.', tap: 'Tap when your hands point to the water.', yours: 'Your dive', again: 'Tap a mark to watch that dive again.'
+    more: 'The more you get right, the higher you dive.', last: 'The leader dives last.', tap: 'Tap when your hands point to the water.', yours: 'Your dive', again: 'Tap a mark to watch that dive again.'
   };
 })();

@@ -16,7 +16,7 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Half your speed gone';
 
-  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't25', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
+  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't26', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
 
   // the events that are not races: when their questions are from, and where people are while one is on
   var SHOWS = { aerials: { season: 'W', name: 'Aerials', at: 'hill' }, diving: { season: 'S', name: 'Diving', at: 'pool' } };
@@ -65,7 +65,7 @@
     world = d.world; same = !!d.same; sky = (d.phase === 'race' ? d.id : d.id + 1) % 3;                        // the same sky on every phone, from the waiting room to the finish
     if (d.wait) { mode = 'wait'; overAt = 0; }
     if (mode === 'wait') {                                                                    // give the finishers a moment with their podium, then go in
-      room = d.players; var over = d.phase === 'lobby' || d.players.every(function (p) { return p.done || d.now - p.seen > AWAY; }) || d.now > d.startAt + (SHOWS[d.world] ? 20 * 60000 : LIMIT);
+      room = d.players; var over = d.phase === 'lobby' || d.players.every(function (p) { return p.done || d.now - p.seen > AWAY; }) || d.now > d.startAt + (SHOWS[d.world] ? 40 * 60000 : LIMIT);
       if (!over) overAt = 0; else if (!overAt) overAt = clock(); if (over && (d.phase === 'lobby' || clock() - overAt > 6000)) mode = 'joining'; paint(); return;
     }
     if (d.out) { mode = 'joining'; return; }
@@ -272,7 +272,7 @@
   KIT.ready.then(function () { if (gone && KIT.player()) post({ room: 'leave', id: gone }).then(null, function () { /* it is dropped by itself after twenty seconds */ });        // a new version gives this phone a new id: sign its old self out, so that nobody is asked to refresh who just has
     bank = KIT.bank(); var was = store.get('room', null);          // came back after a reload or a phone call: straight into the same lane
     if (!was || mode !== 'off' || !KIT.player()) return;
-    if (was.air && clock() - was.air < 20 * 60000) { mode = 'joining'; open(); paint(); pull(); return; }        // the room knows where the event has got to
+    if (was.air && clock() - was.air < 40 * 60000) { mode = 'joining'; open(); paint(); pull(); return; }        // the room knows where the event has got to
     if (was.race && Pace.WORLDS[was.race.world] && clock() + was.race.off - was.race.startAt < LIMIT && was.race.lanes.some(function (l) { return l.id === me; })) {
       open(); race = was.race; setup(); mode = race.done ? 'done' : 'race'; if (race.done) race.me.in = true; question.first = T() >= 0; var q = bank.filter(function (x) { return x.id === was.race.q; })[0];
       if (mode === 'race' && T() >= 0) question(q ? { q: q, wind: false } : null); paint(); pull();

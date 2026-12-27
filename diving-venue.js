@@ -37,7 +37,7 @@
   V.level = function (s, f) { return (f + (this.wide ? 0.11 : 0) - 0.5) * this.H / s; };      // the height to look at so that the water meets the diver a share f of the way down
   var OPEN = 0.72;                                   // the opening picture: as far left as holds the whole stair, with the diver still near the middle
   function ease(t) { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); }
-  function pane(v) { if (v.H < 300) return { w: v.W, h: v.H, up: v.H / 2, down: v.H / 2 }; var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
+  function pane(v) { if (v.W < 300) return { w: v.W, h: v.H, up: v.H / 2, down: v.H / 2, small: true }; var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
   V.VIEWS = {
     // the picture everybody dives in: one place to stand, the same for every diver and from the first breath to the water, so that two heights can be compared by eye.
     // It holds the highest anybody can go (A.CEIL) under the two buttons, and the water just above the words, three quarters of the way down: everything between is for the dive
@@ -50,14 +50,19 @@
     high: { say: 'Beside the platform', look: function (v) { return v.home; }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 3.2)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: v.wide ? 1.6 : 1.05, y: top - p.up / s, s: s }; } },
     board: { say: 'Face on to the board', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 4.6)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: 0, y: top - p.up / s, s: s }; } },
     front: { say: 'The line down', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), s = Math.min(p.w / 9.6, p.h / 17.5) * (1 + 0.04 * smooth((t - (j ? j.aim : 0) + 0.8) / 2)); return { x: 0, y: -4.0 + p.down / s, s: s }; } },
-    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j) { var p = pane(v), s = Math.min(p.w / 6.2, p.h / 8.8) * (1 + 0.04 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + 0.15 : 2.2, y: -3.9 + p.down / s, s: s }; } },
+    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j, m) { var p = pane(v), s = Math.min(p.w / 6.2, p.h / 8.8) * (1 + 0.04 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + (m ? 0.15 : v.wide ? 0.5 : 1.25) : 2.2, y: -3.9 + p.down / s, s: s }; } },      // live (no m), a step to the right of them: they come up clear of the small print
     above: { say: 'Overhead', look: function () { return ABOVE; }, eye: function (v, t, j, m) { var p = pane(v), off = m && m.what === 'leave', s = Math.min(p.w / (off ? 9.5 : 12.5), p.h / (off ? 12 : 16)) * (1 + 0.05 * smooth((t - (m ? m.from : 0)) / 4)); return { x: off ? 1.1 : (j ? j.x1 : 2.3) - 0.2, y: (p.down - p.up) / 2 / s, s: s }; } }
   };
   V.shot = function (t, name, none) { var q = this.VIEWS[name || 'live'], j = none ? null : this.jump; this.pr = q.look(this); return q.eye(this, this.reduced ? (j ? j.lift : 0) : t, j); };      // asked for less motion, the camera does not move at all
   V.at3 = function (x, y, z) { var p = this.pr, k = p.near ? 1 / (1 - y / p.near) : 1, e = this.eye; return [this.W / 2 + ((x * p.r[0] + y * p.r[1] + z * p.r[2]) - e.x) * e.s * k, this.H / 2 - ((x * p.u[0] + y * p.u[1] + z * p.u[2]) - e.y) * e.s * k]; };
 
   /* ---------- for the shared event: where to stand for a moment worth seeing again, and for the pool with nobody in it ---------- */
-  V.plate = function (m, u) { var q = this.VIEWS[m.view], e; this.pr = q.look(this); e = q.eye(this, this.reduced ? m.from : lerp(m.from, m.to, u || 0), this.jump, m); return { view: m.view, x: e.x, y: e.y, s: e.s }; };
+  // in the small print beside the number the five places are the same, but nearer, and the picture goes with the diver: there is no room there for empty sky
+  V.near = function (e, m, u) {
+    var j = this.jump, p = pane(this), t = lerp(m.from, m.to, u) - j.lift, y; if (m.view === 'above') { e.s = Math.min(p.w, p.h) / (m.what === 'leave' ? 7.5 : 8.5); if (m.what !== 'leave') e.x = j.x1; else e.x = 1.6; return; } if (m.view === 'far') return;
+    e.s = p.h / (m.view === 'water' ? 6.6 : 7.6); y = t <= 0 ? TOP + 1.1 : j.com(Math.min(j.time(t + j.lift) - j.lift, j.air))[1]; e.y = Math.max(m.view === 'water' ? 0.6 : 1.9, y - 0.5); if (m.view === 'high' || m.view === 'water') e.x = t <= 0 ? 0.6 : j.com(Math.min(j.time(t + j.lift) - j.lift, j.air))[0] - 0.2;
+  };
+  V.plate = function (m, u) { var q = this.VIEWS[m.view], e; this.pr = q.look(this); e = q.eye(this, this.reduced ? m.from : lerp(m.from, m.to, u || 0), this.jump, m); if (pane(this).small) this.near(e, m, u || 0); return { view: m.view, x: e.x, y: e.y, s: e.s }; };
   V.empty = function (what, u) { if (what === 'arrive') { var L = this.VIEWS.live.eye(this), w = this.PX * 0.62, q = ease(u); return { view: 'live', x: lerp(3.0, L.x, q), y: lerp(this.level(w, EDGE), L.y, q), s: w * Math.pow(L.s / w, q) }; } var far = this.PX * 0.62, s = this.PX * 1.02, k = what === 'arrive' ? ease(u) : what === 'end' ? 1 : 0; s = far * Math.pow(s / far, k); return { view: 'live', x: lerp(3.0 + (what === 'dawn' ? u * 0.4 : 0), OPEN, k), y: this.level(s, what === 'end' ? u || EDGE : EDGE), s: s }; };
 
   /* ---------- one frame ----------

@@ -40,6 +40,7 @@
 @media (orientation: landscape) and (max-height: 500px) {      /* words to the two sides, so that the middle stays for the jump and the judges */
   .aerials header { width: calc(100% - 40px); } .aerials .words { width: 100%; padding: 0 28px calc(var(--bot) + 18px); } .aerials .words.list, .aerials .words:not(.score) { width: 100%; }
   .aerials .words.score::before { top: -500px; background: linear-gradient(90deg, rgba(24, 35, 80, .86), rgba(24, 35, 80, .70) 40%, rgba(24, 35, 80, 0) 46%, rgba(24, 35, 80, 0) 56%, rgba(24, 35, 80, .70) 60%, rgba(24, 35, 80, .86)); } .aerials .now { min-width: 190px; } .aerials .again { right: 24px; }
+  .aerials .tally { z-index: 2; } .aerials .print { z-index: 2; top: calc(var(--top) + 50px); right: 24px; width: 158px; padding: 5px 5px 0; } .aerials .print canvas { width: 148px; height: 104px; } .aerials .print figcaption { min-height: 34px; font-size: 14px; line-height: 1.1; padding: 2px 3px 3px; }        /* above the standings, not over them */
   .aerials .mat { border-top-width: 46px; border-bottom-width: 54px; } .aerials .ask { padding-top: 48px; } .aerials .ask .opts { grid-template-columns: 1fr 1fr; } .aerials .sheet { top: 52px; right: 0; left: auto; width: 39%; max-height: none; }
 }
 @media (max-height: 640px) { .aerials h1 { font-size: 29px; } .aerials .score strong { font-size: 48px; } }
@@ -48,3 +49,9 @@
 /* inside the game: over the waiting room, under its own question about leaving. */
 #tg .aerials { z-index: 1; }
 .aerials .dot.own { box-shadow: 0 0 0 2px rgba(24, 35, 80, .9), 0 0 0 3.5px #fff; } .aerials .sheet .dot.own { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px #15243f; } .aerials .words .yours { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: #fff; } .aerials .yours .dot { width: 15px; height: 15px; margin-left: 4px; }
+/* the round again, above the standings: whose jump, and what of it; and the way on, which comes when everybody has had a first look */
+.aerials .reel { position: absolute; left: 0; right: 0; top: calc(var(--top) + 48px); margin: auto; width: min(100% - 28px, 560px); display: flex; align-items: center; gap: 8px; font-size: 16px; color: #fff; text-shadow: 0 1px 8px rgba(10, 20, 45, .6); z-index: 4; pointer-events: none; } .aerials .reel[hidden] { display: none; } .aerials .reel b { font-weight: 500; } .aerials .reel span { opacity: .92; } .aerials.alone .reel { visibility: hidden; }
+.aerials .sheet .next { position: sticky; bottom: 0; opacity: 0; transition: opacity .6s; box-shadow: 0 10px 0 7px var(--paper); } .aerials .sheet .next.up { opacity: 1; } .aerials .sheet .next:disabled { background: #15243f; color: #fff; }
+@media (orientation: landscape) and (max-height: 500px) { .aerials .reel { width: calc(100% - 40px); } }
+.aerials.stay .tick { font-size: min(150px, 24vh, calc(var(--free) * .55)); top: calc(var(--free) * .5 - min(75px, 12vh, var(--free) * .275) + 14px); }
+@media (max-height: 700px) and (orientation: portrait) { .aerials.stay.many .sheet p { display: none; } .aerials.stay.many .sheet li { min-height: 32px; padding-top: 0; padding-bottom: 0; } .aerials.stay.many .marks button { margin: -6px 0; } .aerials.stay.many .sheet .next { margin-top: 8px; } }
