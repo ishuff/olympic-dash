@@ -184,6 +184,13 @@
     if (t > 0.3) y = lerp(y, 0.0, smooth((t - 0.3) / 0.2)); var star = this.shape(5, late ? 1 : -1);
     return t < 1.2 ? { c: [this.x1 + vx * Math.min(t, 0.3), y + bob, 0], phi: phi, psi: psi, tilt: 0, pose: star, floats: t > T0 } : { c: [this.x1 + 0.35, y + bob - 1.25 * dn * (1 - up), 0], phi: phi, psi: psi, tilt: 0, pose: star, floats: up === 0 && dn < 0.4 };
   };
+  // The live entry: they go in as everybody saw, and stay under until the water has answered. A flop, and only a flop, the water throws back up at once, flat as a plate
+  J.live = function (gone, out) {
+    var self = this, h = this.heard, g = this.told || !this.quiet ? this.grade() : 1, t = out < 0 ? -1 : g === 5 && h > 0.1 ? out - h : out, o, f = FLAT + 0.02;
+    function under() { var was = self.shut, o; self.shut = true; o = self.at(self.touch + Math.min(gone, 1.9)); self.shut = was; o.cap = null; return o; }        // the cap stays out of it until then: it would tell
+    if (t < 0 || g < 5 && out < 2.05) return under(); this.heard = 0; o = this.at(this.touch + (g < 5 ? out : lerp(t + f, out, smooth((t - 1.2) / 0.6)))); this.heard = h;
+    if (g === 5 && t < 0.2) { t = 0.95 * (1 - smooth(t / 0.18)); o.y -= t; o.com = [o.com[0], o.com[1] - t]; o.cap = null; } return o;
+  };
   J.after = function (t) {
     var g = this.grade(), flop = g === 5 && !(this.quiet && !this.told), q, o, T0 = FLAT; if (this.quiet && !this.told) g = grade(QUIET);
     if (t > (flop ? 2.0 : 2.05)) o = this.float(t, g); else { q = this.body(this.air + t); o = this.hang(q.c, q.phi, q.psi, q.tilt, q.pose); o.phase = 'out'; o.floats = flop && !!q.floats; o.grade = g; }
@@ -195,20 +202,22 @@
   };
   J.up = function () { return [this.x1 + 0.65, 0]; };   // where they come up
 
-  /* ---------- the water: every drop is thrown once and then falls, every ring is a time, a place and a strength ---------- */
-  J.flakes = function () {
-    if (this.wet) return this.wet; var g = this.told || !this.quiet && !this.shut ? this.grade() : 1, r = rng(this.seed * 7919 + 13), L = this.wet = [], R = this.ripples = [], S = this.sheets = [], T = this.touch, i, x = this.x1 + 0.03, self = this;
-    var slap = T + (g < 5 ? 0.02 : FLAT - 0.01), n = [12, 26, 50, 84, 130, 210][g], up = [2.7, 3.6, 4.5, 5.6, 6.7, 7.8][g], wide = [0.35, 0.6, 1.0, 1.6, 2.4, 4.0][g], half = g === 5 ? 1.15 : 0.16;
-    for (i = 0; i < n; i++) { var an = r() * TAU, d = Math.sqrt(r()), v = up * (0.35 + 0.65 * r()), soft = g > 1 && r() < 0.16, q = { t0: slap + r() * (g === 5 ? 0.05 : 0.16), x: x + (r() - 0.5) * 2 * half, y: 0, z: (r() - 0.5) * 0.5, vx: Math.cos(an) * d * wide, vy: v, vz: Math.sin(an) * d * wide * 0.8, r: soft ? 0.16 + r() * 0.26 : 0.022 + r() * r() * 0.055, soft: soft }; q.l = 2 * v / G; L.push(q); if (!soft && R.length < [2, 4, 7, 11, 15, 22][g] && r() < 0.4) R.push({ t0: q.t0 + q.l, x: q.x + q.vx * q.l, z: q.z + q.vz * q.l, a: 0.24 + r() * 0.16, c: 0.42, l: 1.8 }); }
-    // the splash itself: petals of water, thrown up and falling back
-    n = [0, 5, 8, 12, 16, 24][g]; for (i = 0; i < n; i++) { an = (i + 0.5 + (r() - 0.5) * 0.7) / n * TAU; v = up * (0.50 + 0.50 * r()) * (Math.sin(an) < 0 ? 0.72 : 1); S.push({ t0: slap + r() * 0.07, x: x + Math.cos(an) * half * 1.1, z: Math.sin(an) * 0.22, vx: Math.cos(an) * wide * 0.62, vz: Math.sin(an) * wide * 0.5, vy: v, w: [0.05, 0.045, 0.06, 0.08, 0.10, 0.15][g] * (0.7 + 0.6 * r()), l: 2 * v / G }); }
-    // the rings. A clean entry sends out a few, evenly, each a perfect circle. A rough one sends many, heavier and not quite round
-    n = [5, 5, 6, 7, 8, 9][g]; for (i = 0; i < n; i++) R.push({ t0: (i ? slap : Math.min(slap, T + 0.02)) + 0.05 + i * [0.52, 0.46, 0.40, 0.34, 0.30, 0.26][g], x: x + (g === 5 ? 0.3 : 0.04), z: 0, a: [0.80, 0.85, 0.92, 1, 1, 1][g] * Math.pow(0.86, i), c: [1.15, 1.18, 1.22, 1.3, 1.4, 1.6][g], l: 8.5, w: [0, 0, 0.012, 0.022, 0.032, 0.045][g] * (0.6 + r()), k: i * 1.3 + r() * 3, main: true, r0: half });
-    if (this.told) { var U = T + 2.12, px = this.up()[0]; for (i = 0; i < 4; i++) R.push({ t0: U + i * 0.62, x: px, z: 0, a: 0.50 * Math.pow(0.9, i), c: 0.72, l: 4.5, r0: 0.3 }); }
-    return L;
+  /* ---------- the water: what goes up, and when ----------
+     First a small crown where the hands go in. Then, as the hole closes behind them, the water's answer, and that is what the grades are told by. Live, the crown is the same for all six, and the answer waits until
+     word of the tap has gone round: held, seconds after the touch. Seen again, the two follow one another as they do in a pool, and a flop has no crown at all, only the slap.
+     Each: t0 when (seconds of the show, the wait included), x, z where; H how high the sheet goes, r how wide it starts, go how fast it widens, lean how far it leans out, n points along its edge;
+     jet, w: the tongue in the middle, how high and how thick; d: drops; k: its own chance; g: which grade it belongs to. */
+  var ANSWER = [{ H: 0, r: 0.10, go: 0.2, lean: 0.2, n: 7, jet: 0.34, w: 0.07, d: 2 }, { H: 0.28, r: 0.16, go: 0.35, lean: 0.35, n: 7, jet: 0.62, w: 0.10, d: 6 }, { H: 0.62, r: 0.24, go: 0.5, lean: 0.40, n: 9, jet: 1.05, w: 0.14, d: 14 },
+    { H: 1.05, r: 0.36, go: 0.7, lean: 0.42, n: 11, jet: 1.65, w: 0.20, d: 30 }, { H: 1.55, r: 0.55, go: 0.95, lean: 0.46, n: 13, jet: 2.2, w: 0.28, d: 54 }, { H: 1.30, r: 1.05, go: 1.7, lean: 0.95, n: 15, jet: 0, w: 0, d: 90, flat: true }], CLOSES = 0.27;
+  J.splashes = function (held) {        // held: undefined for a jump seen again; less than 0 while everybody waits
+    var g = this.told || !this.quiet ? this.grade() : 1, key = held === undefined ? 'again' + g : held < 0 ? 'wait' : [held, g, this.heard].join(), L, T = this.touch, x = this.x1 + 0.04, seed = this.seed * 131;
+    if (this.sprayKey === key) return this.spray; this.sprayKey = key; L = this.spray = [];
+    function add(t0, g, more) { var a = Object.assign({ t0: t0, x: x, z: 0, k: seed + L.length * 700, g: g }, ANSWER[g], more); a.crown = a.H > 0.05; L.push(a); }
+    function flop(t) { add(t, 5, { x: x + 0.25 }); add(t + 0.05, 5, { x: x + 0.25, H: 0.55, r: 1.5, go: 2.6, lean: 1.5, n: 17, d: 20 }); }
+    var small = { H: 0.62, r: 0.17, go: 0.62, lean: 0.55, n: 8, jet: 0, w: 0, d: 9, first: true };
+    if (held === undefined) { if (g < 5) { small.H *= [0.72, 0.86, 1, 1.3, 1.6][g]; small.r *= [0.9, 1, 1.1, 1.4, 1.8][g]; add(T, g, small); add(T + CLOSES, g); } else flop(T + FLAT); return L; }
+    add(T, 1, small); if (held < 0) return L; var late = this.heard > 0.1 ? this.heard : 0; if (late) add(T + held, 1); if (late && g < 2) return L; if (g === 5) flop(T + held + late); else add(T + held + late, g); return L;
   };
-  J.rings = function () { this.flakes(); return this.ripples; };
-  J.swell = function (t, x, z) { var a = 0, R = this.rings(); for (var i = 0; i < R.length; i++) { var q = R[i], u = t - q.t0; if (!q.main || u < 0) continue; var d = Math.hypot(x - q.x, z - q.z) - ringAt(q, u); a += q.a * Math.exp(-d * d * 3) * fade(q, u); } return a; };     // how much the water is lifting here, for whatever floats
   function ringAt(q, u) { return (q.r0 || 0) + q.c * u * (1 - 0.018 * u); }
   function fade(q, u) { return u < 0 || u > q.l ? 0 : smooth(u / 0.18) * Math.pow(1 - u / q.l, 1.25); }
   /* ---------- for the shared event: the dives by worth, 0 to 90, and what is worth seeing again, best first ----------

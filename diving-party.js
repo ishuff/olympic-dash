@@ -33,12 +33,12 @@
     x.restore();
   }
   // while the cards go up, one slow step towards the table, near enough to read them on any phone, with the diver still in the picture. Asked for less motion, it is simply nearer
-  V.draw = function (t, who, view, eye) {
+  V.draw = function (t, who, view, eye, on) {
     var dusk = this.guests ? 1 : 0; if (this.marks && !view && !eye && this.jump) {
       var tall = this.H > this.W, e = this.VIEWS.live.eye(this, this.reduced ? this.jump.lift : t, this.jump), k = this.reduced ? 1 : smooth((this.marks.up + 1.1) / 1.7), s = lerp(e.s, clamp(e.s * 1.42, 35, Math.max(35, this.W / 9.4)), k);
       eye = { x: lerp(e.x, tall ? 8.75 - this.W / s / 2 : 5.0 + 0.10 * this.W / s, k), y: lerp(e.y, 0.92 + (tall ? 0.10 : 0.04) * this.H / s, k), s: s }; dusk = k;
     }
-    var o = draw.call(this, t, who, view, eye), x = this.x, g;
+    var o = draw.call(this, t, who, view, eye, on), x = this.x, g;
     if (dusk && there(this)) { x.globalAlpha = dusk; g = x.createLinearGradient(0, 0, 0, 92); g.addColorStop(0, Q.rgba(this.P.sky[0], 0.86)); g.addColorStop(0.5, Q.rgba(this.P.sky[0], 0.56)); g.addColorStop(1, Q.rgba(this.P.sky[0], 0)); x.fillStyle = g; x.fillRect(0, 0, this.W, 92); x.globalAlpha = 1; }       // the top of the sky a little deeper, so that the two buttons can be seen when a pale vault or platform stands behind them
     return o;
   };

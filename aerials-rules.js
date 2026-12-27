@@ -97,7 +97,7 @@
      stands still, so whatever is measured in the jump's own seconds (the replays, the snow, the landing itself) knows nothing of the wait.
      The same for everybody and for every jump, practice included. VEIL is one number, and the scoreboard sends it.
      A sport says in jump.aim when the tap is due, if that is not the touch itself. What passes between the two is part of the pause: the clock stands still only for the rest of it, if any. */
-  var VEIL = 1.7, ASKBY = 1.3, ENCORES = 3;        // a replay fits in the turn if it was asked for this long before the end of it; and how many may wait for the end of the round
+  var VEIL = 1.5, ASKBY = 1.3, ENCORES = 3;        // a replay fits in the turn if it was asked for this long before the end of it; and how many may wait for the end of the round
   function pace(n, veil) { var k = clamp((n - 4) / 4, 0, 1); return { ready: 3.6, gather: lerp(7, 6, k), hush: lerp(1.15, 0.9, k), veil: veil || VEIL, coast: 0.7, show: lerp(1.9, 1.6, k), think: lerp(0.6, 0.5, k), gap: 0.25, read: 1.25, table: lerp(5.5, 6.5, k) }; }
   function round(ev, r) {                              // laid out once the round's answers are in, and again whenever a landing or a request arrives
     var key = '', i; for (i = 0; i <= r; i++) key += JSON.stringify([ev.go[i], ev.right[i], ev.tap[i], ev.again[i]]); var old = (ev.shows = ev.shows || [])[r]; if (old && old.key === key) return old;

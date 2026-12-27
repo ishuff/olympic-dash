@@ -7,17 +7,18 @@
   'use strict';
   var Q = Scene.kit, S = Scene.prototype, A = DiveJump, hash = Q.hash, rng = Q.rng, lerp = Q.lerp, clamp = Q.clamp, mod = Q.mod, rgba = Q.rgba, smooth = Q.smooth, tile = Q.tile, poly = Q.poly, limb = Q.limb, RED = Q.RED, CREAM = Q.CREAM, TAU = Math.PI * 2, B = A.B, TOP = A.TOP, FLOAT = '#fff3e2';
   var FAR = 9, WALL = 17, LIP = 0.32, EDGE = 0.585;   // metres to the far side of the pool, and to the wall behind the deck; the deck above the water; how far down the screen the water meets the diver
-  var POOL = ['#c3e2d8', '#5cbcb8', '#2796a4', '#14728a', '#0e526c'];                      // the one new colour: a swimming pool's blue, taken from between the start screens' summer skies
+  var DAY = ['#c3e2d8', '#5cbcb8', '#2796a4', '#14728a', '#0e526c'], POOLS = { dusk: ['#ecbcae', '#8a8fb4', '#4b6b9b', '#2f4a80', '#1f2f60'] }, POOL = DAY, LAMPS = { sunrise: 0.045, dusk: 0.36, noon: 0 }, LAMP = 0.045;                      // the one new colour: a swimming pool's blue, taken from between the start screens' summer skies
   function bank(z) { return -0.6 - 1.6 * (FAR - z) / FAR; }                                 // the side of the pool runs off to the left, as it would for someone at the water's edge
   function mix(a, b, t) { var p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = function (s) { return Math.round(lerp((p >> s) & 255, (q >> s) & 255, t)); }; return '#' + ((1 << 24) + (c(16) << 16) + (c(8) << 8) + c(0)).toString(16).slice(1); }
   function vgrad(x, y0, y1, stops) { var g = x.createLinearGradient(0, y0, 0, y1); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
 
   function Venue(canvas, opts) {
-    opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.world = 'summer'; this.seed = 7; this.cam = 0; this.t = 0; this.flakes = []; for (var i = 0; i < 16; i++) this.flakes.push([hash(i + 1), hash(i + 101), lerp(0.4, 1, hash(i + 201))]); this.light(opts.sky || 0); this.view(opts.angle === undefined ? 10 : opts.angle); this.resize();
+    opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.world = 'summer'; this.seed = 7; this.cam = 0; this.t = 0; this.flakes = []; for (var i = 0; i < 16; i++) this.flakes.push([hash(i + 1), hash(i + 101), lerp(0.4, 1, hash(i + 201))]); this.light(opts.hour !== undefined ? opts.hour : opts.like ? opts.like.hour : 0); this.view(opts.angle === undefined ? 10 : opts.angle); this.resize();
   }
   var V = Venue.prototype;
-  var DIVER = { sunrise: ['#463447', '#2a1f2b'], noon: ['#463447', '#2a1f2b'] };        // evening aubergine, the stadium's own shadow; and a deeper one for the reflection, so that the hands are never lost in the pool. Under the dusk sky the athlete is the rowers' dark
-  V.light = function (i) { var P = this.pal = Scene.SKIES.summer[i]; this.P = P; this.diverIn = DIVER[P.id] || [P.figure, P.body]; this.wood = { face: mix(P.far[0], CREAM, 0.46), under: mix(P.near, P.far[0], 0.55), deck: mix(P.sky[3], CREAM, 0.45), end: mix(P.sky[3], CREAM, 0.75), back: mix(P.far[0], P.sky[2], 0.42), rail: mix(POOL[2], P.near, 0.45), far: mix(POOL[1], P.far[0], 0.5), tile: mix(mix(mix(P.sky[2], P.sky[3], 0.62), P.far[0], 0.16), CREAM, 0.30), cool: mix(mix(P.far[0], CREAM, 0.42), P.sky[3], 0.16), dim: mix(P.far[0], CREAM, 0.16), post: P.tree }; if (this.W) this.build(); };
+  var DIVER = { sunrise: ['#463447', '#2a1f2b'], noon: ['#463447', '#2a1f2b'], dusk: ['#4e2344', '#331b3c'] };        // evening aubergine, the stadium's own shadow; and a deeper one for the reflection, so that the hands are never lost in the pool. Under the dusk sky the athlete is the rowers' dark
+  V.wear = function () { POOL = POOLS[this.P.id] || DAY; LAMP = LAMPS[this.P.id]; };          // the pool and the windows of this hour, put on before anything is painted
+  V.light = function (i) { var P = this.pal = Scene.SKIES.summer[mod(i || 0, 3)]; this.P = P; this.hour = mod(i || 0, 3); this.ink = P.id === 'noon' ? '#0a2238' : null; this.inkFrom = 78; this.wear(); this.diverIn = DIVER[P.id] || [P.figure, P.body]; this.wood = { face: mix(P.far[0], CREAM, 0.46), under: mix(P.near, P.far[0], 0.55), deck: mix(P.sky[3], CREAM, 0.45), end: mix(P.sky[3], CREAM, 0.75), back: mix(P.far[0], P.sky[2], 0.42), rail: mix(POOL[2], P.near, 0.45), far: mix(POOL[1], P.far[0], 0.5), tile: mix(mix(mix(P.sky[2], P.sky[3], 0.62), P.far[0], 0.16), CREAM, 0.30), cool: mix(mix(P.far[0], CREAM, 0.42), P.sky[3], 0.16), dim: mix(P.far[0], CREAM, 0.16), post: P.tree }; if (this.W) this.build(); };
   // looks: r and u are the screen's right and up, written in the venue's x, y, z; d points away from the viewer
   function side(deg) { var k = Math.sin(deg * Math.PI / 180); return { id: 'side' + deg, r: [1, 0, 0.32 * k], u: [0, 1, k], d: [0, 0, 1], k: k }; }
   function front(deg) { var k = Math.sin(deg * Math.PI / 180); return { id: 'front' + deg, r: [0, 0, 1], u: [-k, 1, 0], d: [-1, 0, 0], k: k }; }
@@ -30,8 +31,15 @@
   V.build = function () { S.build.call(this); this.tiles = {}; this.towns = null; this.puff = tile(64, 64, 1, function (x) { var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,238,.80)'); g.addColorStop(0.55, 'rgba(255,250,238,.36)'); g.addColorStop(1, 'rgba(255,250,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); };
 
   /* ---------- the camera: it stands still, and leans in a little. Each view is a place to stand and a slow breath ---------- */
-  V.film = function (j) { this.jump = j; };
+  V.film = function (j) { this.jump = j; this.reel2 = null; this.held = null; };
+  V.reveal = function () { this.reel2 = true; };
   V.landed = function () {};                          // nothing to re-plan: every view already holds the whole dive
+  /* Live, one camera and one shot. It holds the whole dive, quite still, until the hands are in; then it leans in slowly to the water, and stays there: for the crown, for the pause, for what the pool says to it, and for
+     the diver coming up, clear of the small print. */
+  V.follow = function (on) {
+    var j = this.jump, a = this.VIEWS.live.eye(this), b = this.VIEWS.water.eye(this, j.touch, j), k = clamp((on.own - j.touch) / 1.7, 0, 1); if (this.reduced) k = on.out < 0 ? 0 : 1; k = ease(k); this.pr = this.home;
+    var s = a.s * Math.pow(b.s / a.s, k), y = lerp(0.76, 0.5 + b.y * b.s / this.H, k); return { x: lerp(a.x, b.x, k), y: (y - 0.5) * this.H / s, s: s };
+  };
   V.spot = function (x, y) { return this.at3(x, y, 0); };        // where a point of the dive is in the picture
   V.bench = function () { var s = this.W / 4.2, z = 10.4; return { view: 'live', x: 6.25 + z * this.home.r[2], y: 1.35 + z * this.home.u[2], s: s }; };        // the judges, close: the small print beside the number
   V.level = function (s, f) { return (f + (this.wide ? 0.11 : 0) - 0.5) * this.H / s; };      // the height to look at so that the water meets the diver a share f of the way down
@@ -67,13 +75,16 @@
 
   /* ---------- one frame ----------
      view: a name from VIEWS, or what plate and empty return. eye: a camera of your own; with true in its place, nobody is diving ---------- */
-  V.draw = function (t, who, view, eye) {
-    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye;
-    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? j.at(t) : null; this.sea(t);
-    if (this.pr.near) { this.fromAbove(x, t, o, who); return o; }
+  // on: what a live landing adds, as in aerials-venue.js: { own, gone, out, felt }
+  V.draw = function (t, who, view, eye, on) {
+    this.wear();
+    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.eye = this.follow(on); }
+    if (j) j.splashes(on ? on.gone === undefined || on.out < 0 ? -1 : this.held : undefined); var wet = on ? on.gone === undefined ? t : j.touch + on.gone : t;        // the water goes on through the wait, though the jump's own seconds stand still
+    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.own : t; this.sea(wet);
+    if (this.pr.near) { this.fromAbove(x, t, o, who); return o; } if (on) t = on.own;
     this.gy = this.at3(0, 0, 0)[1]; this.bz = Math.pow(this.eye.s / this.PX, 0.35) * lerp(1, this.u, 0.6); this.wallY = this.gy - (this.pr.k * (this.pr.id[0] === 'f' ? 12 : WALL) + LIP) * this.eye.s; this.hor = this.wallY - 1.1 * this.eye.s + 6;
-    this.sky(x); if (this.heights && o && !view && !eye) window.Aerials.heights(this, x); this.ground(x); if (this.guests) S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); this.rings(x, t); x.restore(); this.coping(x);
-    this.tower(x, false); if (!this.guests) S.air.call(this, x, W, H, this.gy, this.t, this.P, false); if (o) { this.splash(x, t, true); this.diver(x, o, who, false); if (o.cap) this.lostCap(x, o, who); this.splash(x, t, false); } return o;
+    this.sky(x); if (this.heights && o && !view && !eye) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.touch) / 0.28)); window.Aerials.heights(this, x); } this.ground(x); if (this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, on.felt, on.out, who.main); this.rings(x, wet); x.restore(); this.coping(x);
+    this.tower(x, false); if (!this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); if (o) { this.splash(x, wet, true); this.diver(x, o, who, false); if (o.cap) this.lostCap(x, o, who); this.splash(x, wet, false); } return o;
   };
   V.sky = function (x) {
     var W = this.W, P = this.P, hor = this.hor, t = this.t; x.fillStyle = vgrad(x, 0, hor - 40, [[0, P.sky[0]], [0.42, P.sky[1]], [0.80, P.sky[2]], [1, P.sky[3]]]); x.fillRect(0, 0, W, hor + 40);
@@ -92,7 +103,7 @@
   // what a face is made of. a: how strongly it is drawn
   N.face = function (kind, u, w, h, a, seed) {
     var i, k, c = 'rgba(' + this.ink + ',' + a + ')', n, d, top = h - 5; if (w < 5) return;
-    if (kind === 'grid') { n = Math.max(1, Math.round(w / 6.6)); d = w / n; for (k = 0; top - k * 8.6 > 2; k++) for (i = 0; i < n; i++) this.rect(hash(seed + i * 13 + k * 29) < 0.045 ? 'rgba(255,226,168,.75)' : c, u + (i + 0.29) * d, d * 0.42, top - k * 8.6 - 4, top - k * 8.6); }
+    if (kind === 'grid') { n = Math.max(1, Math.round(w / 6.6)); d = w / n; for (k = 0; top - k * 8.6 > 2; k++) for (i = 0; i < n; i++) this.rect(hash(seed + i * 13 + k * 29) < LAMP ? 'rgba(255,226,168,.75)' : c, u + (i + 0.29) * d, d * 0.42, top - k * 8.6 - 4, top - k * 8.6); }
     if (kind === 'bands') for (k = 0; top - k * 7.4 > 2; k++) this.rect(c, u + 1.8, w - 3.6, top - k * 7.4 - 2.9, top - k * 7.4);
     if (kind === 'fins') { n = Math.max(2, Math.round(w / 4.6)); d = w / n; for (i = 0; i < n; i++) this.rect(c, u + (i + 0.30) * d, d * 0.40, -20, top); }
     if (kind === 'gallery') { n = Math.max(2, Math.round((w - 6) / 7)); d = (w - 6) / n; for (k = 0; top - k * 9.4 > 2; k++) { this.rect(c, u + 3, w - 6, top - k * 9.4 - 4.6, top - k * 9.4); for (i = 0; i < n; i++) this.rect(c, u + 3 + (i + 0.36) * d, d * 0.26, top - k * 9.4 - 4.6, top - k * 9.4 - 1); } }
@@ -283,14 +294,15 @@
   /* First the water heaves where the diver went in; then a few waves leave the place, spread, slow and lose height. A clean entry lifts the pool a little, two or three times, and evenly;
      a rough one sends more, higher and out of true, and leaves broken water behind it. The swimmer coming up makes a small disturbance of their own. It all follows from the entry's own splash: when it began, and its grade. */
   V.waves = function (j) {
-    var F = j.flakes(); if (j.seaOf === F) return j.seaL; j.seaOf = F; var g = j.told ? j.grade() : 0, r = rng((j.seed || 1) * 5077 + 29), T = j.touch, L = j.seaL = [], slap = 1e9, i, x = j.x1 + 0.03 + (g === 5 ? 0.3 : 0.04), m, a, d, n, half = g === 5 ? 1.15 : 0.16, high = [0.90, 1.00, 1.14, 1.30, 1.50, 1.85][g];
-    F.concat(j.sheets).forEach(function (q) { slap = Math.min(slap, q.t0); }); if (slap > 1e8) slap = T + 0.02; m = g === 5 ? slap : Math.min(slap, T + 0.02);
-    if (g === 5) L.push({ t0: T + 0.02, x: x - 0.3, z: 0, h: 0.7, v: 0.7, r0: 0.2, l: 0.8, k: 2, main: true, heave: true });
-    L.push({ t0: m, x: x, z: 0, h: high * 1.5, v: 0.9, r0: half * 0.8 + 0.10, l: 0.95, k: 1, main: true, heave: true }); n = [2, 3, 3, 4, 4, 5][g];
-    for (i = 0; i < n; i++) L.push({ t0: (i ? slap : m) + 0.10 + i * [0.62, 0.54, 0.48, 0.42, 0.38, 0.34][g], x: x, z: 0, h: high * Math.pow(0.80, i), v: [1.75, 1.8, 1.9, 2.0, 2.15, 2.4][g] * Math.pow(0.95, i), r0: half, l: 7, w: [0, 0, 0.014, 0.026, 0.040, 0.055][g] * (0.6 + r()), k: i * 1.85 + 0.3 + r() * 1.1, main: true });
-    n = [0, 2, 5, 8, 12, 18][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = Math.sqrt(r()) * (half + [0, 0.5, 0.8, 1.1, 1.5, 2.1][g]); L.push({ t0: slap + 0.12 + r() * 0.35, x: x + Math.cos(a) * d, z: Math.sin(a) * d, vx: Math.cos(a) * 0.16, vz: Math.sin(a) * 0.16, h: 0.55 + r() * 0.65, l: [0, 1.1, 1.5, 2.0, 2.6, 3.3][g] * (0.6 + 0.4 * r()), k: r() * 6, broken: true }); }
-    j.rings().forEach(function (q, i) { if (!q.main && q.c < 0.5) L.push({ t0: q.t0, x: q.x, z: q.z, h: q.a * 1.2, v: 0.62, r0: 0.05, l: 1.5, k: i }); });      // where the drops come down
-    if (j.told) for (i = 0; i < 3; i++) L.push({ t0: T + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true });
+    if (j.seaOf === j.sprayKey) return j.seaL; j.seaOf = j.sprayKey; var r = rng((j.seed || 1) * 5077 + 29), L = j.seaL = [], up, i, a, d, n;
+    j.spray.forEach(function (c) {
+      var g = c.g, flop = c.flat, half = flop ? 1.15 : 0.16, high = [0.90, 1.00, 1.14, 1.30, 1.50, 1.85][g], x = c.x, m = c.t0; if (flop && c.H < 1) return;
+      L.push({ t0: m, x: x, z: 0, h: (c.first ? 1 : high) * 1.5, v: 0.9, r0: half * 0.8 + 0.10, l: 0.95, k: 1, main: true, heave: true }); if (c.first) { L.push({ t0: m + 0.10, x: x, z: 0, h: 0.95, v: 1.75, r0: half, l: 6, w: 0, k: 0.3 + r() * 1.1, main: true }); return; }
+      n = [2, 2, 3, 4, 4, 5][g]; for (i = 0; i < n; i++) L.push({ t0: m + 0.10 + i * [0.62, 0.54, 0.48, 0.42, 0.38, 0.34][g], x: x, z: 0, h: high * Math.pow(0.80, i), v: [1.75, 1.8, 1.9, 2.0, 2.15, 2.4][g] * Math.pow(0.95, i), r0: half, l: 7, w: [0, 0, 0.014, 0.026, 0.040, 0.055][g] * (0.6 + r()), k: i * 1.85 + 0.3 + r() * 1.1, main: true });
+      n = [0, 2, 5, 9, 14, 20][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = Math.sqrt(r()) * (half + [0, 0.5, 0.8, 1.1, 1.5, 2.1][g]); L.push({ t0: m + 0.12 + r() * 0.35, x: x + Math.cos(a) * d, z: Math.sin(a) * d, vx: Math.cos(a) * 0.16, vz: Math.sin(a) * 0.16, h: 0.55 + r() * 0.65, l: [0, 1.1, 1.5, 2.0, 2.6, 3.3][g] * (0.6 + 0.4 * r()), k: r() * 6, broken: true }); }
+      n = [0, 1, 3, 6, 9, 14][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = half + (0.5 + r()) * [0, 0.4, 0.7, 1.1, 1.5, 2.3][g]; L.push({ t0: m + [0, 0.5, 0.7, 0.9, 1.2, 1.2][g] * (0.7 + 0.5 * r()), x: x + Math.cos(a) * d, z: Math.sin(a) * d, h: 0.30 + r() * 0.2, v: 0.62, r0: 0.05, l: 1.5, k: i }); }      // where the drops come down
+    });
+    if (j.told && j.sprayKey !== 'wait') { up = j.touch + (j.sprayKey.slice(0, 5) === 'again' ? 0 : this.held); for (i = 0; i < 3; i++) L.push({ t0: up + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true }); }
     return L;
   };
   V.sea = function (t) {             // the waves alive at this moment: where each has got to, and how high it still is
@@ -324,14 +336,74 @@
     var y0 = top ? this.at3(0, 0, FAR)[1] : this.edge()[1][1], y1 = top ? this.at3(0, 0, -FAR)[1] : H, tone = top ? [[POOL[0], POOL[2]], [POOL[1], POOL[3]], [POOL[1], POOL[4]]] : [[mix(POOL[0], this.P.sky[3], 0.5), POOL[2]], [POOL[0], POOL[3]], [POOL[1], POOL[4]], [mix(POOL[1], POOL[2], 0.5), mix(POOL[4], '#0a3a50', 0.6)]];
     for (i = 0; i < 2; i++) { x.save(); shape(x, i ? lo : up); x.drawImage(pane, 0, 0, sw * d, sh * d, sx + (i ? -1 : 1) * Math.min(0.30 * s, 8), sy + (i ? -1 : 1) * Math.min(0.14 * s, 4), sw, sh); x.globalAlpha = i ? 0.52 : 0.48; x.fillStyle = vgrad(x, y0, y1, tone.map(function (q, k) { return [k / (tone.length - 1), q[i]]; })); x.fillRect(X0, Y0, X1 - X0, Y1 - Y0); x.restore(); }
   };
+  /* ---------- the splash ----------
+     Water thrown up is a sheet with a torn edge, and it falls again. It is the powder's cousin: cut out in three flat tones, pointed where it is thinnest, nothing soft and nothing fading; here the light is on
+     its right. Two things happen. When the hands go in, a small crown stands up round the place, the same for everybody. A moment later the hole closes behind them, and the water answers: for a perfect entry
+     a bead and a ring, for a poor one more and more of it; and for a flop the whole sheet at once. That second answer is where the landing is told. j.spray (diving-dive.js) says what is in the air and since when. */
+  var FALLS = 7.4;
+  // its three tones, dark to light, from the pool and the hour's own sky: this side of the crown; and the far side, which is seen from inside
+  V.spray = function () { var P = this.P, w = this.wetIn, a; if (w && w.of === P) return w; a = [mix(mix(POOL[1], POOL[0], 0.42), P.ground[1], 0.18), 0, mix(P.sun, '#f1f8f2', 0.60)]; a[1] = mix(mix(POOL[0], P.ground[0], 0.10), a[2], 0.34); w = this.wetIn = [a, a.map(function (c) { return mix(c, POOL[1], 0.18); })]; w.of = P; return w; };
   V.splash = function (x, t, behind) {
-    var j = this.jump, L = this.reduced ? [] : j.flakes(), s = this.eye.s, i, self = this, G = A.G; j.flakes();      // with less motion, the petals still tell a clean entry from a flop; the drops are left out
-    j.sheets.forEach(function (f) { // a petal of water: the path of what was thrown, widest near its head
-      var u = t - f.t0, n = 7, pts = [], k, e, l = [], r = []; if (u < 0 || u > f.l || (f.z > 0) !== behind) return; var tail = Math.max(0, u - lerp(0.13, 0.30, clamp(u / f.l, 0, 1))); for (k = 0; k <= n; k++) { e = lerp(tail, u, k / n); pts.push(self.at3(f.x + f.vx * e, Math.max(0, f.vy * e - G / 2 * e * e), f.z + f.vz * e)); }
-      for (k = 0; k <= n; k++) { var p = pts[k], q = pts[Math.min(n, k + 1)], o = pts[Math.max(0, k - 1)], dx = q[0] - o[0], dy = q[1] - o[1], d = Math.hypot(dx, dy) || 1, w = f.w * s * Math.pow(Math.sin((0.04 + 0.90 * k / n) * Math.PI), 0.8) * 1.15 * (1 - 0.55 * u / f.l); l.push([p[0] - dy / d * w, p[1] + dx / d * w]); r.push([p[0] + dy / d * w, p[1] - dx / d * w]); }
-      x.fillStyle = rgba(behind ? mix(self.P.ground[1], FLOAT, 0.62) : FLOAT, 0.94 * clamp((f.l - u) * 7, 0, 1)); x.beginPath(); x.moveTo(l[0][0], l[0][1]); for (k = 1; k <= n; k++) x.quadraticCurveTo(l[k - 1][0], l[k - 1][1], (l[k - 1][0] + l[k][0]) / 2, (l[k - 1][1] + l[k][1]) / 2); x.lineTo(pts[n][0], pts[n][1]); for (k = n; k > 0; k--) x.quadraticCurveTo(r[k][0], r[k][1], (r[k][0] + r[k - 1][0]) / 2, (r[k][1] + r[k - 1][1]) / 2); x.lineTo(r[0][0], r[0][1]); x.closePath(); x.fill();
+    var L = this.jump.spray, self = this; if (!L) return;
+    L.forEach(function (c) {
+      var u = t - c.t0; if (u <= 0) return; if (self.reduced) u = Math.min(u, c.H > 0.9 ? 0.42 : 0.24);
+      if (c.crown) { if (!self.pr.near) self.crown(x, c, u, behind); else if (!behind) self.crownTop(x, c, u); } if (c.jet && !behind) self.jet(x, c, u); self.drops(x, c, u, behind);
     });
-    for (i = 0; i < L.length; i++) { var f = L[i], u = t - f.t0; if (u < 0 || u > f.l || (f.z + f.vz * u > 0) !== behind) continue; var y = f.vy * u - G / 2 * u * u, p = this.at3(f.x + f.vx * u, y, f.z + f.vz * u), v = u / f.l; if (f.soft) { var r = f.r * (1 + 1.6 * v) * s * 1.3; x.globalAlpha = 0.16 * (1 - v); x.drawImage(this.puff, p[0] - r, p[1] - r, r * 2, r * 2); } else { x.globalAlpha = clamp((1 - v) * 3, 0, 1) * 0.95; x.fillStyle = FLOAT; x.beginPath(); x.arc(p[0], p[1], Math.max(0.7, f.r * s), 0, TAU); x.fill(); } } x.globalAlpha = 1;
+  };
+  function toss(H, u) { return Math.sqrt(2 * FALLS * Math.max(0, H)) * u - FALLS / 2 * u * u; }        // how high, u seconds after it was thrown to reach H
+  V.crown = function (x, c, u, behind) {
+    var n, N = c.n, F = [], self = this, top = 0, base = c.r * (0.55 + 0.45 * (1 - Math.exp(-u / 0.12))) + c.go * (1 - Math.exp(-1.5 * u)) / 1.5, i, k, a, s = this.eye.s;
+    function fing(i) { i = mod(i, N); return F[i] || (F[i] = { a: (i + 0.5 + (hash(c.k + i * 3) - 0.5) * 0.55) / N * TAU, h: Math.max(0, toss(c.H * lerp(0.42, 1, Math.pow(hash(c.k + i * 3 + 1), 0.8)) * (c.flat ? 0.55 + 0.45 * Math.abs(Math.cos((i + 0.5) / N * TAU)) : 1), u - 0.035 * hash(c.k + i * 3 + 2))) }); }
+    for (i = 0; i < N; i++) top = Math.max(top, fing(i).h); if (top < 0.03) return;
+    var hang = Math.sqrt(2 * c.H / FALLS), past = clamp((u - hang * 0.55) / hang, 0, 1.4), thrown = c.lean * c.H * 1.15 * Math.min(1.9, u / hang);          // hang: seconds to the top. Outward they keep going, whatever the height does
+    function at(a, h, out) { var q = base + out; return self.at3(c.x + Math.cos(a) * q * (c.flat ? 1.25 : 1), Math.max(0, h), c.z + Math.sin(a) * q * (c.flat ? 0.75 : 1)); }
+    function P(f, p, side) {         // a point of one tongue: p 0 at its foot, 1 at its end; side -1 or 1. Past the top the end leans out over and comes down first
+      var w = TAU / N, half = w * (0.46 * Math.pow(1 - p, 1.8) + lerp(0.085, 0.15, f.f) * (1 + 0.55 * p) * (1 - 0.65 * past * Math.exp(-Math.pow((p - 0.72) / 0.13, 2)))), h = Math.max(f.h * (p + past * 1.15 * p * (1 - p)), top * 0.30 * (1 - past / 1.4) * (1 - p)); var out = thrown * f.o * Math.pow(p, 1.5), foot = c.r * 0.9 + 0.12; half *= lerp(1, foot / (foot + out + (base - c.r)), smooth(p / 0.45)); return at(clamp(f.a + side * half, from, from + Math.PI), h, out);          // it goes out, it does not grow wider: a tongue stays as thick as it was thrown
+    }
+    // the torn edge, all the way along this half: up one side of each tongue, round its end, and down the other
+    var from = behind ? 0 : Math.PI, L = [['m', at(from, 0, 0)]], WET = self.spray(), q0, q1;
+    function on(p) { if (!q0) { q0 = p; L.push(['l', p]); return; } q1 = [(q0[0] + p[0]) / 2, (q0[1] + p[1]) / 2]; L.push(['q', q0, q1]); q0 = p; }
+    for (n = behind ? 0 : Math.floor(N / 2); n < (behind ? Math.ceil(N / 2) : N); n++) { var f = fing(n); if (f.f === undefined) { f.f = hash(c.k + n * 3 + 9); f.o = lerp(0.65, 1.15, hash(c.k + n * 3 + 12)); } [0, 0.35, 0.62, 0.85].forEach(function (p) { on(P(f, p, -1)); }); on(P(f, 1.02, -1.5)); on(P(f, 1.10, 0)); on(P(f, 1.02, 1.5)); [0.85, 0.62, 0.35, 0].forEach(function (p) { on(P(f, p, 1)); }); }
+    L.push(['q', q0, at(from + Math.PI, 0, 0)]); for (k = 1; k <= 8; k++) L.push(['l', at(from + Math.PI - k / 8 * Math.PI, 0, 0)]);
+    var mid = this.at3(c.x, top * 0.24, c.z), tall = top * s;
+    [[0, 0, 1], [0.05, 0.02, 0.84], [0.12, 0.05, 0.58]].forEach(function (o, i) {
+      var X = function (p) { return mid[0] + (p[0] - mid[0]) * o[2] + o[0] * tall; }, Y = function (p) { return Math.min(p[1], mid[1] + (p[1] - mid[1]) * o[2] - o[1] * tall + (1 - o[2]) * tall * 0.10); };
+      x.fillStyle = WET[behind ? 1 : 0][i]; x.beginPath(); L.forEach(function (q) { if (q[0] === 'm') x.moveTo(X(q[1]), Y(q[1])); else if (q[0] === 'l') x.lineTo(X(q[1]), Y(q[1])); else x.quadraticCurveTo(X(q[1]), Y(q[1]), X(q[2]), Y(q[2])); }); x.closePath(); x.fill();
+    });
+  };
+  // the same crown from straight above: a ring of broken water that opens, with tongues of every length thrown out of it. At the top of their flight they let go of the ring, and each is a drop on its own
+  V.crownTop = function (x, c, u) {
+    var self = this, s = this.eye.s, WET = this.spray(), hang = Math.sqrt(2 * c.H / FALLS), age = u / hang, base = c.r * (0.6 + 0.4 * (1 - Math.exp(-u / 0.12))) + c.go * (1 - Math.exp(-1.5 * u)) / 1.5, N = Math.round(c.n * 2.1), i, k, wx = c.flat ? 1.25 : 1, wz = c.flat ? 0.78 : 1;
+    var off = smooth((age - 0.9) / 0.7), left = 1 - smooth((age - 1.45) / 0.6), wide = Math.max(0, (0.13 + (c.flat ? 0.05 : 0.17) * c.r) * (1 - smooth((age - 0.9) / 0.9))); if (left <= 0 && wide < 0.02) return;
+    function at(a, r) { return self.at3(c.x + Math.cos(a) * r * wx, 0.1, c.z + Math.sin(a) * r * wz); }
+    function ring(r, seed, dx, dy) { for (var i = 0; i <= 96; i++) { var a = i / 96 * TAU, q = r + (0.10 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 5 + seed * 2.3) + 0.09 * Math.sin(a * 11 + seed * 1.7) + (c.flat ? 0.13 : 0.05) * Math.sin(a * 17 + seed) + (c.flat ? 0.10 * Math.sin(a * 29 + seed * 3.1) : 0)) * Math.min(0.5, r * 0.9), p = at(a, q); if (i) x.lineTo(p[0] + dx, p[1] + dy); else x.moveTo(p[0] + dx, p[1] + dy); } x.closePath(); }
+    // one tongue: it comes towards us, so it is short; broad where it leaves the ring, a little bent, and drawn out to a point; and past the point go the drops it breaks into
+    function tongue(i, thin, dx, dy) {
+      var h = hash(c.k + i * 7 + 20), a = (i + 0.5 + (hash(c.k + i * 7 + 21) - 0.5) * 1.3) / N * TAU, bend = (hash(c.k + i * 7 + 23) - 0.5) * 0.30, far = (0.10 + 0.90 * Math.pow(h, 1.8)) * (c.lean * c.H * 1.25 + 0.10 + 0.25 * c.r) * Math.min(1.9, age * 1.25), reach = far * 0.62 * (1 - 0.55 * off), wd = (0.050 + 0.055 * c.r + 0.045 * hash(c.k + i * 7 + 22)) * thin * (1 - off), from = base * 0.90, n, q, p, r;
+      if (wd > 0.008) { var A = at(a - wd / base, from), B = at(a + wd / base, from), M = at(a + bend * 0.35 - wd * 0.30 / base, from + reach * 0.45), O = at(a + bend * 0.35 + wd * 0.30 / base, from + reach * 0.45), T = at(a + bend, from + reach); x.moveTo(A[0] + dx, A[1] + dy); x.quadraticCurveTo(M[0] + dx, M[1] + dy, T[0] + dx, T[1] + dy); x.quadraticCurveTo(O[0] + dx, O[1] + dy, B[0] + dx, B[1] + dy); x.closePath(); }
+      for (n = 0; n < 3; n++) { q = hash(c.k + i * 7 + 30 + n * 5); if (n > h * 3.2) break; r = lerp(0.050, 0.020, n / 2) * lerp(0.6, 1.25, q) * (0.75 + 0.35 * Math.min(1.4, c.H)) * thin * left * smooth((age - 0.12 - n * 0.10) / 0.25) * s; if (r < 0.45) continue; p = at(a + bend * (1.1 + 0.25 * n) + (q - 0.5) * 0.10, from + reach * 1.04 + far * (0.10 + 0.17 * n + 0.10 * q) * (0.5 + 0.9 * off)); x.moveTo(p[0] + dx + r, p[1] + dy); x.arc(p[0] + dx, p[1] + dy, r, 0, TAU); }
+    }
+    [[0, 1.12, -0.05, 0.07], [1, 1, 0, 0], [2, 0.42, 0.03, -0.035]].forEach(function (o) {
+      var dx = o[2] * s, dy = o[3] * s; x.fillStyle = WET[0][o[0]];
+      if (wide > 0.02) { x.beginPath(); ring(base + wide * 0.5 * o[1], c.k, dx, dy); ring(Math.max(0.02, base - wide * 0.5 * o[1]), c.k + 2, dx, dy); x.fill('evenodd'); }
+      x.beginPath(); for (i = 0; i < N; i++) tongue(i, o[1], dx, dy); x.fill();
+    });
+  };
+  V.jet = function (x, c, u) {         // the hole closing: one tongue of water straight up out of the middle, and a bead that leaves the end of it. It is never a post: it bends, and as it comes down it necks and lets go
+    var self = this, WET = this.spray(), s = this.eye.s, h = toss(c.jet, u), w = c.w * (1 - 0.35 * smooth(u / 1.1)), hang = Math.sqrt(2 * c.jet / FALLS), past = smooth((u / hang - 0.62) / 0.8), ph = hash(c.k + 51) * TAU, side = hash(c.k + 50) < 0.5 ? -1 : 1, P = function (a, b) { return self.at3(c.x + a, b, c.z); };
+    var bend = function (p) { return c.jet * (0.05 + 0.11 * past) * side * p * p + w * 0.22 * Math.sin(p * 7 + ph) * p; }, half = function (p) { return w * (0.72 * Math.pow(1 - p, 5) + 0.30 - 0.08 * p + 0.13 * past * p * Math.sin(p * 17 + ph) - 0.24 * past * Math.exp(-Math.pow((p - 0.74) / 0.075, 2))) * (p > 0.93 ? Math.sqrt(Math.max(0, 1 - Math.pow((p - 0.93) / 0.07, 2))) : 1); };
+    if (h > 0.02) [[0, 1], [0.10, 0.68], [0.20, 0.32]].forEach(function (o, i) { var L = [], n, p, q; x.fillStyle = WET[0][i]; x.beginPath(); for (n = 0; n <= 16; n++) { p = n < 13 ? n / 13 * 0.93 : [0, 0.965, 0.99, 1][n - 12]; p *= i ? 0.985 : 1; q = Math.max(0, half(p)) * o[1]; L.push(P(bend(p) + w * o[0] + q, h * p)); q = P(bend(p) + w * o[0] - q, h * p); if (n) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); } for (n = 16; n >= 0; n--) x.lineTo(L[n][0], L[n][1]); x.closePath(); x.fill(); });
+    var y = toss(c.jet * 1.28, u), p = P(bend(1.1), y), r = Math.max(0.8, c.w * 0.30 * s); if (y > Math.max(0, h)) { x.fillStyle = WET[0][2]; x.beginPath(); x.ellipse(p[0], p[1], r, r * 1.15, 0, 0, TAU); x.fill(); }
+  };
+  V.drops = function (x, c, u, behind) {        // they leave the points of the sheet and go their own way, a little higher and a little wider
+    if (this.reduced) return; var WET = this.spray(), i, a, s = this.eye.s, H, q; x.fillStyle = WET[behind ? 1 : 0][2]; x.beginPath();
+    for (i = 0; i < c.d; i++) { a = hash(c.k + i + 200) * TAU; if (Math.sin(a) > 0 !== behind) continue; q = u - 0.02 - 0.10 * hash(c.k + i + 300); if (q <= 0) continue; H = Math.max(c.H || 0, c.jet || 0) * lerp(0.35, 1.45, Math.pow(hash(c.k + i + 400), 1.3)); var y = toss(H, q); if (y <= 0) continue; var far = c.r * 0.9 + (c.go + c.lean * 1.7) * lerp(0.5, 1.5, hash(c.k + i + 500)) * q, p = this.at3(c.x + Math.cos(a) * far * (c.flat ? 1.25 : 1), y, c.z + Math.sin(a) * far * 0.8), r = Math.max(0.7, lerp(0.020, 0.062, Math.pow(hash(c.k + i + 600), 2)) * s * (0.8 + 0.2 * Math.min(2, c.H || 0))); x.moveTo(p[0] + r, p[1]); x.arc(p[0], p[1], r, 0, TAU); }
+    x.fill();
+  };
+  // The tap, felt: on the diver's own phone, at once, wherever they are: their colour in the water below them. It says "felt", and is the same for all six
+  V.felt = function (x, u, out, main) {
+    var s = this.eye.s, at = this.at3(this.jump.x1, 0, 0), r = Math.max(34, (1.5 + 2.4 * (1 - Math.exp(-u / 0.32))) * s), lit = mix(main, '#fff3df', 0.80), k = (1 - Math.exp(-u / 0.05)) * (0.30 + 0.55 * Math.exp(-u / 0.45)) * (out < 0 ? 1 : 1 - smooth(out / 0.4)), g;
+    x.save(); x.translate(at[0], at[1]); x.scale(1, Math.max(0.2, this.pr.k) * 1.3); g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, rgba('#fff3df', k)); g.addColorStop(0.35, rgba(lit, k * 0.9)); g.addColorStop(0.65, rgba(lit, k * 0.45)); g.addColorStop(1, rgba(lit, 0)); x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); x.restore();
   };
   V.lostCap = function (x, o, who) { var c = o.cap, p = this.at3(c[0], c[1], c[2]), r = 0.17 * this.eye.s; x.save(); x.translate(p[0], p[1]); x.rotate(-c[3]); x.fillStyle = CREAM; x.beginPath(); x.ellipse(0, 0, r, r * 0.95, 0, Math.PI, 0); x.fill(); x.fillStyle = who.main; x.fillRect(-r, -r * 0.22, r * 2, r * 0.24); x.restore(); };
 
