@@ -71,7 +71,7 @@
   /* ---------- in and out ---------- */
   function open() { root.hidden = false; window.__od.away = true; if (!view) view = new Above($('above'), { reduced: KIT.reduced }); last = performance.now(); awake(); if (!open.on) { open.on = true; requestAnimationFrame(loop); } }
   function enter() { if (!KIT.takeName()) return; $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }); }
-  function close() { mode = 'off'; race = null; ask = null; queue = []; keep(); root.hidden = true; $('tgquit').hidden = true; window.__od.away = false; if (lock) { try { lock.release(); } catch (e) { /* already gone */ } lock = null; } }
+  function close() { mode = 'off'; race = null; ask = null; queue = []; keep(); root.hidden = true; KIT.lab(true); $('tgquit').hidden = true; window.__od.away = false; if (lock) { try { lock.release(); } catch (e) { /* already gone */ } lock = null; } }
   function leave() { var cut = race && race.cut; KIT.fade(function () { close(); if (!cut) act({ room: 'leave', id: me }); }); }
   function again() { KIT.fade(function () { race = null; ask = null; room = []; mode = 'joining'; view.clear(); keep(); paint(); pull(); }); }
   function awake() { if (navigator.wakeLock && navigator.wakeLock.request && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () { /* the phone said no */ }); }
@@ -104,7 +104,7 @@
 
   function nextLevel(i, run, gap, w) { return Pace.level(i, run, gap, CATCH_UP ? TAILWIND[w || world] : null); }
   function pick() {
-    var gap = behind(), i = race.used.length, run = race.me.plan.seg[race.me.plan.seg.length - 1].run, lv = nextLevel(i, run, gap), se = race.world === 'winter' ? 'W' : 'S', old = KIT.stale(store.get('seen', [])), topics = {}, answers = {}, by = {}, best = null, bc = Infinity;
+    bank = KIT.bank(); var gap = behind(), i = race.used.length, run = race.me.plan.seg[race.me.plan.seg.length - 1].run, lv = nextLevel(i, run, gap), se = race.world === 'winter' ? 'W' : 'S', old = KIT.stale(KIT.seen()), topics = {}, answers = {}, by = {}, best = null, bc = Infinity;
     bank.forEach(function (q) { by[q.id] = q; }); race.used.slice(-14).forEach(function (id) { if (by[id]) { topics[by[id].topic] = 1; answers[by[id].a[0]] = 1; } });
     KIT.shuffle(bank.slice()).forEach(function (q) { if (race.used.indexOf(q.id) >= 0) return; var c = Math.abs(q.level - lv) * 60 + (q.season !== se ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (old[q.id] || 0); if (c < bc) { bc = c; best = q; } });
     if (!best) { race.used = []; return pick(); }                                             // every question asked: begin again
@@ -146,7 +146,7 @@
   function dot(lane, own) { var i = el('i', 'dot'); i.style.background = Above.vest(world, sky, lane, own); return i; }
   function dress() { var s = Above.skin(look(world), sky); root.className = s.ink; root.style.setProperty('--panel', s.panel); root.style.setProperty('--veil', s.veil); }
   function paint() {
-    if (mode === 'off') return; dress(); var lobby = mode === 'lobby' || mode === 'joining' && !race, t = T();
+    if (mode === 'off') return; KIT.lab(mode === 'lobby'); dress(); var lobby = mode === 'lobby' || mode === 'joining' && !race, t = T();
     $('tglobby').hidden = !lobby; $('tgwait').hidden = mode !== 'wait' && mode !== 'full'; var gun = mode === 'race' && !!range && range.on; $('tgrange').hidden = !gun; $('tgask').hidden = mode !== 'race' || gun; $('tgdone').hidden = mode !== 'done'; $('tghud').hidden = mode !== 'race' && mode !== 'done'; $('tghead').hidden = !$('tghud').hidden;
     var n = $('tgnote'); n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.';
     if (lobby) {

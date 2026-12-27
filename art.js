@@ -172,26 +172,34 @@
     wobble: { ank: [0.00, -0.05], knee: [0.10, -0.28], hip: [-0.14, -0.46], sho: [-0.17, -0.82], head: [-0.13, -0.99], elb: [0.04, -0.98], hand: [0.17, -1.13], pole: [0.52, -0.86], elb2: [-0.36, -0.78], hand2: [-0.50, -0.92] },
     cheer: { ank: [0.00, -0.05], knee: [0.05, -0.30], hip: [-0.02, -0.53], sho: [0.01, -0.87], head: [0.05, -1.05], elb: [0.15, -1.04], hand: [0.20, -1.24], pole: [0.44, -1.62], elb2: [-0.13, -1.03], hand2: [-0.20, -1.23] }
   };
+  // Science mode puts everyone in a lab coat: white, open at the back, its tails in the wind, and safety glasses.
+  var COAT = '#fdfefe', FOLD = 'rgba(40,62,96,.30)', GLASS = '#8fe0e6', FAR = '#c3d0e2';
+  function tails(x, a, b, back, len, flap, s) {        // from the waist: a the front edge, b the back edge, back: which way the wind takes it
+    var e = back * (0.10 + 0.035 * flap) * s, f = [b[0] + e, b[1] + len], g = [a[0] + e * 0.25, a[1] + len * 0.92]; x.fillStyle = COAT; x.beginPath(); x.moveTo(a[0], a[1]); x.quadraticCurveTo(a[0] + e * 0.05, a[1] + len * 0.5, g[0], g[1]); x.quadraticCurveTo((f[0] + g[0]) / 2, (f[1] + g[1]) / 2 + 0.03 * s * flap, f[0], f[1]); x.quadraticCurveTo(b[0] + e * 0.35, b[1] + len * 0.45, b[0], b[1]); x.closePath(); x.fill();
+    x.strokeStyle = FOLD; x.lineWidth = 0.010 * s; x.beginPath(); x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + len * 0.15); x.lineTo((f[0] + g[0]) / 2, (f[1] + g[1]) / 2 - len * 0.06); x.stroke();
+  }
   function skier(x, s, w, t, col, ghost) {
+    var coat = Scene.lab && !ghost;
     var p = {}, k, n, bob = Math.sin(t * 2.1) * 0.006;
     for (k in SKI.glide) { p[k] = [0, 0]; for (n in w) { p[k][0] += SKI[n][k][0] * w[n] * s; p[k][1] += SKI[n][k][1] * w[n] * s; } if (k !== 'ank' && k !== 'knee') p[k][1] += bob * s; }
     x.fillStyle = x.strokeStyle = col; x.lineCap = 'round'; x.lineJoin = 'round';
     x.lineWidth = 0.034 * s; x.beginPath(); x.moveTo(-0.62 * s, 0); x.lineTo(0.55 * s, 0); x.quadraticCurveTo(0.70 * s, -0.005 * s, 0.76 * s, -0.075 * s); x.stroke();
     x.lineWidth = 0.016 * s; x.beginPath(); x.moveTo(p.hand2[0], p.hand2[1]); x.lineTo(p.hand2[0] + (p.pole[0] - p.hand[0]) * lerp(1, -0.9, w.cheer), p.hand2[1] + p.pole[1] - p.hand[1]); x.stroke();
-    limb(x, p.sho, 0.055 * s, p.elb2, 0.042 * s); limb(x, p.elb2, 0.042 * s, p.hand2, 0.034 * s);
+    limb(x, p.elb2, 0.042 * s, p.hand2, 0.034 * s); if (coat) { x.fillStyle = FAR; limb(x, p.elb2, 0.050 * s, between(p.elb2, p.hand2, 0.72), 0.044 * s); } limb(x, p.sho, (coat ? 0.064 : 0.055) * s, p.elb2, (coat ? 0.050 : 0.042) * s); x.fillStyle = col;        // the far arm, its sleeve in shade
     limb(x, [p.ank[0] + 0.01 * s, p.ank[1]], 0.045 * s, [p.ank[0] + 0.07 * s, -0.035 * s], 0.036 * s);
     limb(x, p.knee, 0.068 * s, p.ank, 0.046 * s); limb(x, p.hip, 0.098 * s, p.knee, 0.070 * s);
     limb(x, p.hip, 0.092 * s, p.sho, 0.108 * s);
-    if (!ghost) { x.fillStyle = RED; limb(x, between(p.hip, p.sho, 0.42), 0.093 * s, between(p.hip, p.sho, 0.88), 0.101 * s); x.fillStyle = col; }
-    limb(x, p.sho, 0.062 * s, p.elb, 0.048 * s); limb(x, p.elb, 0.046 * s, p.hand, 0.036 * s);
+    if (coat) { tails(x, [p.hip[0] + 0.085 * s, p.hip[1] - 0.02 * s], [p.hip[0] - 0.095 * s, p.hip[1] - 0.04 * s], -1, 0.23 * s, Math.sin(t * 7), s); x.fillStyle = COAT; limb(x, p.hip, 0.098 * s, p.sho, 0.110 * s); x.fillStyle = RED; limb(x, between(p.hip, p.sho, 0.93), 0.062 * s, between(p.hip, p.sho, 1.10), 0.058 * s); x.fillStyle = col; }
+    else if (!ghost) { x.fillStyle = RED; limb(x, between(p.hip, p.sho, 0.42), 0.093 * s, between(p.hip, p.sho, 0.88), 0.101 * s); x.fillStyle = col; }
+    if (coat) { x.fillStyle = FOLD; limb(x, p.sho, 0.070 * s, p.elb, 0.056 * s); x.fillStyle = col; limb(x, p.elb, 0.046 * s, p.hand, 0.036 * s); x.fillStyle = COAT; } limb(x, p.sho, 0.062 * s, p.elb, 0.050 * s); if (coat) { limb(x, p.elb, 0.050 * s, between(p.elb, p.hand, 0.72), 0.044 * s); x.fillStyle = col; } else limb(x, p.elb, 0.046 * s, p.hand, 0.036 * s);
     x.lineWidth = 0.018 * s; x.beginPath(); x.moveTo(p.hand[0], p.hand[1]); x.lineTo(p.pole[0], p.pole[1]); x.stroke();
     // head, toque and pompom
     var r = 0.082 * s, an = Math.atan2(p.head[1] - p.sho[1], p.head[0] - p.sho[0]) + Math.PI / 2;
-    limb(x, p.sho, 0.05 * s, p.head, 0.045 * s); x.beginPath(); x.ellipse(p.head[0], p.head[1], r * 0.92, r * 1.06, an * 0.4, 0, TAU); x.fill();
+    limb(x, coat ? between(p.sho, p.head, 0.62) : p.sho, 0.05 * s, p.head, 0.045 * s); x.beginPath(); x.ellipse(p.head[0], p.head[1], r * 0.92, r * 1.06, an * 0.4, 0, TAU); x.fill();
     x.save(); x.translate(p.head[0], p.head[1]); x.rotate(an * 0.5); x.fillStyle = ghost ? col : RED;
     x.beginPath(); x.moveTo(r * 1.02, -r * 0.18); x.bezierCurveTo(r * 0.98, -r * 1.25, -r * 0.35, -r * 1.62, -r * 0.95, -r * 0.85); x.bezierCurveTo(-r * 1.15, -r * 0.5, -r * 1.08, -r * 0.1, -r * 1.02, r * 0.08); x.closePath(); x.fill();
     if (!ghost) { x.strokeStyle = x.fillStyle = CREAM; x.lineWidth = r * 0.34; x.beginPath(); x.moveTo(r * 0.98, -r * 0.16); x.lineTo(-r, r * 0.06); x.stroke(); }
-    x.beginPath(); x.arc(-r * 0.72, -r * 1.42, r * 0.36, 0, TAU); x.fill(); x.restore();
+    x.beginPath(); x.arc(-r * 0.72, -r * 1.42, r * 0.36, 0, TAU); x.fill(); if (coat) { x.fillStyle = GLASS; x.beginPath(); x.ellipse(r * 0.62, r * 0.20, r * 0.42, r * 0.24, 0.05, 0, TAU); x.fill(); } x.restore();
   }
   // A single sculler. The boat goes right; the rower sits facing left, as rowers do.
   function sculler(x, s, phase, cheer, col, ghost) {
@@ -217,12 +225,13 @@
       x.fillStyle = RED; x.beginPath(); x.arc(1.72 * s, -0.052 * s, 0.032 * s, 0, TAU); x.fill(); x.fillStyle = col;
     }
     limb(x, knee, 0.058 * s, foot, 0.040 * s); limb(x, hip, 0.085 * s, knee, 0.062 * s); limb(x, hip, 0.082 * s, sho, 0.094 * s);
-    if (!ghost) { x.fillStyle = RED; limb(x, between(hip, sho, 0.32), 0.080 * s, between(hip, sho, 0.9), 0.088 * s); x.fillStyle = col; }
+    var coat = Scene.lab && !ghost; if (coat) { tails(x, [hip[0] - 0.05 * s, hip[1] - 0.02 * s], [hip[0] + 0.082 * s, hip[1] - 0.05 * s], 1, 0.075 * s, Math.sin(phase * TAU), s); x.fillStyle = COAT; limb(x, hip, 0.086 * s, sho, 0.097 * s); x.fillStyle = RED; limb(x, between(hip, sho, 0.94), 0.054 * s, between(hip, sho, 1.10), 0.050 * s); x.fillStyle = col; }
+    else if (!ghost) { x.fillStyle = RED; limb(x, between(hip, sho, 0.32), 0.080 * s, between(hip, sho, 0.9), 0.088 * s); x.fillStyle = col; }
     var elb = [lerp(sho[0], hand[0], 0.5) + arm * 0.16 * s * (1 - cheer), lerp(sho[1], hand[1], 0.5) + (0.03 + arm * 0.05) * s * (1 - cheer)];
-    limb(x, sho, 0.052 * s, elb, 0.040 * s); limb(x, elb, 0.038 * s, hand, 0.030 * s);
-    if (cheer > 0.2) { var e2 = [sho[0] + 0.15 * s, sho[1] - 0.18 * s * cheer], h2 = [sho[0] + 0.20 * s, lerp(sho[1], sho[1] - 0.42 * s - wave, cheer)]; limb(x, sho, 0.050 * s, e2, 0.038 * s); limb(x, e2, 0.036 * s, h2, 0.030 * s); }
-    limb(x, sho, 0.045 * s, hd, 0.042 * s); x.beginPath(); x.ellipse(hd[0], hd[1], 0.072 * s, 0.084 * s, 0, 0, TAU); x.fill();
-    x.fillStyle = ghost ? col : CREAM; x.beginPath(); x.arc(hd[0], hd[1] - 0.018 * s, 0.080 * s, Math.PI, 0); x.lineTo(hd[0] - 0.135 * s, hd[1] - 0.010 * s); x.closePath(); x.fill();
+    if (coat) { x.fillStyle = FOLD; limb(x, sho, 0.060 * s, elb, 0.048 * s); x.fillStyle = col; limb(x, elb, 0.038 * s, hand, 0.030 * s); x.fillStyle = COAT; } limb(x, sho, 0.052 * s, elb, 0.042 * s); if (coat) { limb(x, elb, 0.042 * s, between(elb, hand, 0.72), 0.037 * s); x.fillStyle = col; } else limb(x, elb, 0.038 * s, hand, 0.030 * s);
+    if (cheer > 0.2) { var e2 = [sho[0] + 0.15 * s, sho[1] - 0.18 * s * cheer], h2 = [sho[0] + 0.20 * s, lerp(sho[1], sho[1] - 0.42 * s - wave, cheer)]; if (coat) x.fillStyle = COAT; limb(x, sho, 0.050 * s, e2, 0.038 * s); x.fillStyle = col; limb(x, e2, 0.036 * s, h2, 0.030 * s); }
+    limb(x, coat ? between(sho, hd, 0.55) : sho, 0.045 * s, hd, 0.042 * s); x.beginPath(); x.ellipse(hd[0], hd[1], 0.072 * s, 0.084 * s, 0, 0, TAU); x.fill();
+    x.fillStyle = ghost ? col : CREAM; x.beginPath(); x.arc(hd[0], hd[1] - 0.018 * s, 0.080 * s, Math.PI, 0); x.lineTo(hd[0] - 0.135 * s, hd[1] - 0.010 * s); x.closePath(); x.fill(); if (coat) { x.fillStyle = GLASS; x.beginPath(); x.ellipse(hd[0] - 0.050 * s, hd[1] + 0.012 * s, 0.030 * s, 0.018 * s, 0, 0, TAU); x.fill(); }
     oar(nearY, 0.018 * s, 1);
     return { bx: bx, by: nearY, dip: !lift };
   }

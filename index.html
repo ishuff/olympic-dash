@@ -17,8 +17,8 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="preload" href="jost.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=14">
-<link rel="stylesheet" href="together.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="together.css?v=15">
 </head>
 <body>
 <div id="stage">
@@ -47,15 +47,19 @@
         <button type="button" class="mode" data-mode="summer"><span><strong>Summer</strong><small>Across the lake</small></span><span class="lead"></span></button>
         <button type="button" id="together"><span><strong>Race together</strong><small>Everyone on their own phone, live</small></span><svg viewBox="0 0 62 34" aria-hidden="true"><g stroke="#6f86ad" stroke-width="1.4" stroke-dasharray="1.5 5" stroke-linecap="round"><path d="M2 11.5h58M2 22.5h58"/></g><g fill="#fff6ea"><path d="M12 5.5q20-3.4 42 0q-22 3.4-42 0zM0 17q18-3.4 38 0q-20 3.4-38 0zM12 28.5q20-3.4 40 0q-20 3.4-40 0z"/></g><g stroke-width="2.4" stroke-linecap="round"><path stroke="#f2b84b" d="M34 .8l-1.500 9.500"/><path stroke="#e2483f" d="M20 12.300l-1.500 9.500"/><path stroke="#7fd8c6" d="M33 23.800l-1.500 9.500"/></g></svg></button>
       </div>
-      <div class="foot"><button type="button" class="link" data-open="board">Family standings</button><button type="button" class="link" data-act="invite">Invite family</button></div>
+      <div class="foot"><button type="button" class="link" data-open="board" id="toboard">Family standings</button><button type="button" class="link" data-act="rooms">Rooms and invites</button></div>
     </section>
 
     <section id="gate" hidden>
       <h2 id="gateh"></h2>
       <p id="gatep"></p>
-      <button type="button" class="primary" id="gatemake">Make our room</button>
-      <p id="gatehint"></p>
+      <div id="gaterooms" hidden></div>
+      <form id="gatejoin" autocomplete="off" hidden><label for="gatecode" id="gatesay" role="status">Room link or code</label><input id="gatecode" type="text" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" autocomplete="off"><button type="submit" class="primary" id="gatego">Join</button></form>
+      <button type="button" class="primary" id="gateask">Invite people</button>
+      <div id="gatetwo"><button type="button" class="primary" id="gatemake">Make a room</button><button type="button" class="second" id="gatewant">Join a room</button></div>
+      <div class="foot"><button type="button" class="link" id="gatename">Name this room</button><button type="button" class="link" id="gateback">Back</button></div>
       <div id="gateshare" hidden>
+        <p id="gatenum">Room code <b></b></p>
         <a class="primary" id="gatetext" href="#">Share by text</a>
         <div class="pair"><button type="button" class="second" id="gateother">Another way</button><button type="button" class="second" id="gateplay">Start playing</button></div>
         <div class="foot"><button type="button" class="link" id="gatefriend">Send the game to another family</button></div>
@@ -87,7 +91,7 @@
 
   <aside id="board" hidden role="dialog" aria-modal="true" aria-label="Family standings">
     <div class="boardin">
-      <div class="bhead"><h2>Family standings</h2><button type="button" class="link" id="closeboard">Close</button></div>
+      <div class="bhead"><h2 id="boardh">Family standings</h2><button type="button" class="link" id="closeboard">Close</button></div>
       <div id="tabs" role="tablist"><button type="button" role="tab" data-mode="all">All</button><button type="button" role="tab" data-mode="winter">Winter</button><button type="button" role="tab" data-mode="summer">Summer</button><button type="button" role="tab" data-mode="together">Together</button></div>
       <p id="bnote" role="status"></p>
       <div id="podium"></div>
@@ -137,13 +141,14 @@
   <div id="toast" role="status" hidden></div>
 </div>
 <noscript>Olympic Dash needs JavaScript to run.</noscript>
+<button type="button" id="lab" hidden aria-pressed="false" aria-label="Science mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="flame" d="M12 2.200c2.300 2.200 3.200 3.900 3.200 5.500a3.200 3.200 0 0 1-6.400 0c0-1.600 1-3.300 3.200-5.500z"/><path d="M10.200 12.300h3.600v6.900h-3.600zM6.500 21.800h11l-1.600-2.600H8.100zM13.800 16.400h4.700"/></svg></button>
 <button type="button" id="sound" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.500v5h3.500l4.500 4v-13l-4.500 4z" fill="currentColor"/><path class="waves" d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.800a7.400 7.400 0 0 1 0 10.400"/><path class="cross" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
-<script src="art.js?v=14"></script>
-<script src="game.js?v=14"></script>
-<script src="pace.js?v=14"></script>
-<script src="above.js?v=14"></script>
-<script src="range.js?v=14"></script>
-<script src="together.js?v=14"></script>
-<script src="music.js?v=14"></script>
+<script src="art.js?v=15"></script>
+<script src="game.js?v=15"></script>
+<script src="pace.js?v=15"></script>
+<script src="above.js?v=15"></script>
+<script src="range.js?v=15"></script>
+<script src="together.js?v=15"></script>
+<script src="music.js?v=15"></script>
 </body>
 </html>
