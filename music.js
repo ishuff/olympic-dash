@@ -75,6 +75,7 @@
     var snow = world === 'winter', self = this;
     if (kind === 1) this.hiss(t, 0.75, 0.10, 'bandpass', snow ? 3200 : 1300, snow ? 1500 : 420, 0.35, 0.09);
     if (kind === 2) { [0, 0.2, 0.4].forEach(function (d, i) { self.hiss(t + d, 0.6, 0.10 + i * 0.03, 'bandpass', snow ? 3400 : 1500, snow ? 1500 : 450, 0.4, 0.06); }); this.hiss(t + 0.3, 2.6, 0.12, 'highpass', 4200, 6500, 0.8, 0.35); (snow ? [70, 74, 77, 82] : [69, 74, 78, 81]).forEach(function (n, i) { self.piano(n, t + 0.08 * i, 0.6, 0.12, 0.3 - i * 0.2); }); }
+    if (kind > 3) { this.hiss(t, 0.20, 0.34, 'highpass', 1800, 700, 0.5, 0.002); this.drum(t, 0.42, 150); if (kind === 4) [88, 95].forEach(function (n) { self.piano(n, t + 0.16, 0.30, 0.13, 0.1); }); else this.hiss(t + 0.17, 0.22, 0.10, 'lowpass', 500, 160, 0.15, 0.01); }        // a shot; then the plate rings, or the bank takes it
     if (kind === -1) { this.drum(t, 0.34, 74); this.hiss(t, 0.4, 0.07, 'lowpass', 900, 200, 0.2, 0.02); }
   };
 

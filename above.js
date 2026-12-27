@@ -159,12 +159,15 @@
     x.globalAlpha = P.night ? 0.42 : win ? 0.24 : 0.34; for (y = off; y < y1; y += TH) x.drawImage(this.cast, 0, y, W, TH); x.globalAlpha = 1;
     this.markers(x, cam, flow, st, y1);
     st.boats.forEach(function (b) { b.y = b === mine ? (st.record >= b.d ? Math.max(mineY, Y(st.record) + 3) : mineY) : Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); b.gone = b.y < y0 - S || b.y > y1 + S; });
-    for (var m = 250; m < st.metres; m += 250) if (Math.abs(m - cam) < 160) this.across(x, Y(m) - S / 2, m, st);
+    (st.gates || []).forEach(function (g, i) { if (Math.abs(g - cam) < 300) self.range(x, Y(g), i, st); });
+    for (var m = 250; m < st.metres; m += 250) if (Math.abs(m - cam) < 160 && (st.gates || []).indexOf(m) < 0) this.across(x, Y(m) - S / 2, m, st);
     if (cam < 30) this.start(x, cy - S / 2 + cam * s, cy + S / 2 + cam * s, win);
-    st.boats.forEach(function (b) { self.trace(x, b, dt, s, win, st); });
+    st.boats.forEach(function (b) { b.go = self.round(b); if (b.go && !b.gone) { x.strokeStyle = 'rgba(' + P.shadow + ',.5)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(b.x, b.y, b.go.rx, b.go.ry, 0, 0, TAU); x.stroke(); } self.trace(x, b, dt, s, win, st); });
     if (st.record !== null && st.record !== undefined && st.record < st.metres) this.record(x, Y(st.record) - S / 2, st, cam, y0, y1); else this.tag = null;
-    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); skier(x, S, self.mem[b.id].pose, b.slowed, c); x.restore(); });
-    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b); x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (win) skier(x, S, k.pose, b.slowed, c); else sculler(x, S, k.pose, b.slowed, c); x.restore(); });
+    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.scale(b.go.s, b.go.s); } skier(x, S, self.mem[b.id].pose, b.slowed, c); x.restore(); });
+    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b); x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.rotate(b.go.a); x.scale(b.go.s, b.go.s); }
+      if (b.aiming) { x.lineCap = 'butt'; x.strokeStyle = c.body; x.lineWidth = 0.05 * S; x.beginPath(); x.moveTo(0.10 * S, 0.02 * S); x.lineTo(0.10 * S, -0.58 * S); x.stroke(); x.strokeStyle = '#a9703c'; x.lineWidth = 0.075 * S; x.beginPath(); x.moveTo(0.10 * S, 0.04 * S); x.lineTo(0.10 * S, -0.26 * S); x.stroke(); if (b.flash < 0.14) { x.fillStyle = '#ffd36b'; x.beginPath(); x.arc(0.10 * S, -0.66 * S, 0.09 * S, 0, TAU); x.fill(); } }
+      if (win) skier(x, S, k.pose, b.slowed, c); else sculler(x, S, k.pose, b.slowed, c); x.restore(); });
     st.boats.forEach(function (b) { if (!b.gone) self.blast(x, b, win, st, true); });
     for (y = off; y < y1; y += TH) x.drawImage(this.land, 0, y, W, TH);
     if (Math.abs(st.metres - cam) < 420) this.finish(x, this.arch(st));
@@ -202,6 +205,19 @@
   A.across = function (x, y, m, st) {
     var P = this.P, col = P.ink === 'dark' ? P.near : '#fff3e2', t = m.toLocaleString('en-CA') + ' m'; x.strokeStyle = rgba(col, 0.5); x.lineWidth = 1.2; x.setLineDash([2, 6]); x.beginPath(); x.moveTo(this.x0, y); x.lineTo(this.x0 + this.lw * this.n, y); x.stroke(); x.setLineDash([]);
     x.font = '500 13px ' + FONT; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; var f = this.free(st, y - 17, 17, x.measureText(t).width + 8); if (this.hush > this.t) return; var ry = st.record === null || st.record === undefined || st.record >= st.metres ? -999 : this.cy + this.lens(st.record - st.cam) - this.S / 2; if (f.c < 0.9 && Math.abs(ry - y + 8) > 30 && this.cy + this.lens(st.metres - st.cam) - this.S / 2 < y - 34) this.say(x, t, f.px + 4, y - 4, col);
+  };
+  // The shooting range across the course: a mat for everyone, and each one's five targets ahead of them. A filled target is a hit, a cross a miss.
+  A.range = function (x, y, n, st) {
+    var self = this, P = this.P, S = this.S, x0 = this.x0 - 2, w = this.lw * this.n + 4, top = y - S * 0.5 - 37, bw = Math.min(this.lw - 5, 52), R = bw * 0.078; if (y < -S * 2 || y > this.H + S * 2) return;
+    x.fillStyle = 'rgba(' + P.shadow + ',.28)'; x.fillRect(x0 - 8, top + 8, w, 11); x.fillStyle = '#2f6fb0'; x.fillRect(x0, top, w, 14); x.fillStyle = CREAM; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('CHAMP DE TIR', x0 + w * 0.25, top + 7.5); x.fillText('RANGE', x0 + w * 0.75, top + 7.5);
+    st.boats.forEach(function (b) {
+      var cx = self.x0 + self.lw * (b.lane + 0.5), ty = top + 25, shots = b.range && b.range[n] || []; x.fillStyle = 'rgba(' + P.shadow + ',.30)'; x.fillRect(cx - self.lw * 0.32, y - S * 0.42, self.lw * 0.64, S * 0.92); x.fillStyle = P.body; x.fillRect(cx - bw / 2, ty - 6.5, bw, 13);
+      for (var i = 0; i < 5; i++) { var px = cx + (i - 2) * bw * 0.19, s = shots[i]; x.beginPath(); if (s === false) { x.moveTo(px - R * 0.7, ty - R * 0.7); x.lineTo(px + R * 0.7, ty + R * 0.7); x.moveTo(px + R * 0.7, ty - R * 0.7); x.lineTo(px - R * 0.7, ty + R * 0.7); x.lineWidth = 1.5; x.strokeStyle = '#ff9a8f'; x.stroke(); } else { x.arc(px, ty, R, 0, TAU); if (s) { x.fillStyle = '#fff'; x.fill(); } else { x.lineWidth = 1.1; x.strokeStyle = 'rgba(255,255,255,.6)'; x.stroke(); } } }
+    });
+  };
+  // going round a small oval beside the range, once for every miss
+  A.round = function (b) {
+    if (!b.loops) return null; var q = b.loop % 1 * TAU, k = smooth(clamp(Math.min(b.loop, b.loops - b.loop) / 0.12, 0, 1)), rx = this.lw * 0.27, ry = this.S * 0.50; return { x: Math.sin(q) * rx * k, y: -Math.cos(q) * ry * k, a: Math.atan2(Math.cos(q) * rx, -Math.sin(q) * ry) * k, s: lerp(1, 0.68, k), rx: rx, ry: ry };
   };
   A.start = function (x, bow, stern, win) {
     var x0 = this.x0 - 2, w = this.lw * this.n + 4, P = this.P, i; x.fillStyle = 'rgba(' + P.shadow + ',.28)'; x.fillRect(x0 - 8, bow - 6, w, 13); x.fillStyle = RED; x.fillRect(x0, bow - 15, w, 15); x.fillStyle = CREAM; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D\u00c9PART', x0 + w * 0.25, bow - 7); x.fillText('START', x0 + w * 0.75, bow - 7);
@@ -279,7 +295,7 @@
   A.say = function (x, t, px, y, col, own) { var P = this.P; x.lineJoin = 'round'; x.lineWidth = own ? 5 : 3; x.strokeStyle = P.ink === 'dark' ? rgba(own ? '#ffffff' : P.ground[1], own ? 0.95 : 0.85) : rgba(P.body, 0.66); x.strokeText(t, px, y); x.fillStyle = col; x.fillText(t, px, y); };
   A.labels = function (x, st, y0, y1) {
     var self = this, S = this.S, big = this.lw > 60, P = this.P, dark = P.ink === 'dark', win = this.world === 'winter', arch = this.arch(st); x.textAlign = 'center'; x.textBaseline = 'top';
-    var under = function (b) { var y = Math.min(b.y + S / 2 + 5, y1 - 33); return y < arch + 13 && y + 32 > arch - 12 ? arch + 14 : y; };
+    var under = function (b) { var y = Math.min(b.y + S * (b.loops ? 0.88 : 0.5) + 5, y1 - 33); return y < arch + 13 && y + 32 > arch - 12 ? arch + 14 : y; };
     st.boats.forEach(function (b) {
       if (b.gone || b.y + S * 0.2 > y1) return; var size = big ? 14.5 : 13, y = under(b), nm = b.own && !st.idle ? 'You' : b.name, max = self.lw - 3; if (!st.idle && !st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && Math.abs(under(o) - y) < 34; })) max = Math.max(max, Math.min(self.lw + 16, 2 * Math.min(b.x, self.W - b.x) - 6)); if (!st.idle && !st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && (Math.abs(under(o) - y) < 34 || (o.y + S * 0.42 > y && o.y - S / 2 < y + 32)); })) max = Math.min(self.lw * 1.7, 2 * Math.min(b.x, self.W - b.x) - 6); if (st.idle) y = self.cy + S / 2 + (win ? 10 : 18); x.font = '600 ' + size + 'px ' + FONT; while (x.measureText(nm).width > max && size > 11.5) { size -= 0.5; x.font = '600 ' + size + 'px ' + FONT; }
       if (x.measureText(nm).width > max) { while (nm.length > 2 && x.measureText(nm + '\u2026').width > max) nm = nm.slice(0, -1); nm = nm.trim() + '\u2026'; }
@@ -289,7 +305,7 @@
   // the whole course at a glance, under the figures at the top of the screen, in the manner of the solo race
   A.course = function (st, cx, cy, w) {
     var x = this.x, self = this, P = this.P, X = function (d) { return cx + w * clamp(d / st.metres, 0, 1); }; x.lineCap = 'round'; x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 3; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + w, cy); x.stroke();
-    x.fillStyle = '#fff'; x.fillRect(cx + w - 1, cy - 7, 2.6, 14); if (st.record !== null && st.record !== undefined) { x.fillStyle = GOLD; x.fillRect(X(st.record) - 1.4, cy - 8, 2.8, 16); }
+    x.fillStyle = '#fff'; x.fillRect(cx + w - 1, cy - 7, 2.6, 14); (st.gates || []).forEach(function (g) { x.fillStyle = '#fff'; x.beginPath(); x.arc(X(g), cy, 4.2, 0, TAU); x.fill(); x.fillStyle = '#101826'; x.beginPath(); x.arc(X(g), cy, 2.6, 0, TAU); x.fill(); }); if (st.record !== null && st.record !== undefined) { x.fillStyle = GOLD; x.fillRect(X(st.record) - 1.4, cy - 8, 2.8, 16); }
     st.boats.slice().sort(function (a, b) { return (a.own ? 1 : 0) - (b.own ? 1 : 0); }).forEach(function (b) { x.globalAlpha = b.away ? 0.4 : 1; x.fillStyle = b.own ? '#fff' : P.body; x.beginPath(); x.arc(X(b.d), cy, b.own ? 8 : 6, 0, TAU); x.fill(); x.fillStyle = self.colours(b).main; x.beginPath(); x.arc(X(b.d), cy, b.own ? 5.8 : 4.7, 0, TAU); x.fill(); }); x.globalAlpha = 1;
   };
   window.Above = Above;
