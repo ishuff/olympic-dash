@@ -56,7 +56,7 @@
   /* ---------- questions ---------- */
   // The bank keeps growing while people play. An open page looks for new or mended questions every few minutes and takes them in quietly; a look that
   // fails changes nothing. The list itself is never replaced, because Race together holds the same one.
-  /* Science mode: the beaker at the top right. This phone's questions come from science.json and its racers wear lab coats; everything else is the same.
+  /* Science mode: the flask at the top right. This phone's questions come from science.json and its racers wear lab coats; everything else is the same.
      The button shows itself once there are enough questions to race with. */
   var sci = [], lab = store.get('lab', false) === true, ENOUGH = 40;
   function cur() { return lab && sci.length >= ENOUGH ? sci : bank; }
