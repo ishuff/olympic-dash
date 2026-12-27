@@ -58,10 +58,14 @@
   // fails changes nothing. The list itself is never replaced, because Race together holds the same one.
   /* Science mode: the flask at the top right. This phone's questions come from science.json and its racers wear lab coats; everything else is the same.
      The button shows itself once there are enough questions to race with. */
-  var sci = [], lab = store.get('lab', false) === true, ENOUGH = 40;
+  var sci = [], lab = store.get('lab', 0), ENOUGH = 40, SCIENCE = ['', 'easy', 'medium', 'hard'];
+  lab = lab === true ? 2 : SCIENCE[lab] ? lab : 0;        // 0 is off; the flask fills to its first, second or third mark
   function cur() { return lab && sci.length >= ENOUGH ? sci : bank; }
   function seenKey() { return cur() === sci ? 'seensci' : 'seen'; }
-  function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Leave science mode' : 'Science mode'); Scene.lab = cur() === sci; }
+  // Easy, medium or hard, in science only. The race asks for a level from 1 to 3; medium gives it, easy mostly a step down, hard a step up or more.
+  function tune(lv) { var r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 || lv === 2 && r < 0.35 ? 2 : 1) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
+  function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; if (b.hidden) $('labtip').hidden = true; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Science mode, ' + SCIENCE[lab] : 'Science mode, off'); b.setAttribute('data-level', cur() === sci ? lab : 0);
+    var y = [13.7, 16.7, 13.7, 10.7][lab], e = (y - 8.2) * 0.5258; b.querySelector('.mix').setAttribute('d', 'M' + (9.8 - e) + ' ' + y + 'H' + (14.2 + e) + 'L19.3 17.9a2.2 2.2 0 0 1-1.95 3.3H6.65A2.2 2.2 0 0 1 4.7 17.9z'); Scene.lab = cur() === sci; }
   function more(d, bank) {
     var by = {}; bank.forEach(function (q) { by[q.id] = q; });
     (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
@@ -87,7 +91,7 @@
   }
   function choose(mode) {
     var old = stale(store.get(seenKey(), [])), science = cur() === sci;
-    var slots = LADDER.map(function (lv, i) { return { lv: lv, i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
+    var slots = LADDER.map(function (lv, i) { return { lv: tune(lv), i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
     slots.forEach(function (s) { s.ca = cas.indexOf(s.i) >= 0; });
     if (mode === 'all' && !science) { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
     var topics = {}, answers = {}, used = {}, out = [], pool = cur().filter(function (q) { return science || mode === 'all' || q.season === (mode === 'winter' ? 'W' : 'S'); });
@@ -324,7 +328,18 @@
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { open_('invite'); }, rooms: function () { open_('rooms'); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
-  $('lab').onclick = function () { lab = !lab; store.set('lab', lab); labShow(); toast(lab ? 'Science mode' : 'Back to the Olympics'); };
+  // Tap for the next level, hold to turn it off. A small tip beside the flask says so for a few seconds.
+  function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); t.hidden = false; clearTimeout(labTip.t); labTip.t = setTimeout(function () { t.hidden = true; }, ms || 3200); }
+  function labSet(v) { lab = v; store.set('lab', lab); labShow(); labTip(); }
+  (function (b) {
+    var timer = 0, held = false, stop = function () { clearTimeout(timer); };
+    b.onpointerdown = function (e) { held = false; stop(); if (lab && !e.button) timer = setTimeout(function () { held = true; labSet(0); }, 550); };
+    b.onpointerup = b.onpointercancel = stop; b.onpointerleave = function (e) { stop(); if (e.pointerType === 'mouse') $('labtip').hidden = true; };
+    b.onpointerenter = function (e) { if (e.pointerType === 'mouse') labTip(6000); };
+    b.oncontextmenu = function (e) { e.preventDefault(); };
+    b.onkeydown = function (e) { if (e.key === 'Escape' && lab) labSet(0); };
+    b.onclick = function () { stop(); if (held) { held = false; return; } labSet(lab % 3 + 1); };
+  })($('lab'));
   $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympic Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
   window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
@@ -339,7 +354,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, tune: tune, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();
