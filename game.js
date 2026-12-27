@@ -114,7 +114,7 @@
   }
   function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
   function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
-  // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes. The medals hang from the line above.
+  // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes.
   function drawWins(ol) {
     var list = rows('together'), KINDS = ['gold', 'silver', 'bronze'], of = function (r) { return [r.s, r.two || 0, r.three || 0]; };
     var c = function (ms) { var s = Math.floor(ms / 100); return Math.floor(s / 600) + ':' + ('0' + Math.floor(s / 10) % 60).slice(-2) + '.' + s % 10; };
