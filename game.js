@@ -144,7 +144,8 @@
   function drawLeads() {
     document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append('Leader', el('b', '', r.n + ', ' + m(r.s))); } });
   }
-  function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; $('board').hidden = false; $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
+  function boardUp(on) { $('board').hidden = !on; document.body.classList.toggle('reading', on); }        // the flask sits above everything, so it steps aside while the standings are open
+  function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; boardUp(true); $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
   function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
   // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes.
   function drawWins(ol) {
@@ -288,7 +289,7 @@
   function open_(kind) { var go_ = function () { fromHome = kind === 'invite'; gate(kind); }; if (group) go_(); else refresh().then(function () { if (group) go_(); else toast('No connection just now. Try again.'); }); }
   function toHome() { drawPlayer(); drawLeads(); show('home'); layout(true); }
   function gate(kind) {
-    var w = GATE[kind], ready_ = kind === 'made' || kind === 'invite', form = kind === 'join' || kind === 'new' || kind === 'name', mine = kind === 'rooms', list = mine || kind === 'lost' && known.length > 0; if (!form && !ready_) before = kind; if (kind === 'lost' && window.__od.away && window.__od.leaveRoom) window.__od.leaveRoom(); race = null; $('board').hidden = true;
+    var w = GATE[kind], ready_ = kind === 'made' || kind === 'invite', form = kind === 'join' || kind === 'new' || kind === 'name', mine = kind === 'rooms', list = mine || kind === 'lost' && known.length > 0; if (!form && !ready_) before = kind; if (kind === 'lost' && window.__od.away && window.__od.leaveRoom) window.__od.leaveRoom(); race = null; boardUp(false);
     $('gateh').textContent = w[0]; $('gatep').textContent = w[1]; $('gatep').className = mine ? 'brief' : ''; if (list) drawRooms(); $('gaterooms').hidden = !list; $('gateask').hidden = $('gatename').hidden = !mine; $('gateask').textContent = roomName(boards) ? 'Invite people to ' + roomName(boards) : 'Invite people to this group'; $('gatetwo').hidden = ready_ || form; $('gatetwo').className = list ? 'pair' : ''; $('gatemake').className = list ? 'second' : 'primary'; $('gatejoin').hidden = !form; $('gateback').hidden = !form && !mine; asked = kind;
     var c = $('gatecode'), code = kind === 'join'; c.value = kind === 'name' ? roomName(boards) : ''; c.maxLength = code ? 300 : 14; c.setAttribute('autocapitalize', code ? 'characters' : 'words'); $('gatego').textContent = code ? 'Join' : kind === 'new' ? 'Make the group' : 'Save'; say(code ? 'Group link or code' : 'Group name'); $('gatenum').lastElementChild.textContent = (group.slice(0, 5) + ' ' + group.slice(5)).toUpperCase(); $('gateshare').hidden = !ready_; $('gatefriend').hidden = kind !== 'invite'; $('gateplay').textContent = kind === 'made' ? 'Start playing' : 'Back';
     show('gate'); layout(true);
@@ -323,12 +324,12 @@
   $('change').onclick = function () { player = ''; store.set('name', ''); drawPlayer(); $('name').focus(); };
   $('next').onclick = function () { if (race && !race.open && screen === 'told') nextQuestion(); };
   $('again').onclick = function () { start(race.mode); };
-  $('closeboard').onclick = function () { $('board').hidden = true; };
-  $('board').addEventListener('click', function (e) { if (e.target === $('board')) $('board').hidden = true; });
+  $('closeboard').onclick = function () { boardUp(false); };
+  $('board').addEventListener('click', function (e) { if (e.target === $('board')) boardUp(false); });
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tabMode = b.dataset.mode; drawBoard(); note(true); }; });
   document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(b.dataset.tab); }; });
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { open_('invite'); }, rooms: function () { open_('rooms'); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') boardUp(false); if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
   // Tap for the next level, hold to turn it off. A small tip beside the flask says so for a few seconds.
   function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); var h = $('title'), home = stage.classList.contains('athome');   // on the start screen it waits below the title, which is moving
