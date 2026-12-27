@@ -1,4 +1,4 @@
-/* Olympic Dash: the race, the scoring and the family standings. */
+/* Olympic Dash: the race, the scoring and the group standings. */
 (function () {
   'use strict';
 
@@ -31,8 +31,8 @@
   function dropRoom(g) { known = known.filter(function (r) { return r.g !== g; }); store.set('rooms', known); }
   function roomName(b) { return b && b.name || ''; }
   function people(b) { var n = [], had = {}; ['together', 'all', 'winter', 'summer'].forEach(function (m) { (b && Array.isArray(b[m]) ? b[m] : []).forEach(function (r) { var k = String(r.n).toLowerCase(); if (!had[k]) { had[k] = 1; n.push(r.n); } }); }); return !n.length ? 'Nobody has raced here yet' : n.length < 4 ? n.join(', ') : n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more'; }
-  function drawRoom() { var t = roomName(boards) ? roomName(boards) + ' standings' : 'Standings'; $('toboard').textContent = $('boardh').textContent = t; $('board').setAttribute('aria-label', t); }
-  function inHere() { var n = roomName(boards); return n && n !== 'Family' ? n : n ? 'the family' : 'the room'; }
+  function drawRoom() { var n = roomName(boards), t = n ? n + ' standings' : 'Standings'; $('here').textContent = (n || 'Groups') + ' \u25be'; $('here').setAttribute('aria-label', n ? 'You are in ' + n + '. Switch groups' : 'Your groups'); $('boardh').textContent = t; $('board').setAttribute('aria-label', t); }
+  function inHere() { var n = roomName(boards); return n || 'the group'; }
   function enterRoom(g) { group = g; old = false; store.set('group', g); try { history.replaceState(null, '', location.pathname + location.search + '#' + g); } catch (e) { /* the phone still remembers it */ } }
   if (group) enterRoom(group); else old = !!(player || store.get('id', '') || store.get('pb', null));
 
@@ -261,41 +261,42 @@
   function home(clear) { fadeThrough(function () { race = null; if (clear) { player = ''; store.set('name', ''); } scene.reset(); drawPlayer(); drawLeads(); show('home'); layout(true); refresh(); }); }
   // The room screen: make one, invite people to it, or say that a link does not work.
   var GATE = {
-    make: ['Play with your family', 'Make a private room and send them the link, or join the room you were invited to. Only people in a room see its races and standings.'],
-    join: ['Join a room', 'Paste the link you were sent, or type the ten letters and numbers of the room code.'],
-    new: ['Make a room', 'Give it a name, such as Family or Ski friends. Everyone in the room will see it.'],
-    name: ['Name this room', 'Everyone in the room will see the new name.'],
-    rooms: ['Your rooms', 'Only you can see this list. To add a room, open the link you were sent or enter its code.'],
-    lost: ['This room link does not work', 'Check the link with whoever sent it, or choose another room.'],
-    made: ['Your room is ready', 'Send the link to the people you want in it. Nobody else can find the room.'],
-    invite: ['Invite people', 'Anyone with this link joins this room, its races and its standings.']
+    make: ['Play with your group', 'Make a private group and send them the link, or join the one you were invited to. Only its members see its races and standings.'],
+    join: ['Join a group', 'Paste the link you were sent, or type the ten letters and numbers of the group code.'],
+    new: ['Make a group', 'Give it a name. Everyone in the group sees it, and anyone in the group can change it later.'],
+    name: ['Rename this group', 'Everyone in the group will see the new name.'],
+    rooms: ['Your groups', 'Only you can see this list. To add a group, open the link you were sent or enter its code.'],
+    lost: ['This group link does not work', 'Check the link with whoever sent it, or choose another group.'],
+    made: ['Your group is ready', 'Send the link to the people you want in it. Nobody else can find the group.'],
+    invite: ['Invite people', 'Anyone with this link joins this group, its races and its standings.']
   };
-  var asked = '', before = 'make';
+  var asked = '', before = 'make', fromHome = false;
   function drawRooms() {
     var box = $('gaterooms'); box.textContent = ''; known.forEach(function (r) {
-      var here = r.g === group, b = el('button', 'mode'), t = el('span'), s = el('span', 'lead', here ? 'You are here' : ''); b.type = 'button'; t.append(el('strong', '', roomName(r.b) || 'Room ' + r.g.slice(0, 5).toUpperCase()), el('small', '', people(r.b))); b.append(t, s); if (here) b.setAttribute('aria-current', 'true'); b.onclick = function () { go(r.g, s); }; box.append(b);
+      var here = r.g === group, b = el('button', 'mode'), t = el('span'), s = el('span', 'lead', here ? 'You are here' : ''); b.type = 'button'; t.append(el('strong', '', roomName(r.b) || 'Group ' + r.g.slice(0, 5).toUpperCase()), el('small', '', people(r.b))); b.append(t, s); if (here) b.setAttribute('aria-current', 'true'); b.onclick = function () { go(r.g, s); }; box.append(b);
     });
   }
   // Into another room: ask for its standings first, so that nothing changes without a connection, then start the page afresh there.
-  function go(g, say_) { if (go.on) return; if (g === group && screen === 'gate' && $('gateh').textContent !== GATE.lost[0]) { toHome(); return; } go.on = true; if (say_) say_.textContent = 'Opening\u2026'; call({ g: g, see: true }).then(function (d) { if (d && d.error === 'room') { dropRoom(g); drawRooms(); toast('That room is closed.'); return; } if (!d || !d.ok) throw d; move(g, d.boards); }).catch(function () { if (say_) say_.textContent = ''; toast('No connection just now. Try again.'); }).then(function () { go.on = false; }); }
+  function go(g, say_) { if (go.on) return; if (g === group && screen === 'gate' && $('gateh').textContent !== GATE.lost[0]) { toHome(); return; } go.on = true; if (say_) say_.textContent = 'Opening\u2026'; call({ g: g, see: true }).then(function (d) { if (d && d.error === 'room') { dropRoom(g); drawRooms(); toast('That group is closed.'); return; } if (!d || !d.ok) throw d; move(g, d.boards); }).catch(function () { if (say_) say_.textContent = ''; toast('No connection just now. Try again.'); }).then(function () { go.on = false; }); }
   function move(g, b) { store.set('room', null); store.set('boards', b); store.set('came', true); keepRoom(g, b); enterRoom(g); location.reload(); }
+  function open_(kind) { var go_ = function () { fromHome = kind === 'invite'; gate(kind); }; if (group) go_(); else refresh().then(function () { if (group) go_(); else toast('No connection just now. Try again.'); }); }
   function toHome() { drawPlayer(); drawLeads(); show('home'); layout(true); }
   function gate(kind) {
     var w = GATE[kind], ready_ = kind === 'made' || kind === 'invite', form = kind === 'join' || kind === 'new' || kind === 'name', mine = kind === 'rooms', list = mine || kind === 'lost' && known.length > 0; if (!form && !ready_) before = kind; if (kind === 'lost' && window.__od.away && window.__od.leaveRoom) window.__od.leaveRoom(); race = null; $('board').hidden = true;
-    $('gateh').textContent = w[0]; $('gatep').textContent = w[1]; $('gatep').className = mine ? 'brief' : ''; if (list) drawRooms(); $('gaterooms').hidden = !list; $('gateask').hidden = $('gatename').hidden = !mine; $('gateask').textContent = roomName(boards) ? 'Invite people to ' + roomName(boards) : 'Invite people to this room'; $('gatetwo').hidden = ready_ || form; $('gatetwo').className = list ? 'pair' : ''; $('gatemake').className = list ? 'second' : 'primary'; $('gatejoin').hidden = !form; $('gateback').hidden = !form && !mine; asked = kind;
-    var c = $('gatecode'), code = kind === 'join'; c.value = kind === 'name' ? roomName(boards) : ''; c.maxLength = code ? 300 : 14; c.setAttribute('autocapitalize', code ? 'characters' : 'words'); $('gatego').textContent = code ? 'Join' : kind === 'new' ? 'Make the room' : 'Save'; say(code ? 'Room link or code' : 'Room name'); $('gatenum').lastElementChild.textContent = (group.slice(0, 5) + ' ' + group.slice(5)).toUpperCase(); $('gateshare').hidden = !ready_; $('gatefriend').hidden = kind !== 'invite'; $('gateplay').textContent = kind === 'made' ? 'Start playing' : 'Back';
+    $('gateh').textContent = w[0]; $('gatep').textContent = w[1]; $('gatep').className = mine ? 'brief' : ''; if (list) drawRooms(); $('gaterooms').hidden = !list; $('gateask').hidden = $('gatename').hidden = !mine; $('gateask').textContent = roomName(boards) ? 'Invite people to ' + roomName(boards) : 'Invite people to this group'; $('gatetwo').hidden = ready_ || form; $('gatetwo').className = list ? 'pair' : ''; $('gatemake').className = list ? 'second' : 'primary'; $('gatejoin').hidden = !form; $('gateback').hidden = !form && !mine; asked = kind;
+    var c = $('gatecode'), code = kind === 'join'; c.value = kind === 'name' ? roomName(boards) : ''; c.maxLength = code ? 300 : 14; c.setAttribute('autocapitalize', code ? 'characters' : 'words'); $('gatego').textContent = code ? 'Join' : kind === 'new' ? 'Make the group' : 'Save'; say(code ? 'Group link or code' : 'Group name'); $('gatenum').lastElementChild.textContent = (group.slice(0, 5) + ' ' + group.slice(5)).toUpperCase(); $('gateshare').hidden = !ready_; $('gatefriend').hidden = kind !== 'invite'; $('gateplay').textContent = kind === 'made' ? 'Start playing' : 'Back';
     show('gate'); layout(true);
   }
-  function invite() { var n = roomName(boards); return 'Olympic Dash: a trivia race. This link opens our private room' + (n ? ', ' + n : '') + '.'; }
+  function invite() { var n = roomName(boards); return 'Olympic Dash: a trivia race. This link opens our private group' + (n ? ', ' + n : '') + '.'; }
   function link() { return location.origin + location.pathname + (group ? '#' + group : ''); }
   function say(t) { $('gatesay').textContent = t; }        // beside the box, where nothing is covered
   function join() {
-    var v = $('gatecode').value, at = v.lastIndexOf('#'), g = (at < 0 ? v : v.slice(at + 1)).replace(/[^a-z0-9]/gi, '').toLowerCase(), b = $('gatego'); if (b.disabled) return; if (g.length !== 10) { say('A room code has ten letters and numbers.'); return; }
-    b.disabled = true; call({ g: g, see: true }).then(function (d) { if (d && d.error === 'room') { say('No room has that code. Try again.'); return; } if (!d || !d.ok) throw d; $('gatecode').blur(); move(g, d.boards); }).catch(function () { say('No connection just now. Try again.'); }).then(function () { b.disabled = false; });
+    var v = $('gatecode').value, at = v.lastIndexOf('#'), g = (at < 0 ? v : v.slice(at + 1)).replace(/[^a-z0-9]/gi, '').toLowerCase(), b = $('gatego'); if (b.disabled) return; if (g.length !== 10) { say('A group code has ten letters and numbers.'); return; }
+    b.disabled = true; call({ g: g, see: true }).then(function (d) { if (d && d.error === 'room') { say('No group has that code. Try again.'); return; } if (!d || !d.ok) throw d; $('gatecode').blur(); move(g, d.boards); }).catch(function () { say('No connection just now. Try again.'); }).then(function () { b.disabled = false; });
   }
   function name() {        // a new room, or a new name for this one
-    var b = $('gatego'), n = clean($('gatecode').value), made = asked === 'new', t = b.textContent; if (b.disabled) return; if (!n) { say('Type a name for the room.'); return; } b.disabled = true; b.textContent = made ? 'Making your room\u2026' : 'Saving\u2026';
-    call(made ? { make: true, name: n } : { rename: n }).then(function (d) { if (!d || !d.ok) throw d; $('gatecode').blur(); if (made) store.set('room', null); gate(made ? 'made' : 'rooms'); }).catch(function (d) { b.textContent = t; say(d && d.error === 'no more rooms' ? 'No new rooms just now. Try again in an hour.' : 'No connection just now. Try again.'); }).then(function () { b.disabled = false; });
+    var b = $('gatego'), n = clean($('gatecode').value), made = asked === 'new', t = b.textContent; if (b.disabled) return; if (!n) { say('Type a name for the group.'); return; } b.disabled = true; b.textContent = made ? 'Making your group\u2026' : 'Saving\u2026';
+    call(made ? { make: true, name: n } : { rename: n }).then(function (d) { if (!d || !d.ok) throw d; $('gatecode').blur(); if (made) store.set('room', null); gate(made ? 'made' : 'rooms'); }).catch(function (d) { b.textContent = t; say(d && d.error === 'no more rooms' ? 'No new groups just now. Try again in an hour.' : 'No connection just now. Try again.'); }).then(function () { b.disabled = false; });
   }
   // The phone's own share menu: text, email, whatever it offers. Where there is none, the link is copied.
   function send(text, url) { if (navigator.share) navigator.share({ title: 'Olympic Dash', text: text, url: url }).catch(function (e) { if (e && e.name !== 'AbortError') copy(text + ' ' + url, url); }); else copy(text + ' ' + url, url); }
@@ -320,11 +321,11 @@
   $('board').addEventListener('click', function (e) { if (e.target === $('board')) $('board').hidden = true; });
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tabMode = b.dataset.mode; drawBoard(); note(true); }; });
   document.querySelectorAll('[data-open=board]').forEach(function (b) { b.onclick = function () { openBoard(b.dataset.tab); }; });
-  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, rooms: function () { if (group) gate('rooms'); else refresh().then(function () { if (group) gate('rooms'); else toast('No connection just now. Try again.'); }); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
+  document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { open_('invite'); }, rooms: function () { open_('rooms'); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') $('board').hidden = true; if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
-  [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite') gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
+  [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
   $('lab').onclick = function () { lab = !lab; store.set('lab', lab); labShow(); toast(lab ? 'Science mode' : 'Back to the Olympics'); };
-  $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympic Dash: a trivia race for families. Open this to make a private room for yours.', location.origin + location.pathname); };
+  $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympic Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
   window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
   if (window.ResizeObserver) new ResizeObserver(function () { layout(); }).observe($('panel'));
@@ -340,5 +341,5 @@
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
   window.__od.kit = { board: BOARD, ready: ready, bank: cur, seen: function () { return store.get(seenKey(), []); }, lab: labShow, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
-  refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this room') + '. Your other rooms are under Rooms and invites.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the room'));
+  refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();
