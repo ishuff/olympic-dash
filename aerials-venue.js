@@ -223,10 +223,11 @@
   V.cheering = function () { var j = this.jump; if (this.party) return this.reduced ? 0 : 0.8; if (!j || this.none || this.reduced) return 0; var t = this.t - j.touch, g = j.grade(); return j.told && g < 4 ? smooth(t / 0.25) * (1 - smooth((t - 3.2) / 1.2)) * lerp(1, 0.45, g / 3) : 0; };
   V.stand = function (x) {        // two small stands, with the mountains left open between them
     var self = this, s = this.cam.s, rows = 4, joy = this.cheering(), gy = hill.on(50).y; [[32, 39.4], [52.5, 61]].forEach(function (S, k) {
-      var x0 = S[0], x1 = S[1], y0 = hill.on(k ? 50 : 36).y, r, i; if (self.X(x0, FAR) > self.W + 60 || self.X(x1, FAR) < -60) return;
+      var x0 = S[0], x1 = S[1], y0 = hill.on(k ? 50 : 36).y, seats = Math.floor((x1 - x0 - 1.3) / 0.78) + 1, r, i;       // the end seats leave room for an arm in the air
+      if (self.X(x0, FAR) > self.W + 60 || self.X(x1, FAR) < -60) return;
       for (r = rows - 1; r >= 0; r--) {
         var z = FAR + 2 + r * 1.3, y = y0 + 0.7 + r * 0.74, a = self.X(x0, z), b = self.X(x1, z), top = self.Y(y, z), low = self.Y(gy - 2, z); if (r === rows - 1) { x.fillStyle = P.tree; x.fillRect(a, top - 1.05 * s, b - a, low - top + 1.05 * s); for (i = 0; i < 3; i++) pennant(x, a + (b - a) * (0.12 + i * 0.36), top - 2.5 * s, 1.35 * s, 0.66 * s, self.reduced ? 0.6 : self.t + i, i + k), x.fillRect(a + (b - a) * (0.12 + i * 0.36) - 0.04 * s, top - 2.5 * s, 0.08 * s, 1.6 * s), x.fillStyle = P.tree; }
-        for (i = 0; i < (x1 - x0) / 0.80; i++) { var h = hash(i * 13 + r * 101 + k * 977), px = self.X(x0 + 0.4 + i * 0.80 + (h - 0.5) * 0.25, z); if (h < 0.16 || px < -12 || px > self.W + 12) continue; var jump = joy && h > 0.45 ? joy * Math.abs(Math.sin(self.t * (5 + h * 3) + h * 20)) : 0; fan(x, px, top - jump * 0.14 * s, s * 0.90, i + r * 5, jump > 0.2 && h > 0.62 ? jump : 0); }
+        for (i = 0; i < seats; i++) { var h = hash(i * 13 + r * 101 + k * 977), px = self.X(x0 + 0.65 + i * (x1 - x0 - 1.3) / (seats - 1) + (h - 0.5) * 0.25, z); if (h < 0.16 || px < -12 || px > self.W + 12) continue; var jump = joy && h > 0.45 ? joy * Math.abs(Math.sin(self.t * (5 + h * 3) + h * 20)) : 0; fan(x, px, top - jump * 0.14 * s, s * 0.90, i + r * 5, jump > 0.2 && h > 0.62 ? jump : 0); }
         x.fillStyle = mix(P.near, P.tree, 0.4); x.fillRect(a, top, b - a, low - top); x.fillStyle = rgba(P.lit2, 0.34); x.fillRect(a, top, b - a, Math.max(1, 0.05 * s));
       }
     });
