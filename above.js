@@ -95,6 +95,9 @@
   function Above(canvas, opts) { this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.reduced = !!(opts && opts.reduced); this.cap = 2; this.mem = {}; this.t = 0; this.slow = 0.016; this.frames = 0; this.y1 = null; }
   var A = Above.prototype;
   Above.vest = function (world, sky, lane, own) { return own ? RED : VEST[mod(lane, 8)]; };
+  // The start bar when it is also the button (the waiting room): the words lie over it, in the page. Dark timber until two are here, then red. box: left, top, width, height
+  Above.HIGH = 54; Above.LOW = function (h) { return Math.min(240, Math.max(126, 0.45 * h)); };        // how high it is; how far its foot stands above the end of a picture so high, in every event
+  Above.bar = function (x, box, state, dark) { x.fillStyle = state === 'go' ? '#c8202f' : dark; x.fillRect(box[0], box[1], box[2], box[3]); x.fillStyle = '#fffaf2'; x.fillRect(box[0], box[1], box[2], 1.3); x.fillRect(box[0], box[1] + box[3] - 1.3, box[2], 1.3); };
   Above.skin = function (world, sky) { var P = pal(world, sky); return { ink: P.ink, panel: P.ground[3], veil: rgba(P.body, 0.72) }; };
   A.set = function (world, lanes, sky) { lanes = clamp(lanes, 2, 8); if (this.world === world && this.n === lanes && this.sky === sky) return; if (this.world !== world) this.mem = {}; this.world = world; this.n = lanes; this.sky = sky; this.P = pal(world, sky); this.W = 0; this.resize(); };
   A.clear = function () { this.mem = {}; };
@@ -148,9 +151,10 @@
   A.frame = function (dt, st) {
     var x = this.x, W = this.W, H = this.H, P = this.P, win = this.world === 'winter', self = this, still = this.reduced; if (!W) return;
     if (this.frames++ > 40 && dt < 0.2) { this.slow = this.slow * 0.97 + dt * 0.03; if (this.frames % 90 === 0 && this.slow > 0.026 && this.cap > 1.25) { this.cap -= 0.5; this.slow = 0.016; this.resize(); } }
-    dt = Math.min(dt, 0.05); this.t += dt; if (this.y1 === null || still) this.y1 = st.y1; this.y1 += (st.y1 - this.y1) * (1 - Math.exp(-dt * (st.y1 < this.y1 ? 20 : 6)));
+    st.range0 = !!st.bar && !!st.gates && st.gates[0] === st.cam; dt = Math.min(dt, 0.05); this.t += dt; if (this.y1 === null || still) this.y1 = st.y1; this.y1 += (st.y1 - this.y1) * (1 - Math.exp(-dt * (st.y1 < this.y1 ? 20 : 6)));
     var y0 = st.y0, y1 = this.y1, S = this.S, s = SCALE[this.world], tail = S / 2 + 35, vh = y1 - y0, free = Math.max(0, vh - 16 - S - 35), cy = y0 + 16 + S / 2 + Math.max(free * 0.56, Math.min(free * 0.95, vh * 0.16 + 10)); y1 = Math.min(y1, st.y1); this.up = Math.max(30, cy - y0 - S / 2 - 8); this.dn = Math.max(14, y1 - cy - tail); if (this.lu !== Math.round(this.up)) { this.lu = Math.round(this.up); this.ku = this.kd = 0; }
-    st.boats.forEach(function (b) { if (b.since === undefined) { b.since = 99; b.push = 0; b.run = b.right = 0; } }); var mine = this.leap(dt, st, vh, cy - S / 2 - y0 - 24), mineY = cy - this.lift; cy -= this.drift; this.cy = cy;
+    st.boats.forEach(function (b) { if (b.since === undefined) { b.since = 99; b.push = 0; b.run = b.right = 0; } }); var mine = this.leap(dt, st, vh, cy - S / 2 - y0 - 24), mineY = cy - this.lift; cy -= this.drift; this.low = this.low === undefined || still ? (st.bar ? 1 : 0) : clamp(this.low + dt * 1.6 * (st.bar ? 1 : -1), 0, 1); this.high = lerp(15, Above.HIGH, smooth(this.low)); if (this.low) cy = lerp(cy, y1 - Above.LOW(vh) + S / 2 + (st.range0 ? 23 : 0), smooth(this.low));        // in the waiting room everybody stands lower, with the course before them
+    this.cy = cy; this.head = cy - S / 2 + 20; this.foot = cy + S / 2 + (win ? 5 : 19); this.bar = null;
     var home = st.boats.length && st.boats.every(function (b) { return b.d >= st.metres; }); this.home = clamp((this.home || 0) + (still ? 1 : dt * 0.9) * (home ? 1 : -1), 0, 1);
     var cam = st.cam, flow = still ? 0 : cam * s, Y = function (d) { return cy + self.lens(d - cam); }, x0 = this.x0, TH = this.land.h, y, off = mod(flow, TH) - TH;
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -162,20 +166,20 @@
     st.boats.forEach(function (b) { if (b.own) { var l = x.createLinearGradient(0, y0, 0, y1), a = P.ink === 'dark' ? [0.10, 0.62] : [0.05, 0.17]; l.addColorStop(0, 'rgba(255,255,255,' + a[0] + ')'); l.addColorStop(0.6, 'rgba(255,255,255,' + a[1] + ')'); l.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = l; x.fillRect(x0 + self.lw * b.lane + 1, y0, self.lw - 2, y1 - y0); } });
     x.globalAlpha = P.night ? 0.42 : win ? 0.24 : 0.34; for (y = off; y < y1; y += TH) x.drawImage(this.cast, 0, y, W, TH); x.globalAlpha = 1;
     this.markers(x, cam, flow, st, y1);
-    st.boats.forEach(function (b) { b.y = b === mine ? (st.record >= b.d ? Math.max(mineY, Y(st.record) + 3) : mineY) : Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); b.gone = b.y < y0 - S || b.y > y1 + S; });
+    this.arrive(dt, st); st.boats.forEach(function (b) { b.y = b === mine ? (st.record >= b.d ? Math.max(mineY, Y(st.record) + 3) : mineY) : Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); if (st.bar && win) b.y += (1 - smooth(self.came[b.id])) * 90; b.gone = b.y < y0 - S || b.y > y1 + S; });
     (st.gates || []).forEach(function (g, i) { if (Math.abs(g - cam) < 300) self.range(x, Y(g), i, st); });
     for (var m = 250; m < st.metres; m += 250) if (Math.abs(m - cam) < 160 && (st.gates || []).indexOf(m) < 0) this.across(x, Y(m) - S / 2, m, st);
-    if (cam < 30) this.start(x, cy - S / 2 + cam * s, cy + S / 2 + cam * s, win);
+    if (cam < 30 || st.bar) this.start(x, cy - S / 2 + (st.bar ? st.range0 ? -23 : 0 : cam * s), cy + S / 2 + cam * s, win, st.bar);
     st.boats.forEach(function (b) { b.go = self.round(b); if (b.go && !b.gone) { x.strokeStyle = 'rgba(' + P.shadow + ',.5)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(b.x, b.y, b.go.rx, b.go.ry, 0, 0, TAU); x.stroke(); } self.trace(x, b, dt, s, win, st); });
     if (st.record !== null && st.record !== undefined && st.record < st.metres) this.record(x, Y(st.record) - S / 2, st, cam, y0, y1); else this.tag = null;
-    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.scale(b.go.s, b.go.s); } skier(x, S, self.mem[b.id].pose, b.slowed, c); x.restore(); });
-    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b); x.save(); x.globalAlpha = b.away ? 0.42 : 1; x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.rotate(b.go.a); x.scale(b.go.s, b.go.s); }
+    if (win) st.boats.forEach(function (b) { if (b.gone) return; var c = self.colours(b); c.under = true; x.save(); x.globalAlpha = b.away ? 0.42 : st.bar ? smooth(self.came[b.id]) : 1; x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.scale(b.go.s, b.go.s); } skier(x, S, self.mem[b.id].pose, b.slowed, c); x.restore(); });
+    st.boats.forEach(function (b) { if (b.gone) return; var k = self.mem[b.id], c = self.colours(b), n = st.bar ? self.came[b.id] : 1; x.save(); if (n < 1 && !win) { x.strokeStyle = rgba(P.sky[3], 0.7 * (1 - n)); x.lineWidth = 1.3; [0.5, 0.9].forEach(function (r) { x.beginPath(); x.ellipse(b.x, b.y, r * n * self.lw * 0.62, r * (0.3 + n * 0.5) * S, 0, 0, TAU); x.stroke(); }); } x.globalAlpha = b.away ? 0.42 : smooth(n); x.translate(b.x, b.y); if (b.go) { x.translate(b.go.x, b.go.y); x.rotate(b.go.a); x.scale(b.go.s, b.go.s); }
       if (b.aiming) { x.lineCap = 'butt'; x.strokeStyle = c.body; x.lineWidth = 0.05 * S; x.beginPath(); x.moveTo(0.10 * S, 0.02 * S); x.lineTo(0.10 * S, -0.58 * S); x.stroke(); x.strokeStyle = '#a9703c'; x.lineWidth = 0.075 * S; x.beginPath(); x.moveTo(0.10 * S, 0.04 * S); x.lineTo(0.10 * S, -0.26 * S); x.stroke(); if (b.flash < 0.14) { x.fillStyle = '#ffd36b'; x.beginPath(); x.arc(0.10 * S, -0.66 * S, 0.09 * S, 0, TAU); x.fill(); } }
       if (win) skier(x, S, k.pose, b.slowed, c); else sculler(x, S, k.pose, b.slowed, c); x.restore(); });
     st.boats.forEach(function (b) { if (!b.gone) self.blast(x, b, win, st, true); });
     for (y = off; y < y1; y += TH) x.drawImage(this.land, 0, y, W, TH);
     if (Math.abs(st.metres - cam) < 420) this.finish(x, this.arch(st));
-    this.calm = st.idle; this.birds(x, W, y0, y1); x.restore();
+    this.birds(x, W, y0, y1); x.restore();
     if (win) this.snow(x, W, y0 + 26, y1, flow);
     g = x.createLinearGradient(0, y0 + 7, 0, y0 + 34); g.addColorStop(0, low); g.addColorStop(1, rgba(low, 0)); x.fillStyle = g; x.fillRect(0, y0 + 7, W, 29);
     g = x.createLinearGradient(0, y1 - 34, 0, y1); g.addColorStop(0, rgba(G[3], 0)); g.addColorStop(1, G[3]); x.fillStyle = g; x.fillRect(0, y1 - 34, W, 35);
@@ -196,9 +200,9 @@
   };
   A.markers = function (x, cam, flow, st, y1) { // cream buoys, one in five red; on snow, small pegs, and the hill's race panels at the edges
     var win = this.world === 'winter', P = this.P, gap = win ? 78 : 44, s = SCALE[this.world], n0 = Math.floor(-flow / gap) - 1, l, j, i, px, y, m, side;
-    for (l = 0; l <= this.n; l++) for (j = 0; j < y1 / gap + 3; j++) { i = n0 + j; px = this.x0 + l * this.lw; y = i * gap + flow; m = cam + (this.cy - y) / s; if (y < -10 || y > y1) continue;
+    for (l = 0; l <= this.n; l++) for (j = 0; j < y1 / gap + 3; j++) { i = n0 + j; px = this.x0 + l * this.lw; y = i * gap + flow; m = cam + (this.cy - y) / s; if (y < -10 || y > y1) continue; x.globalAlpha = y > this.cy - this.S / 2 ? 1 - smooth(this.low || 0) : 1;        // none among the names, while people wait
       if (win) { if (l && l < this.n) { x.fillStyle = 'rgba(' + P.shadow + ',.62)'; x.beginPath(); x.arc(px, y, 1.5, 0, TAU); x.fill(); } }
-      else { x.fillStyle = 'rgba(' + P.shadow + ',.35)'; x.beginPath(); x.ellipse(px - 2.4, y + 1.4, 3, 1.6, -0.4, 0, TAU); x.fill(); x.fillStyle = m > st.metres - 250 || mod(i, 5) === 0 ? RED : '#fff3e2'; x.beginPath(); x.arc(px, y, 2.3, 0, TAU); x.fill(); } }
+      else { x.fillStyle = 'rgba(' + P.shadow + ',.35)'; x.beginPath(); x.ellipse(px - 2.4, y + 1.4, 3, 1.6, -0.4, 0, TAU); x.fill(); x.fillStyle = m > st.metres - 250 || mod(i, 5) === 0 ? RED : '#fff3e2'; x.beginPath(); x.arc(px, y, 2.3, 0, TAU); x.fill(); } } x.globalAlpha = 1;
     if (win) for (j = 0, n0 = Math.floor(-flow / 190) - 1; j < y1 / 190 + 3; j++) for (side = 0; side < 2; side++) { // from above a panel is a slim bar; its shadow shows the panel and its two legs
       i = n0 + j; y = i * 190 + flow + side * 95; px = side ? this.x0 + this.lw * this.n + 5 : this.x0 - 5; if (y < -40 || y > y1 + 40) continue; x.save(); x.translate(px, y); x.fillStyle = 'rgba(' + P.shadow + ',.26)'; poly(x, [[-20, 0], [-20, 25], [-33, 32], [-33, 7]]);
       x.lineWidth = 1.2; x.strokeStyle = 'rgba(' + P.shadow + ',.30)'; x.beginPath(); x.moveTo(0, -11); x.lineTo(-21, 1); x.moveTo(0, 12); x.lineTo(-21, 24); x.stroke(); x.fillStyle = mod(i + side, 3) ? '#2f6fb0' : RED; x.fillRect(-1.7, -13, 3.4, 26); x.restore();
@@ -223,8 +227,8 @@
   A.round = function (b) {
     if (!b.loops) return null; var q = b.loop % 1 * TAU, k = smooth(clamp(Math.min(b.loop, b.loops - b.loop) / 0.12, 0, 1)), rx = this.lw * 0.27, ry = this.S * 0.50; return { x: Math.sin(q) * rx * k, y: -Math.cos(q) * ry * k, a: Math.atan2(Math.cos(q) * rx, -Math.sin(q) * ry) * k, s: lerp(1, 0.68, k), rx: rx, ry: ry };
   };
-  A.start = function (x, bow, stern, win) {
-    var x0 = this.x0 - 2, w = this.lw * this.n + 4, P = this.P, i; x.fillStyle = 'rgba(' + P.shadow + ',.28)'; x.fillRect(x0 - 8, bow - 6, w, 13); x.fillStyle = RED; x.fillRect(x0, bow - 15, w, 15); x.fillStyle = CREAM; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D\u00c9PART', x0 + w * 0.25, bow - 7); x.fillText('START', x0 + w * 0.75, bow - 7);
+  A.start = function (x, bow, stern, win, state) {
+    var x0 = this.x0 - 2, w = this.lw * this.n + 4, P = this.P, h = this.high, i; x.fillStyle = 'rgba(' + P.shadow + ',.28)'; x.fillRect(x0 - 8, bow - h + 9, w, h - 2); if (state) Above.bar(x, this.bar = [x0, bow - h, w, h], state, P.tree); else { x.fillStyle = RED; x.fillRect(x0, bow - h, w, h); x.globalAlpha = clamp((26 - h) / 11, 0, 1); x.fillStyle = CREAM; x.font = '600 10px ' + FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('D\u00c9PART', x0 + w * 0.25, bow - 7); x.fillText('START', x0 + w * 0.75, bow - 7); x.globalAlpha = 1; }
     if (win) return; x.fillStyle = 'rgba(' + P.shadow + ',.35)'; x.fillRect(x0 - 8, stern + 7, w, 11); x.fillStyle = P.tree; x.fillRect(x0, stern + 3, w, 11); x.fillStyle = mix(P.near, P.snowOn, 0.55); for (i = 0; i < w; i += 5) x.fillRect(x0 + i, stern + 3, 3.8, 9.5);      // the start pontoon
   };
   // The finish arch passes over the athletes, as it does on the hill, so its word is never under a boat.
@@ -243,10 +247,13 @@
     x.fillStyle = GOLD; x.fillRect(this.tx, y + this.ty, tw, 19); x.fillStyle = '#2a1c02'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(txt, this.tx + 7, y + this.ty + 10);
   };
   // what each athlete leaves behind: two puddles for every stroke and a wake that shortens as the shell slows; or the lines of two skis
+  A.arrive = function (dt, st) {        // in the waiting room somebody new comes up the trail to the line, or lies on the water where rings are still going out
+    var was = this.came, now = this.came = {}, self = this; if (st.bar) st.boats.forEach(function (b) { now[b.id] = !was || self.reduced ? 1 : Math.min(1, (was[b.id] || 0) + dt * 0.8); }); if (!st.boats.length || !st.bar) this.came = null;
+  };
   A.trace = function (x, b, dt, s, win, st) {
     var m = this.mem[b.id] || (this.mem[b.id] = { v: 0, marks: [], n: 0, side: 0, since: 99 }), S = this.S, P = this.P, still = this.reduced, self = this; m.v += ((st.idle ? 0 : b.v) - m.v) * (1 - Math.exp(-dt * 9)); var e = clamp((m.v - 0.16) / 1.0, 0, 1), sg = this.surge(b, st);
     if (b.since < m.since - 0.05) { m.n = 0; m.side = (m.side + (m.push === 2 ? 3 : 1)) % 2; } m.since = b.since; m.push = b.push; var quiet = still || b.over && b.since > 3;
-    m.pose = win ? stride(st.idle ? 0.12 : quiet ? 99 : b.since, st.idle ? 1 : b.push, m.side) : st.idle ? SET : quiet ? REST : row(b.since, b.push); if (still || st.idle) return;
+    m.pose = win ? stride(st.bar && this.came[b.id] < 1 ? this.came[b.id] * 2.5 % 0.8 : st.idle ? 0.12 : quiet ? 99 : b.since, st.idle ? 1 : b.push, m.side) : st.idle ? SET : quiet ? REST : row(b.since, b.push); if (still || st.idle) return;
     if (win) {
       var last = m.marks[m.marks.length - 1], f = m.pose.feet; if (!last || b.d - last.d > 0.3 || b.d < last.d) m.marks.push({ d: b.d, a: f[0].on ? b.x + f[0].x * S : null, b: f[1].on ? b.x + f[1].x * S : null });
       m.marks = m.marks.filter(function (k) { return b.y + (b.d - k.d) * s < self.H; }).slice(-70); x.strokeStyle = 'rgba(' + P.shadow + ',.40)'; x.lineWidth = 1.5; x.lineJoin = 'round'; x.beginPath();
@@ -292,16 +299,16 @@
     x.restore();
   };
   A.birds = function (x, W, y0, y1) { // the same geese, now flying between us and the course
-    if (this.P.night || this.calm) return; var t = this.reduced ? 9 : this.t, gx = mod(t * 17 + 900, W + 1500) - 60, gy = lerp(y0 + (y1 - y0) * 0.42, y0 - 20, clamp(gx / W, -0.3, 1.3)), P = this.P; if (gx > W + 90) return;
+    if (this.P.night) return; var t = this.reduced ? 9 : this.t, gx = mod(t * 17 + 900, W + 1500) - 60, gy = lerp(y0 + (y1 - y0) * 0.42, y0 - 20, clamp(gx / W, -0.3, 1.3)), P = this.P; if (gx > W + 90) return;
     [[0, 0], [-15, 3], [-3, 15], [-30, 6], [-6, 30], [-45, 9], [-9, 45]].forEach(function (g, i) { var f = 5.5 + Math.sin(t * 6 + i) * 1.6; [['rgba(' + P.shadow + ',.16)', -16, 13], [P.body, 0, 0]].forEach(function (k) { x.save(); x.translate(gx + g[0] + k[1], gy + g[1] + k[2]); x.rotate(0.85); x.fillStyle = x.strokeStyle = k[0]; x.lineWidth = 1.5; x.beginPath(); x.ellipse(0, 0, 1.2, 3.6, 0, 0, TAU); x.fill(); x.beginPath(); x.moveTo(-f, 2); x.quadraticCurveTo(-f * 0.5, -1.6, 0, -0.6); x.quadraticCurveTo(f * 0.5, -1.6, f, 2); x.stroke(); x.restore(); }); });
   };
   A.snow = function (x, W, y0, y1, flow) { var t = this.reduced ? 2 : this.t, h = y1 - y0 + 17; x.fillStyle = 'rgb(' + this.P.flake + ')'; for (var i = 0; i < 30; i++) { var z = 0.6 + (i % 5) * 0.12, y = mod(i * 59.3 + flow * 1.12 * z + t * 16 * z, h); x.globalAlpha = 0.8 * clamp((h - y) / 80, 0, 1); x.beginPath(); x.arc(mod(i * 73.7 + Math.sin(t * 0.6 + i) * 10 - t * 9 * z, W + 20) - 10, y0 + y - 20, 1.6 * z, 0, TAU); x.fill(); } x.globalAlpha = 1; };
   A.say = function (x, t, px, y, col, own) { var P = this.P; x.lineJoin = 'round'; x.lineWidth = own ? 5 : 3; x.strokeStyle = P.ink === 'dark' ? rgba(own ? '#ffffff' : P.ground[1], own ? 0.95 : 0.85) : rgba(P.body, 0.66); x.strokeText(t, px, y); x.fillStyle = col; x.fillText(t, px, y); };
   A.labels = function (x, st, y0, y1) {
-    var self = this, S = this.S, big = this.lw > 60, P = this.P, dark = P.ink === 'dark', win = this.world === 'winter', arch = this.arch(st); x.textAlign = 'center'; x.textBaseline = 'top';
+    if (st.idle) return; var self = this, S = this.S, big = this.lw > 60, P = this.P, dark = P.ink === 'dark', win = this.world === 'winter', arch = this.arch(st); x.textAlign = 'center'; x.textBaseline = 'top';
     var under = function (b) { var y = Math.min(b.y + S * (b.loops ? 0.88 : 0.5) + 5, y1 - 33); return y < arch + 13 && y + 32 > arch - 12 ? arch + 14 : y; };
     st.boats.forEach(function (b) {
-      if (b.gone || b.y + S * 0.2 > y1) return; var size = big ? 14.5 : 13, y = under(b), nm = st.idle && self.lw < 62 ? String(b.lane + 1) : b.own && !st.idle ? 'You' : b.name, max = self.lw - 3; if (!st.idle && !st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && Math.abs(under(o) - y) < 34; })) max = Math.max(max, Math.min(self.lw + 16, 2 * Math.min(b.x, self.W - b.x) - 6)); if (!st.idle && !st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && (Math.abs(under(o) - y) < 34 || (o.y + S * 0.42 > y && o.y - S / 2 < y + 32)); })) max = Math.min(self.lw * 1.7, 2 * Math.min(b.x, self.W - b.x) - 6); if (st.idle) y = self.cy + S / 2 + (win ? 10 : 18); x.font = '600 ' + size + 'px ' + FONT; while (x.measureText(nm).width > max && size > 11.5) { size -= 0.5; x.font = '600 ' + size + 'px ' + FONT; }
+      if (b.gone || b.y + S * 0.2 > y1) return; var size = big ? 14.5 : 13, y = under(b), nm = b.own ? 'You' : b.name, max = self.lw - 3; if (!st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && Math.abs(under(o) - y) < 34; })) max = Math.max(max, Math.min(self.lw + 16, 2 * Math.min(b.x, self.W - b.x) - 6)); if (!st.boats.some(function (o) { return o !== b && !o.gone && Math.abs(o.lane - b.lane) === 1 && (Math.abs(under(o) - y) < 34 || (o.y + S * 0.42 > y && o.y - S / 2 < y + 32)); })) max = Math.min(self.lw * 1.7, 2 * Math.min(b.x, self.W - b.x) - 6); x.font = '600 ' + size + 'px ' + FONT; while (x.measureText(nm).width > max && size > 11.5) { size -= 0.5; x.font = '600 ' + size + 'px ' + FONT; }
       if (x.measureText(nm).width > max) { while (nm.length > 2 && x.measureText(nm + '\u2026').width > max) nm = nm.slice(0, -1); nm = nm.trim() + '\u2026'; }
       self.say(x, nm, b.x, y, dark ? (b.own ? '#961420' : P.body) : '#fff', dark && b.own); if (b.note) { x.font = '500 ' + (big ? 13.5 : 12.5) + 'px ' + FONT; self.say(x, b.note, b.x, y + (big ? 16 : 14), dark ? P.body : '#fff', dark && b.own); }
     });

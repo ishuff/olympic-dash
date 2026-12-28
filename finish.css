@@ -10,7 +10,7 @@
 /* one corner for everything you press */
 #name, #gatecode { background: var(--paper); }
 #name, #gatecode, .choice, .primary, .second, #together, #toast, #labtip, #tgnote, .dial, #rgaim button, #rgview { border-radius: var(--r); }
-.choice, .primary, .mode, #together, #tgtags span { box-shadow: none; }
+.choice, .primary, .mode, #together { box-shadow: none; }
 #clock, #clock i, #pips i, #course, #course .done { border-radius: 0; }
 #course em { box-shadow: 0 0 0 3px #fff; }
 .choice, .second, .dial, #rgaim button { background: var(--paper); } .choice.right { background: #17704f; } .choice.wrong { background: #a8242c; } .choice.dim { background: #dbe1ea; }
@@ -49,27 +49,14 @@
 .hang b { width: 36px; height: 36px; font-size: 19px; } .hang .gold { width: 42px; height: 42px; font-size: 22px; } .hang.no b { box-shadow: none; font-weight: 400; }
 .credit { margin-top: 16px; }
 
-/* the waiting room: a start list, and ski-trail signs for the levels */
-#tgwho { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; margin-bottom: 10px; }
-#tgwho li { display: grid; grid-template-columns: 12px 5px minmax(0, 1fr) auto; gap: 8px; min-height: 31px; padding: 0; color: var(--ink); background: none; border-radius: 0; border-bottom: 1px solid var(--line); } #tgwho li.open { display: block; padding: 4px 0 0; border: 0; }
-#tgwho .no { font-size: 15px; color: var(--soft); text-align: right; } #tgwho .dot { width: 5px; height: 19px; border-radius: 0; box-shadow: none; } #tgwho .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lv { display: inline-block; flex: none; width: 13px; height: 13px; background: #15243f; } .lv1 { background: #23855a; border-radius: 50%; } .lv2 { background: #2767b5; } .lv3 { background: #15243f; transform: rotate(45deg) scale(.86); }
-#tgtip { display: flex; justify-content: center; gap: 15px; } #tgtip span { display: flex; align-items: center; gap: 6px; } #tgtip .lv { box-shadow: 0 0 0 1.5px #fff; } #tgwho .lv { box-shadow: 0 0 0 1.5px #fff; margin-right: 3px; }
-#tgtags span { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; line-height: 26px; border-radius: 3px; } #tgtags .slim span { width: 28px; height: 28px; padding: 0; justify-content: center; font-size: 0; gap: 0; } #tgtags .slim .lv { width: 15px; height: 15px; }
-.seg { grid-template-columns: 1fr 1fr; gap: 0; padding: 0; background: none; border-radius: 0; } .dark .seg { background: none; } .seg [data-world=shoot] { grid-column: auto; }
-.seg button { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; min-height: 54px; padding: 3px 4px 3px 9px; text-align: left; border-radius: var(--r); } .seg .sport { width: 34px; height: 34px; } .seg [aria-pressed=true] { background: var(--paper); }
-#tgsame { padding-left: 10px; } #tgsame i, #tgsame i::before { border-radius: 4px; } #tgsame i::before { border-radius: 2px; }
 #tgquit div { border-radius: var(--r); background: var(--paper); }
 
-#sound, #lab { top: calc(env(safe-area-inset-top, 0px) + 51px); }
+#sound, #lab { top: calc(env(safe-area-inset-top, 0px) + 51px); } body:has(#tg:not([hidden]) #tghead:not([hidden])) #sound { top: calc(env(safe-area-inset-top, 0px) + 7px); }
 /* the flask stands clear of the title and the sun */
 #stage.athome:has(#tg[hidden]) ~ #lab { top: calc(env(safe-area-inset-top, 0px) + 6px); } #stage.athome:has(#tg[hidden]) ~ #labtip { top: calc(env(safe-area-inset-top, 0px) + 8px); }
 
-@media (max-width: 379px) { .seg button { font-size: 16.5px; letter-spacing: -.01em; gap: 6px; padding-left: 6px; } .seg .sport { width: 30px; height: 30px; } .seg button { grid-template-columns: 30px 1fr; } #tgwho { column-gap: 12px; } #tgwho li { gap: 6px; } }
-@media (max-width: 359px) { #tgtip { gap: 10px; font-size: 14px; } #rows.tally li { grid-template-columns: 22px 1fr 42px 38px 38px; } .hang b { width: 33px; height: 33px; font-size: 17px; } .hang .gold { width: 38px; height: 38px; font-size: 20px; } .seg button { gap: 7px; padding: 3px 6px; } .seg .sport { width: 28px; } }
+@media (max-width: 359px) { #rows.tally li { grid-template-columns: 22px 1fr 42px 38px 38px; } .hang b { width: 33px; height: 33px; font-size: 17px; } .hang .gold { width: 38px; height: 38px; font-size: 20px; } }
 @media (max-height: 600px) { #title h1 .oly { font-size: 16px; letter-spacing: .68em; margin-right: -.68em; } }
-@media (max-height: 610px) { .mode { min-height: 47px; } #modes .slate { padding: 5px 14px 3px; } .sport { width: 30px; height: 30px; } .seg button { min-height: 44px; } .bview { height: 78px; } #tgwho { grid-template-columns: 1fr 1fr; gap: 0 14px; overflow: visible; } #tgwho li { min-height: 25px; font-size: 15.5px; } }
+@media (max-height: 610px) { .mode { min-height: 47px; } #modes .slate { padding: 5px 14px 3px; } .sport { width: 30px; height: 30px; } .bview { height: 78px; } }
 @media (orientation: landscape) and (max-height: 500px) { #modes { gap: 6px; } #modes .slate, #modes .sport { display: none; } #modes .mode, #modes .mode:nth-of-type(3) { display: block; border: 0; border-radius: var(--r); } #together { margin: 0; } #title h1 .oly { display: none; } .bview { height: 0; } }
-#tghead h2, #tgcount { white-space: nowrap; } @media (max-width: 379px) { #tghead h2 { font-size: 23px; } #tgcount { font-size: 15.5px; } }
-@media (max-height: 560px) { #tgwho { grid-template-columns: none; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: 46%; overflow-x: auto; scrollbar-width: none; } }
 .dial i { background: #15243f; }
