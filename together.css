@@ -26,7 +26,7 @@
 /* the waiting room is one picture, with three sizes of type: the event, the start, and everything else. What is underlined can be touched; what is chosen stands, and the rest steps back.
    Everybody has a lane, and the lane is a button: a sign, if there is a level, and a name. The start bar lies in the picture too, which draws it; here are only its words */
 #tg { --big: 27px; --mid: 20px; --small: 16px; --under: rgba(255, 255, 255, .5); } #tg.dark { --under: rgba(21, 36, 63, .45); }
-#tgwho { list-style: none; margin: 0; padding: 0; } #tgwho li { position: absolute; left: 0; top: 0; } #tgwho button { display: grid; grid-template-rows: 14px auto; row-gap: 5px; justify-items: center; width: 100%; padding: 0 0 6px; }
+#tgwho { list-style: none; margin: 0; padding: 0; isolation: isolate; } #tgwho li { position: absolute; left: 0; top: 0; } #tgwho button { display: grid; grid-template-rows: 14px auto; row-gap: 5px; justify-items: center; width: 100%; padding: 0 0 6px; }
 #tgwho button, #tgkey { font-size: var(--small); font-weight: 500; line-height: 20px; white-space: nowrap; text-shadow: 0 0 3px var(--veil), 0 0 7px var(--veil); } .dark #tgwho button, .dark #tgkey { text-shadow: 0 0 3px #fff, 0 0 7px #fff; }
 #tgwho.plain button { grid-template-rows: auto; } #tgwho.plain i { display: none; } #tgwho button:disabled { color: inherit; } #tgwho button:enabled span { text-decoration: underline 1px var(--under); text-underline-offset: 3px; }
 #tgwho span { padding: 0 2px; overflow: hidden; text-overflow: ellipsis; transform: translateX(var(--dx)); } #tgwho.two li:nth-child(odd) { z-index: 1; } #tgwho.two li:nth-child(even) span { padding-top: 20px; background: linear-gradient(currentColor, currentColor) calc(50% - var(--dx)) 1px / 1px 16px no-repeat; }
