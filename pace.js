@@ -23,6 +23,9 @@
     winter: { metres: 3000, limit: 370.86 },   // 6:10.86, Johannes Klaebo's 10 km freestyle gold-medal pace, Milano Cortina 2026 (20:36.2)
     biathlon: { metres: 3000, limit: 411.93, gates: [1000, 2000], stop: 12.5 }     // 6:51.93, Quentin Fillon Maillet's 10 km sprint gold-medal pace with no misses, Milano Cortina 2026 (22:53.1)
   };
+  // In a cup a chase is half as long, at the same pace: so everything that is a share of the course or of the record stays what it was. Half a biathlon has one stop, in the middle
+  WORLDS.summerHalf = { metres: 1000, limit: WORLDS.summer.limit / 2 }; WORLDS.winterHalf = { metres: 1500, limit: WORLDS.winter.limit / 2 };
+  WORLDS.biathlonHalf = { metres: 1500, limit: (WORLDS.biathlon.limit - 2 * WORLDS.biathlon.stop) / 2 + WORLDS.biathlon.stop, gates: [750], stop: WORLDS.biathlon.stop };
   WORLDS.shoot = { metres: 20, limit: 60 };        // A TRIAL, to be deleted: shooting only, first to 20 targets
   var SHOTS = 5, LOOP = 50, AWAY = 1.2, FIRST = 2500, NEXT = 2200, EDGE = 250;       // FIRST, NEXT: the soonest a shot can come, ms, so five shots and the way out take at least `stop` seconds. EDGE: a hit is a shot code of 250 or less
   var EXIT = [0.8, 2.4];                       // speed leaving the range: with nothing near the middle, and how much more with every shot dead centre

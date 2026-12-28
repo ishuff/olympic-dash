@@ -68,9 +68,9 @@
   // The race asks for a level from 1 to 3 and medium gives it. Science has questions marked easy (rank 0) besides, so its easy is those, with an ordinary level 1 where the climb
   // would reach 3. Olympics has none: its easy is level 1, and 2 now and then so that an evening does not run out. Hard goes a step up or more.
   function rank(q) { return q.easy ? 0 : q.level; }
-  function tune(lv, r) {
+  function tune(lv, r, k) {        // k: the subject, where it is not the chosen one (mix.js)
     if (r === undefined) r = Math.random(); if (quiz.lv === 2) return lv; if (quiz.lv === 3) return lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3;
-    return topic().k === 'science' ? (lv === 3 ? 1 : 0) : r < [0, 0.2, 0.45, 0.7][lv] ? 2 : 1;
+    return (k || topic().k) === 'science' ? (lv === 3 ? 1 : 0) : r < [0, 0.2, 0.45, 0.7][lv] ? 2 : 1;
   }
   // The line above the title: name a category and the title makes room for it, or '' to close it.
   function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
@@ -105,13 +105,13 @@
   setInterval(function () { if (!document.hidden && Date.now() - looked >= 150000) fetchAll(); }, 5000);
   // How stale each question is on this phone. New ones first, in any order. Once a level has all been seen, any of the half seen longest ago may
   // come back, drawn at random: always taking the single oldest would replay the whole level in the same order.
-  function stale(seen) {
+  function stale(seen, all) {
     var at = {}, groups = {}, cost = {}; seen.forEach(function (id, i) { at[id] = i + 1; });
-    cur().forEach(function (q) { var g = q.season + rank(q); (groups[g] = groups[g] || []).push(q); });
+    (all || cur()).forEach(function (q) { var g = (q.kind || q.season) + rank(q); (groups[g] = groups[g] || []).push(q); });
     Object.keys(groups).forEach(function (g) { groups[g].filter(function (q) { return at[q.id]; }).sort(function (a, b) { return at[b.id] - at[a.id]; }).forEach(function (q, i) { cost[q.id] = i < groups[g].length / 2 ? 75 + 60 * Math.random() : 25 + 20 * Math.random(); }); });
     return cost;
   }
-  function remember(ids) { store.set(seenKey(), store.get(seenKey(), []).filter(function (id) { return ids.indexOf(id) < 0; }).concat(ids).slice(-cur().length)); }
+  function remember(ids, s) { s = s || topic(); store.set(s.seen, store.get(s.seen, []).filter(function (id) { return ids.indexOf(id) < 0; }).concat(ids).slice(-s.all.length)); }
   // The four answers in random places, and the right one never where it was the last time this question came up.
   function deal(q) {
     var opts = shuffle(q.a.map(function (t, i) { return { t: t, ok: i === 0 }; })), spots = store.get('spots', {}), i = opts.findIndex(function (o) { return o.ok; });
@@ -378,7 +378,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); return n; }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

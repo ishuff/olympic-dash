@@ -1,0 +1,24 @@
+/* The Trivia Cup: the table of points, in the picture between two sports and on paper under the podium. One line for each person, one column for each sport under its drawing. */
+/* the more sports, the narrower their columns, so that a name keeps its room */
+.cup { --cell: calc(54px - var(--n) * 6px); --gap: calc(11.2px - var(--n) * 1.4px); font-variant-numeric: tabular-nums; } .cuph, .cup li { display: grid; grid-template-columns: 14px 13px minmax(0, 1fr) repeat(var(--n), var(--cell)) 30px; column-gap: var(--gap); align-items: center; }
+.cuph { min-height: 34px; } .cuph b { grid-column: 1 / 4; font-size: var(--mid, 20px); font-weight: 500; white-space: nowrap; } .cuph .ev { width: min(32px, var(--cell)); height: auto; aspect-ratio: 44 / 26; } .cuph > span { opacity: .5; } .cuph > .on { opacity: 1; }
+.cup ol { list-style: none; margin: 0; padding: 0; } .cup li { position: relative; min-height: 30px; font-size: 18px; border-top: 1px solid var(--line); }
+/* the line under a name is as long as its points, in that person's colour */
+.cup li::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1.5px; height: 2px; background: var(--own); transform: scaleX(var(--b, 0)); transform-origin: 0 50%; }
+.cup .at { font-weight: 400; opacity: .8; } .cup .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .cup .mine .nm { font-weight: 700; } .cup .pt { text-align: center; opacity: .75; } .cup li strong { text-align: right; font-weight: 600; }
+/* before the first sport there are no points, and who is here stands in the picture */
+.cup.opening ol { display: none; } .cup.opening .cuph { min-height: 52px; }
+/* the name of the next sport comes when the points have moved */
+#tg.between #tghead { opacity: 0; } #tg.between.named #tghead { opacity: 1; transition: opacity .8s; } #tg.between #tghead { padding: 1px 40px 0; } #tg.between #tgline { white-space: pre-line; text-wrap: balance; }
+#tg .aerials.incup { animation: aerise .7s ease-out both; }
+/* a chase in a cup has no podium and no buttons of its own */
+#tgdone.incup #tgpod, #tgdone.incup .primary, #tgdone.incup .foot { display: none; }
+.cupend .cup { --line: var(--rule); } .cupend .cup li { grid-template-columns: 14px 13px minmax(0, 1fr) repeat(var(--n), var(--cell)) 30px; gap: 0 var(--gap); } .cupend .cuph .ev { --b: #c8202f; } .cupend .cuph > span { opacity: .8; } .cupend .foot { justify-content: space-between; margin-bottom: -8px; } .cupend .foot:not(.two) { justify-content: center; } .cupend .link { min-height: 44px; font-size: 16px; } .cupend .primary:disabled { opacity: .6; } #tg .cupend .link { color: #15243f; }
+.cupend .cup.many li { min-height: 29px; padding-top: 0; padding-bottom: 0; } .cupend .cup.many .cuph { min-height: 26px; }
+@media (max-width: 379px) { .cup { --cell: calc(42px - var(--n) * 4.5px); } .cupend .cup.cup li { font-size: 16.5px; } .cup li { font-size: 17px; } }
+@media (max-height: 610px) { .cup li { min-height: 26px; } .cuph { min-height: 28px; } }
+/* the podium: until the last points are in, the words and the buttons keep their room and are not seen */
+.cupend .cup li { animation: none; } .cupend .still .tie, .cupend .still .primary, .cupend .still .foot { visibility: hidden; } .cupend .told > h2, .cupend .told .tie, .cupend .told .primary, .cupend .told .foot { animation: aerise .6s ease-out both; }
+.aerials.cupend .sheet { max-height: 76%; } @media (max-height: 610px) { .cupend .cup.many li { min-height: 26px; } .cupend .cup.many .cuph { min-height: 22px; } }
+/* a line that is lifted lies on a small board of its own, a little lighter than the ground, with the flat shadow the start bar has */
+.cup li::before { content: ''; position: absolute; z-index: -1; inset: 0 -8px -1px; background: var(--panel); background: color-mix(in srgb, var(--panel) 86%, var(--ink)); box-shadow: 4px 5px 0 rgba(10, 20, 44, .28); opacity: var(--up, 0); } .cupend .cup li::before { background: #fff; box-shadow: 4px 5px 0 rgba(21, 36, 63, .13); }

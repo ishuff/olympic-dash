@@ -33,6 +33,7 @@
     if (what === 'card') b.piano([65, 69, 72][k], t, 0.5, 0.075, (k - 1) * 0.3); if (what === 'mark') b.strings([53, 60, 65, 69], t, 1.6, 0.020, 900);        // under the card, for a perfect landing
     if (what === 'tick') { var g = b.env(t, 0.006, 0.26, 0.16, 0.05); g.connect(b.out); [[1, 1], [2, 0.16], [3, 0.10]].forEach(function (p) { var o = b.c.createOscillator(), v = b.c.createGain(); v.gain.value = p[1]; o.frequency.value = 880 * p[0]; o.connect(v); v.connect(g); o.start(t); o.stop(t + 0.24); }); }        // the same short tone as the start
     if (what === 'count' && b.count) b.count(k);
+    if (what === 'point') b.piano([58, 60, 62, 65, 67, 70, 72, 74][k] || 74, t, 0.35, 0.045, k * 0.06 - 0.2); if (what === 'swap') b.hiss(t, 0.8, 0.022, 'bandpass', 700, 1700, 0.5, 0.35); if (what === 'lead') { b.hiss(t, 0.9, 0.03, 'bandpass', 700, 2100, 0.5, 0.4); b.strings([53, 58, 62, 65], t, 1.7, 0.022, 900); }        // the standings of a cup
     if (what === 'right') b.piano(77, t, 0.3, 0.05, 0.1); if (what === 'wrong') b.piano(53, t, 0.3, 0.05, -0.1);
     if (what === 'gather') { b.strings([46, 53, 58, 62], t, 3.4, 0.026, 800); [65, 70, 74, 77].forEach(function (n, i) { b.piano(n, t + 1.0 + i * 0.75, 1.2, 0.05, i * 0.2 - 0.3); }); }
     if (what === 'medals') { b.strings([46, 53, 58, 62, 65], t, 5, 0.030, 1100); [70, 74, 77, 82, 77, 82].forEach(function (n, i) { b.piano(n, t + 0.6 + i * 0.5, 1.4, 0.07, i * 0.12 - 0.3); }); }
@@ -41,8 +42,8 @@
   function open(o) {
     var S = SPORTS[o.sport || 'aerials'], R = S.rules, A = S.jump;
     var ev = o.ev, kit = o.kit, me = o.me, sound = new Sound(kit), used = [], quiz = null, last = { key: '' }, own = null, alive = true, raf = 0, slotOn = null, fired = {}, laid = null, open_ = null, felt = null, reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    sound.own = S.sounds; var hour = ((+ev.id || 0) % 3 + 3) % 3, root = el('section', (S.look ? 'aerials ' + S.look : 'aerials') + ' h' + hour);        /* the hour of the day goes by the race's own number, as in the other sports: the same on every phone, and as in the waiting room */ root.innerHTML = '<canvas></canvas><canvas class="last" hidden></canvas><div class="mat" hidden></div><header><span class="rnd"></span><button class="snd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="w" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="m" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="out" aria-label="Leave">&times;</button></header><div class="tick" aria-hidden="true"></div><div class="tally" hidden aria-live="polite"><p><strong></strong><span></span></p><p><strong></strong><span></span></p></div><div class="words" aria-live="polite"></div><button class="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.4-5.3M5 4.5v4.2h4.2"/></svg>Replay</button><div class="ask" hidden></div><p class="reel" hidden></p><div class="sheet" hidden></div>';
-    o.root.appendChild(root); var $ = function (s) { return root.querySelector(s); }, words = $('.words'), ask = $('.ask'), sheet = $('.sheet'), mat = $('.mat'), again = $('.again'), tock = $('.tick'), tally = $('.tally'), reel = $('.reel'), started = null, before = $('.last'), V = new S.venue($('canvas'), { reduced: reduced, angle: 10, hour: hour });
+    sound.own = S.sounds; var secs = function () { return ev.secs || R.SECS; }, hour = o.hour !== undefined ? o.hour : ((+ev.id || 0) % 3 + 3) % 3, root = el('section', (S.look ? 'aerials ' + S.look : 'aerials') + ' h' + hour);        /* the hour of the day goes by the race's own number, as in the other sports: the same on every phone, and as in the waiting room */ root.innerHTML = '<canvas></canvas><canvas class="last" hidden></canvas><div class="mat" hidden></div><header><span class="rnd"></span><button class="snd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="w" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="m" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><button class="out" aria-label="Leave">&times;</button></header><div class="tick" aria-hidden="true"></div><div class="tally" hidden aria-live="polite"><p><strong></strong><span></span></p><p><strong></strong><span></span></p></div><div class="words" aria-live="polite"></div><button class="again" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.4-5.3M5 4.5v4.2h4.2"/></svg>Replay</button><div class="ask" hidden></div><p class="reel" hidden></p><div class="sheet" hidden></div>';
+    if (o.cup) root.classList.add('incup'); o.root.appendChild(root); var $ = function (s) { return root.querySelector(s); }, words = $('.words'), ask = $('.ask'), sheet = $('.sheet'), mat = $('.mat'), again = $('.again'), tock = $('.tick'), tally = $('.tally'), reel = $('.reel'), started = null, before = $('.last'), V = new S.venue($('canvas'), { reduced: reduced, angle: 10, hour: hour });
     var now = o.now || Date.now, beat = 0, stood = 0, skip = '', wanted = {}, shared = function () { return !!ev.shared; };
     function main(p) { return COLOURS[ev.people.map(function (q) { return q.id; }).indexOf(p.id) % COLOURS.length]; } function suit(p) { var c = main(p); return { main: c, trim: TRIM[c] }; } function name(p) { return p.id === me && p.n !== 'You' ? p.n + ' (you)' : p.n; }
     function dot(p) { var d = el('i', p.id === me ? 'dot own' : 'dot'); d.style.background = main(p); return d; }
@@ -53,15 +54,15 @@
 
     /* ---------- the questions: the game's own, on the game's own answer buttons ---------- */
     function begin(r) {
-      used = []; for (var k = 0, qs; k <= r; k++) { qs = R.deal(o.bank, ev.seed + '|' + k, used, kit, o.season); qs.forEach(function (q) { used.push(q.id); }); } var was = kit.store.get('aerials', null), hits = was && was.k === ev.seed + '|' + r ? was.hits : [];        // after a reload: on from the question they had reached
+      used = []; for (var k = 0, qs; k <= r; k++) { qs = o.deal ? o.deal(k) : R.deal(o.bank, ev.seed + '|' + k, used, kit, o.season, ev.asked); qs.forEach(function (q) { used.push(q.id); }); } var was = kit.store.get('aerials', null), hits = was && was.k === ev.seed + '|' + r ? was.hits : [];        // after a reload: on from the question they had reached
       quiz = { r: r, i: hits.length, right: hits.filter(Boolean).length, hits: hits, qs: qs, t0: performance.now(), over: false }; if (kit.remember) kit.remember(qs.map(function (q) { return q.id; })); if (o.send) o.send('sofar', r, quiz.right); next();
     }
     function next() {
       if (!quiz || quiz.over) return; if (quiz.i >= quiz.qs.length) return finish(); var q = quiz.qs[quiz.i], opts = kit.deal(q), at = quiz.i; ask.textContent = '';
-      var top = el('div', 'prog'), h = el('h2', q.q.length > 84 ? 'long' : '', q.q), box = el('div', 'opts' + (opts.every(function (a) { return a.t.length <= 13; }) ? ' two' : '')); for (var i = 0; i < R.ASKED; i++) top.appendChild(el('i', i < quiz.hits.length ? quiz.hits[i] ? 'y' : 'n' : i === at ? 'on' : '')); var c = el('span', 'left'); top.appendChild(c); quiz.clock = c;
+      var top = el('div', 'prog'), h = el('h2', q.q.length > 84 ? 'long' : '', q.q), pic = o.deal && Mix.drawing(q), box = el('div', 'opts' + (pic || opts.every(function (a) { return a.t.length <= 13; }) ? ' two' : '')); for (var i = 0; i < ev.asked; i++) top.appendChild(el('i', i < quiz.hits.length ? quiz.hits[i] ? 'y' : 'n' : i === at ? 'on' : '')); var c = el('span', 'left'); top.appendChild(c); quiz.clock = c;
       opts.forEach(function (a) { var b = el('button', 'choice', a.t); b.onclick = function () {
         if (quiz.over || quiz.i !== at) return; quiz.i++; quiz.hits.push(a.ok); if (a.ok) quiz.right++; kit.store.set('aerials', { k: ev.seed + '|' + quiz.r, hits: quiz.hits }); if (o.send) o.send('sofar', quiz.r, quiz.right); sound.wake(); sound.play(a.ok ? 'right' : 'wrong'); [].forEach.call(box.children, function (x, k) { x.disabled = true; x.classList.add(opts[k].ok ? 'right' : x === b ? 'wrong' : 'dim'); }); top.children[at].className = a.ok ? 'y' : 'n'; setTimeout(next, a.ok ? HOLD.right : HOLD.wrong); }; box.appendChild(b); });
-      ask.appendChild(top); ask.appendChild(h); ask.appendChild(box); put(ask, true); ask.classList.remove('in'); void ask.offsetWidth; ask.classList.add('in');
+      ask.appendChild(top); if (pic) ask.appendChild(pic); ask.classList.toggle('seen', !!pic); ask.appendChild(h); ask.appendChild(box); put(ask, true); ask.classList.remove('in'); void ask.offsetWidth; ask.classList.add('in');
     }
     function finish() { if (quiz.over) return; quiz.over = true; if (!shared()) ev.right[quiz.r][me] = quiz.right; put(ask, false); if (o.send) o.send('right', quiz.r, quiz.right); }
 
@@ -98,7 +99,7 @@
 
     /* ---------- the standings, on the game's paper ---------- */
     function won(L) { var T = L.filter(function (x) { return x.place === 1; }).sort(function (a, b) { return (b.p.id === me) - (a.p.id === me); }).map(function (x) { return x.p.n; }); return T.length > 1 ? names(T) + ' share first' : T[0] === 'You' ? 'You win' : T[0] + ' wins'; }
-    function sharpest(r, full) { var n = function (p) { var t = 0; for (var i = full ? 0 : r; i <= r; i++) t += ev.right[i][p.id] || 0; return t; }, most = Math.max.apply(null, ev.people.map(n)), T = ev.people.filter(function (p) { return n(p) === most; }).map(function (p) { return p.n; }); return most ? 'Most right answers: ' + (T.length > 3 ? T.length + ' people' : names(T)) + ', ' + most + (full && ev.rounds > 1 ? ' of ' + R.ASKED * ev.rounds : '') + '.' : 'A hard round for everybody.'; }        // now that all have jumped, and not before
+    function sharpest(r, full) { var n = function (p) { var t = 0; for (var i = full ? 0 : r; i <= r; i++) t += ev.right[i][p.id] || 0; return t; }, most = Math.max.apply(null, ev.people.map(n)), T = ev.people.filter(function (p) { return n(p) === most; }).map(function (p) { return p.n; }); return most ? 'Most right answers: ' + (T.length > 3 ? T.length + ' people' : names(T)) + ', ' + most + (full && ev.rounds > 1 ? ' of ' + ev.asked * ev.rounds : '') + '.' : 'A hard round for everybody.'; }        // now that all have jumped, and not before
     function standings(r, full) {
       var L = R.table(ev, r, R.ids(ev)), h = el('h2', '', full ? won(L) : 'After round ' + (r + 1)), ol = el('ol'); sheet.textContent = ''; sheet.className = 'sheet' + (full ? ' final' : ''); sheet.appendChild(h);
       // from the last place up to the first, a breath apart. After one round the mark is the total, and is written once
@@ -108,7 +109,7 @@
 
     /* ---------- the clock in the sky: 3, 2, 1, go before each sprint, with the tones every race starts with; then the last ten seconds, silent down to five ---------- */
     function countIn(w) {
-      var lead = w.phase === 'ready' ? w.left : w.phase === 'table' ? w.left : 0, on = w.phase === 'sprint' && quiz && quiz.r === w.r && !quiz.over, left = on ? R.SECS - w.t : 0, n = lead > 0 && lead <= 3 ? Math.ceil(lead) : on && w.t < 0.9 ? 'Go' : left > 0 && left <= 10 ? Math.ceil(left) : '';
+      var lead = w.phase === 'ready' ? w.left : w.phase === 'table' ? w.left : 0, on = w.phase === 'sprint' && quiz && quiz.r === w.r && !quiz.over, left = on ? secs() - w.t : 0, n = lead > 0 && lead <= 3 ? Math.ceil(lead) : on && w.t < 0.9 ? 'Go' : left > 0 && left <= 10 ? Math.ceil(left) : '';
       if (lead > 0.05 && lead <= 3.3 && !fired.count) { fired.count = 1; sound.play('count', lead); }
       if (tock.textContent === String(n)) return; tock.textContent = n; tock.classList.remove('go'); void tock.offsetWidth; if (n !== '') tock.classList.add('go'); if (left > 0 && left <= 5) sound.play('tick');
     }
@@ -126,9 +127,9 @@
       if (w.phase !== 'jump') { root.classList.remove('bye'); if (w.phase !== 'again') paper(false); put(again, false); put(tally, false); V.heights = null; slotOn = null; } if (w.phase !== 'table') { put(reel, false); last.reel = null; V.free = null; root.classList.remove('stay', 'pale'); } if (w.phase !== 'table' && w.phase !== 'medals') { put(sheet, false); last.sheet = null; } if (w.phase !== 'medals' && V.party) V.podium(null); V.marks = null;
       if (w.phase !== 'sprint' && !ask.hidden) put(ask, false);
 
-      if (w.phase === 'ready') { V.draw(t, null, V.empty('dawn', Math.max(0, w.t) * 0.12), true); say('ready', function (e) { e.appendChild(el('h1', '', 'Ten questions')); e.appendChild(el('p', '', 'Everybody answers at once. ' + S.more)); if (ev.people.length > 1) { var c = el('p', 'yours'); c.appendChild(dot({ id: me })); c.appendChild(document.createTextNode('This is your colour, on every phone.')); e.appendChild(c); } }); return; }
+      if (w.phase === 'ready') { V.draw(t, null, V.empty('dawn', Math.max(0, w.t) * 0.12), true); say('ready', function (e) { e.appendChild(el('h1', '', ev.asked === 5 ? 'Five questions' : 'Ten questions')); e.appendChild(el('p', '', 'Everybody answers at once. ' + S.more)); if (ev.people.length > 1) { var c = el('p', 'yours'); c.appendChild(dot({ id: me })); c.appendChild(document.createTextNode('This is your colour, on every phone.')); e.appendChild(c); } }); return; }
       if (w.phase === 'sprint') {
-        if (!quiz || quiz.r !== w.r) begin(w.r); V.draw(t, null, V.empty('dawn', w.t * 0.12), true); countIn(w); var left = Math.max(0, R.SECS - w.t); if (left <= 0) finish(); if (quiz.clock) { var c2 = Math.ceil(left); if (quiz.shown !== c2) { quiz.shown = c2; quiz.clock.textContent = Math.floor(c2 / 60) + ':' + String(c2 % 60).padStart(2, '0'); } }
+        if (!quiz || quiz.r !== w.r) begin(w.r); V.draw(t, null, V.empty('dawn', w.t * 0.12), true); countIn(w); var left = Math.max(0, secs() - w.t); if (left <= 0) finish(); if (quiz.clock) { var c2 = Math.ceil(left); if (quiz.shown !== c2) { quiz.shown = c2; quiz.clock.textContent = Math.floor(c2 / 60) + ':' + String(c2 % 60).padStart(2, '0'); } }
         if (quiz.over) { var wait = ev.people.filter(function (p) { return p.id !== me && (ev.wait ? ev.wait.indexOf(p.id) >= 0 : ev.right[w.r][p.id] === undefined); }); say('done' + wait.length, function (e) { e.appendChild(el('h1', '', quiz.right + ' right')); e.appendChild(el('p', '', wait.length ? 'Nobody else can see that yet. Still answering: ' + names(wait.map(function (p) { return p.n; })) + '.' : 'Everybody is done.')); }); } else say('none'); return;
       }
       if (w.phase === 'gather') {            // nobody knows how anybody did; the mountain comes into view, and the order is read out
@@ -144,6 +145,7 @@
         var b = sheet.go, says = w.left !== null ? 'Round ' + (w.r + 2) + ' starts in ' + Math.max(1, Math.ceil(w.left)) : started === w.r ? 'Starting' : 'Start round ' + (w.r + 2), off = !w.open || started === w.r || w.left !== null;
         b.classList.toggle('up', w.open || w.left !== null); if (b.disabled !== off) b.disabled = off; if (b.textContent !== says) b.textContent = says; return;
       }
+      if (w.phase === 'medals' && o.cup) { put(sheet, false); say('over'); V.party = null; V.draw(t, null, V.empty('end'), true); return; }        // in a cup the podium comes at the end of it, and what this sport was worth is said by the cup
       if (w.phase === 'medals') { cue('m', w.t, 0, 'medals'); if (!V.party) V.podium(R.table(ev, w.r, R.ids(ev)).filter(function (x) { return S.everyone || x.place < 4; }).slice(0, S.everyone ? 8 : 5).map(function (x) { return Object.assign(suit(x.p), { place: x.place }); }), 0); V.party = w.t; V.draw(t, null, V.empty('end', V.W > V.H ? 0.62 : Math.min(0.46, (V.H - sheet.offsetHeight) / V.H * 0.86)), true); say('medals'); if (last.sheet !== 'end') { last.sheet = 'end'; standings(w.r, true); put(sheet, true); } }
     }
 
@@ -209,5 +211,5 @@
     else if (u > 0) { x.globalAlpha = grow; x.strokeStyle = h.own.c; x.lineWidth = 3; x.lineCap = 'round'; x.beginPath(); x.moveTo(own[0] - 15 * grow, own[1]); x.lineTo(own[0] + 15 * grow, own[1]); x.stroke(); }
     x.restore();
   }
-  window.Aerials = { heights: heights, open: open, COLOURS: COLOURS, SPORTS: SPORTS };
+  window.Aerials = { heights: heights, open: open, Sound: Sound, COLOURS: COLOURS, SPORTS: SPORTS };
 })();

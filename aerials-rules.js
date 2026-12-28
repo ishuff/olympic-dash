@@ -22,14 +22,16 @@
   // Which jump: by the right answers alone, nine for each. The last line is only for ten out of ten. How high it goes is the sport's own, and by the same number (plan.right)
   function tier(right) { var T = SPORT.TIERS, i = T.length - 1; while (T[i][0] > 9 * right) i--; return i; }
   // people who do equally well are given different jumps of the same worth for as long as there are some, and a different one again next round
-  function trick(ev, r, p) { var of = function (q) { return tier(ev.right[r][q.id] || 0); }, mine = of(p), same = ev.people.filter(function (q) { return of(q) === mine; }), L = SPORT.TIERS[mine][1]; return L[(Math.floor(hash(ev.seed + 'line' + mine) * L.length) + r + same.indexOf(p)) % L.length]; }
+  // In a cup a round has fewer questions (ev.asked). Every one of them is then worth more in the air, so that a round without a miss is always the best jump there is; on the card each is still one point
+  function worth(ev, n) { return n * ASKED / (ev.asked || ASKED); }
+  function trick(ev, r, p) { var of = function (q) { return tier(worth(ev, ev.right[r][q.id] || 0)); }, mine = of(p), same = ev.people.filter(function (q) { return of(q) === mine; }), L = SPORT.TIERS[mine][1]; return L[(Math.floor(hash(ev.seed + 'line' + mine) * L.length) + r + same.indexOf(p)) % L.length]; }
 
   /* ---------- the questions: ten each round, the same for everybody on the same level ----------
      kit: rank and tune, from the game. used: ids already asked in this event. */
-  var CLIMB = [1, 1, 2, 1, 2, 2, 3, 2, 2, 3];
-  function deal(bank, seed, used, kit, season) {
+  var CLIMB = [1, 1, 2, 1, 2, 2, 3, 2, 2, 3], SHORT = [1, 2, 1, 2, 3];
+  function deal(bank, seed, used, kit, season, n) {
     var topics = {}, answers = {}, had = {}; used.forEach(function (id) { had[id] = 1; });
-    return CLIMB.map(function (lv, i) {
+    return (n < ASKED ? SHORT.slice(0, n) : CLIMB).map(function (lv, i) {
       var want = kit.tune(lv, hash(seed + 'lv' + i)), best = null, bc = Infinity, quarter = Math.floor(hash(seed + 'q') * 4);
       bank.forEach(function (q) { if (had[q.id]) return; var c = Math.abs(kit.rank(q) - want) * 60 + (season && q.season !== season ? 1500 : 0) + (topics[q.topic] ? 90 : 0) + (answers[q.a[0]] ? 70 : 0) + (Math.floor(hash('quarter' + q.id) * 4) === quarter ? 0 : 50) + hash(seed + q.id); if (c < bc) { bc = c; best = q; } });
       if (!best) return null; had[best.id] = topics[best.topic] = answers[best.a[0]] = 1; return best;
@@ -114,7 +116,7 @@
     var n = ev.people.length, P = pace(n, ev.veil, r), t = P.gather, S = ev.shows[r] = { key: key, pace: P, order: order(ev, r), slots: [], encore: [] }, late = [];
     var used = r ? round(ev, r - 1).slots.slice(-2).reverse().map(function (q) { return q.card[0].view; }) : [];
     S.order.forEach(function (p, i) {
-      var had = old && old.slots.filter(function (q) { return q.p.id === p.id; })[0], what = trick(ev, r, p), right = ev.right[r][p.id] || 0, j = had && had.trick === what && had.right === right ? had.jump : new SPORT.Jump({ trick: what, right: right, seed: Math.floor(hash(ev.seed + r + p.id) * 1e6), wait: P.hush, veil: P.veil }), told = j.tells === undefined ? j.touch : j.tells;
+      var had = old && old.slots.filter(function (q) { return q.p.id === p.id; })[0], what = trick(ev, r, p), right = ev.right[r][p.id] || 0, j = had && had.trick === what && had.right === right ? had.jump : new SPORT.Jump({ trick: what, right: worth(ev, right), seed: Math.floor(hash(ev.seed + r + p.id) * 1e6), wait: P.hush, veil: P.veil }), told = j.tells === undefined ? j.touch : j.tells;
       var e = ev.tap[r][p.id], ask = ev.again[r][p.id], q = { p: p, i: i, from: t, jump: j, trick: what, right: right, again: null };
       j.quiet = !!ev.shared && e === undefined; if (typeof e === 'number') { if (!(j.told && j.err === e)) j.land(e); } else if (j.told) { j.told = false; j.err = null; j.snow = null; }
       q.card = postcard(j, used, ev.seed + r + p.id); used = [q.card[0].view].concat(used);
@@ -144,7 +146,7 @@
     var c = cut(q.card, t - q.cardAt), T = q.jump.tells === undefined ? q.jump.touch : q.jump.tells, m = t - q.markAt, o = { t: t < T ? t : Math.max(T, t - q.veil), own: t, veil: t < T || t >= q.shown ? 0 : t - T, mark: m < 0 ? -1 : m, step: P.steps.filter(function (s) { return m >= s; }).length, card: m - P.steps[2], replay: c, asked: false };
     if (q.again && t >= q.askAt && t < q.over && (c = cut(q.again, t - q.askAt))) { o.replay = c; o.asked = true; } return o;
   }
-  function begin(o) { var n = o.rounds || ROUNDS, i, ev = { id: o.id, seed: String(o.seed), startAt: o.startAt, rounds: n, people: o.people, shared: !!o.shared, me: o.me, go: [], next: [] }; ['right', 'tap', 'at', 'again'].forEach(function (k) { ev[k] = []; for (i = 0; i < n; i++) ev[k].push({}); }); return ev; }
+  function begin(o) { var n = o.rounds || ROUNDS, i, ev = { id: o.id, seed: String(o.seed), startAt: o.startAt, rounds: n, people: o.people, shared: !!o.shared, me: o.me, asked: o.asked || ASKED, secs: o.secs || 0, go: [], next: [] }; ['right', 'tap', 'at', 'again'].forEach(function (k) { ev[k] = []; for (i = 0; i < n; i++) ev[k].push({}); }); return ev; }
   root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, OFF: OFF, mark: mark, cards: cards, tier: tier, highest: highest, trick: trick, deal: deal, begin: begin, result: result, table: table, ids: ids, order: order, full: full, gallery: gallery, COUNT: 4, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, VEIL: VEIL, ENCORES: ENCORES };
   return root.AerialRules; }
   root.AerialRules = Rules(root.AerialJump); root.AerialRules.For = Rules;

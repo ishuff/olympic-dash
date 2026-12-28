@@ -202,6 +202,7 @@
     x.beginPath(); x.arc(-r * 0.72, -r * 1.42, r * 0.36, 0, TAU); x.fill(); if (coat) { x.fillStyle = GLASS; x.beginPath(); x.ellipse(r * 0.62, r * 0.20, r * 0.42, r * 0.24, 0.05, 0, TAU); x.fill(); } x.restore();
   }
   // A single sculler. The boat goes right; the rower sits facing left, as rowers do.
+  Scene.STROKE = 1 / 0.36;        // the tempo of the game: one easy stroke on the title screen, in seconds. Two fifths of it is the pull, the rest is the glide. The standings of a cup move with it (cup.js)
   function sculler(x, s, phase, cheer, col, ghost, gear) {
     var c = mod(phase, 1), drive = c < 0.40, u = drive ? smooth(c / 0.40) : 1 - smooth((c - 0.40) / 0.60);   // 0 at the catch, 1 at the finish of the stroke
     var seat = lerp(-0.13, 0.20, smooth(u * 1.5)), swing = lerp(-0.42, 0.34, smooth(u * 1.25 - 0.18)), arm = smooth(u * 1.9 - 0.85);
@@ -334,7 +335,7 @@
     if (this.wob > 0) { this.wob -= dt; if (this.wob <= 0 && this.wT === 'wobble') this.wT = 'glide'; }
     for (k in this.w) { this.w[k] += ((k === this.wT ? 1 : 0) - this.w[k]) * (this.reduced ? 1 : 1 - Math.exp(-dt * 7)); tot += this.w[k]; }
     for (k in this.w) this.w[k] /= tot;
-    if (!this.reduced) this.phase += dt * (this.move && !this.move.end ? 0.95 : this.wT === 'wobble' ? 0.15 : 0.36);
+    if (!this.reduced) this.phase += dt * (this.move && !this.move.end ? 0.95 : this.wT === 'wobble' ? 0.15 : 1 / Scene.STROKE);
     if (!this.reduced) {
       if (this.world === 'winter' && this.vel > 90) { var n = this.vel > 300 ? 4 : 1; while (n-- && this.parts.length < 150) this.parts.push({ x: this.cam + this.ax - 24 - Math.random() * 14, y: -2, vx: this.vel * 0.45 + Math.random() * 60, vy: -14 - Math.random() * Math.min(80, this.vel * 0.18), l: 1, d: 1.7, r: 0.8 + Math.random() * 2.1, c: this.pal.flake, g: 90 }); }
       this.gates.forEach(function (g) { if (!g.done && self.cam + self.ax >= g.x) { g.done = true; self.burst(self.ax, self.gy - 24, 26, rgbOf(MEDAL[g.kind]), 1.3); } });

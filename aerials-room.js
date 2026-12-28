@@ -11,10 +11,10 @@
   'use strict';
   function Room(R) {                                  // R: the rules of the sport
   var BEAT = 15000, HERE = 11000, HOLD = 12000, HEDGE = 1500, SOON = 600;
-  // o: { url, group, me, id, startAt, people, fetch, clock, hidden, ready, out }
+  // o: { url, group, me, id, startAt, people, seed, fetch, clock, hidden, ready, out }
   function Wire(o) {
     this.o = o; this.lo = -Infinity; this.hi = Infinity; this.off = null; this.last = 0; this.calls = []; this.holding = false; this.told = {}; this.mine = {}; this.first = 0; this.ended = false; this.off_ = false; this.beat = 0; this.failed = 0;
-    this.ev = R.begin({ id: o.id, seed: o.id + '|' + o.startAt, startAt: o.startAt, people: o.people, rounds: R.ROUNDS, shared: true, me: o.me }); this.ev.wait = null;
+    this.ev = R.begin({ id: o.id, seed: o.seed || o.id + '|' + o.startAt, startAt: o.startAt, people: o.people, rounds: o.rounds || R.ROUNDS, asked: o.asked, secs: o.secs, shared: true, me: o.me }); this.ev.wait = null;
     var self = this; this.timer = setInterval(function () { self.step(); }, 200); this.bye = function () { self.leaving(); }; if (root.document) { root.document.addEventListener('visibilitychange', this.bye); root.addEventListener('pagehide', this.bye); } this.step();
   }
   var W = Wire.prototype;
@@ -54,7 +54,7 @@
     if (this.first < 3 && this.calls.length < 3) { if (!this.calls.length || this.first >= this.calls.length || c - this.beat > 2500) this.post({ r: 0 }).catch(function () { /* again soon */ }); return; } if (!this.first) { if (c - this.beat > 2500) this.post({ r: 0 }).catch(function () { }); return; }
     var t = this.now(), w = R.where(ev, t, null), r, k; if (!w || this.holding) return; r = w.r;
     if (w.phase === 'sprint') {
-      var m = this.mine[r] || [0, 0], cap = Math.round(w.t0 + R.SECS * 1000); if (m[1] || w.t > R.SECS + 0.4) { this.hold({ r: r, right: m[0], all: 1, w: ['go'], cap: cap }, t + HOLD); return; }
+      var m = this.mine[r] || [0, 0], secs = ev.secs || R.SECS, cap = Math.round(w.t0 + secs * 1000); if (m[1] || w.t > secs + 0.4) { this.hold({ r: r, right: m[0], all: 1, w: ['go'], cap: cap }, t + HOLD); return; }
       if (c - this.beat > BEAT) this.post({ r: r, right: m[0] }).catch(function () { self.beat -= BEAT - 2000; }); return;
     }
     if (w.phase === 'medals') { if (!this.ended && !this.busy) { this.busy = true; this.post({ r: r, sum: R.table(ev, r, R.ids(ev)).map(function (x) { return [x.p.id, x.total]; }) }).then(function () { self.ended = true; self.close(); }, function () { setTimeout(function () { self.busy = false; }, 1500); }); } return; }
