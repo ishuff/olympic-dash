@@ -9,25 +9,23 @@
 
 /* one corner for everything you press */
 #name, #gatecode { background: var(--paper); }
-#name, #gatecode, .choice, .primary, .second, #together, #toast, #labtip, #tgnote, .dial, #rgaim button, #rgview { border-radius: var(--r); }
-.choice, .primary, .mode, #together { box-shadow: none; }
+#name, #gatecode, .choice, .primary, .second, #toast, #tgnote, .dial, #rgaim button, #rgview { border-radius: var(--r); }
+.choice, .primary, .mode { box-shadow: none; }
 #clock, #clock i, #pips i, #course, #course .done { border-radius: 0; }
 #course em { box-shadow: 0 0 0 3px #fff; }
 .choice, .second, .dial, #rgaim button { background: var(--paper); } .choice.right { background: #17704f; } .choice.wrong { background: #a8242c; } .choice.dim { background: #dbe1ea; }
 
-/* the start screen: three races on one sheet, like a start list */
-#modes { gap: 0; }
-#modes .slate { display: flex; justify-content: space-between; margin: 0; padding: 6px 14px 4px; font-size: 14px; font-weight: 500; line-height: 1.2; color: var(--quiet); background: var(--paper); border-radius: var(--r) var(--r) 0 0; }
-#modes:not(.led) .slate span:last-child { display: none; }
-.mode { display: grid; grid-template-columns: 36px 1fr auto; gap: 12px; min-height: 54px; padding: 3px 14px; background: var(--paper); border-radius: var(--r); }
-#modes .mode { border-radius: 0; border-top: 1px solid var(--rule); } #modes .mode:nth-of-type(3) { border-radius: 0 0 var(--r) var(--r); }
-#modes .mode:active { transform: none; background: #efe8da; }
-#gaterooms .mode { grid-template-columns: 1fr auto; }
-.sport { display: block; width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; } .sport .s { fill: currentColor; stroke: none; } .sport .t { stroke-width: 3; }
-.mode .lead { font-size: 15px; } .mode .lead b { font-size: 18px; line-height: 1.15; }
-.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#together { margin-top: 7px; }
+/* the start screen: no card. Everything lies on the foot of the picture, as in the waiting room: who you are and what you are asked, then a drawing, a title and a figure in every row, each in its own column. The red bar is where a race together begins, here and there */
+#who { position: relative; padding: 0 0 12px; } #name::placeholder { font-size: 16px; color: #56607a; opacity: 1; } #nudge { font-size: 16px; font-weight: 500; margin-top: 6px; }
+#hello { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; } #hello button { min-height: 44px; padding: 0; white-space: nowrap; } #hello strong, .asked { font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; } #change { min-width: 44px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+#asking { border-top: 1px solid var(--line); }
+.mode, #together { display: grid; grid-template-columns: 50px 1fr auto; gap: 14px; align-items: center; min-height: 58px; padding: 4px 0; text-align: left; } .mode { padding: 4px 14px; background: var(--paper); border-radius: var(--r); }
+#modes .mode { width: 100%; padding: 4px 0; background: none; color: var(--ink); border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); } #modes .mode small { color: var(--ink); } #modes .mode:active { transform: none; opacity: .7; } #modes .ev { width: 50px; height: 30px; }
+#gaterooms .mode { grid-template-columns: 1fr auto; } #gaterooms .lead { font-size: 16px; }
+#together { width: calc(100% + 20px); margin: 6px -10px 0; padding: 4px 10px; color: #fff; background: #c8202f; border: solid #fffaf2; border-width: 1.3px 0; --b: #fffaf2; } #together strong { display: block; font-size: 20px; font-weight: 500; line-height: 1.2; } #together small { display: block; font-size: 16px; line-height: 1.2; } #together:active { background: #ab1826; }
+#home .foot { margin: 6px -4px 0; } .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+@media (max-width: 374px) { #hello, .mode small, #together small { font-size: 15px; } #change > span:first-child { display: none; } .mode, #together { gap: 12px; } }
 /* results */
 #medal, .medal, .hang b { box-shadow: none; }
 #medal, .medal { position: relative; } #medal::after, .medal:not(.none)::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px solid rgba(60, 36, 4, .30); } #medal.none::after { display: none; }
@@ -45,18 +43,17 @@
 #bnote { margin: 8px 0 0; }
 #podium, #tgpod { gap: 2px; } .step .bl { border-radius: 0; font-weight: 500; font-size: 34px; } .step .ps { margin-bottom: 7px; }
 #rows li { grid-template-columns: 30px 1fr auto; padding: 11px 0; border-bottom-color: var(--rule); }
+#podium .lv, #rows .lv, #bwhat .lv { display: inline-block; width: 10px; height: 10px; margin-right: 7px; } #rows.tally .lv { width: 9px; height: 9px; margin-right: 4px; } .made { white-space: nowrap; } #podium .ps, #rows:not(.tally) li span:last-child { white-space: nowrap; } #rows:not(.tally) li span:nth-child(2) { min-width: 0; padding-right: 8px; overflow-wrap: anywhere; }
 #rows.tally { border-top: 0; } #rows.tally li { min-height: 62px; grid-template-columns: 26px 1fr 46px 42px 42px; padding: 8px 0; } #rows.tally li.th { padding: 0 0 6px; border-bottom: 2px solid #15243f; }
 .hang b { width: 36px; height: 36px; font-size: 19px; } .hang .gold { width: 42px; height: 42px; font-size: 22px; } .hang.no b { box-shadow: none; font-weight: 400; }
 .credit { margin-top: 16px; }
 
 #tgquit div { border-radius: var(--r); background: var(--paper); }
 
-#sound, #lab { top: calc(env(safe-area-inset-top, 0px) + 51px); } body:has(#tg:not([hidden]) #tghead:not([hidden])) #sound { top: calc(env(safe-area-inset-top, 0px) + 7px); }
-/* the flask stands clear of the title and the sun */
-#stage.athome:has(#tg[hidden]) ~ #lab { top: calc(env(safe-area-inset-top, 0px) + 6px); } #stage.athome:has(#tg[hidden]) ~ #labtip { top: calc(env(safe-area-inset-top, 0px) + 8px); }
-
+#sound { top: calc(env(safe-area-inset-top, 0px) + 51px); } body:has(#tg:not([hidden]) #tghead:not([hidden])) #sound { top: calc(env(safe-area-inset-top, 0px) + 7px); }
 @media (max-width: 359px) { #rows.tally li { grid-template-columns: 22px 1fr 42px 38px 38px; } .hang b { width: 33px; height: 33px; font-size: 17px; } .hang .gold { width: 38px; height: 38px; font-size: 20px; } }
+@media (max-width: 319px) { #rows.tally small { white-space: normal; } }        /* large text on a small phone: a long best time goes on, instead of under the medals */
 @media (max-height: 600px) { #title h1 .oly { font-size: 16px; letter-spacing: .68em; margin-right: -.68em; } }
-@media (max-height: 610px) { .mode { min-height: 47px; } #modes .slate { padding: 5px 14px 3px; } .sport { width: 30px; height: 30px; } .bview { height: 78px; } }
-@media (orientation: landscape) and (max-height: 500px) { #modes { gap: 6px; } #modes .slate, #modes .sport { display: none; } #modes .mode, #modes .mode:nth-of-type(3) { display: block; border: 0; border-radius: var(--r); } #together { margin: 0; } #title h1 .oly { display: none; } .bview { height: 0; } }
+@media (max-height: 610px) { .mode, #together { min-height: 50px; padding-top: 2px; padding-bottom: 2px; } .bview { height: 78px; } }
+@media (orientation: landscape) and (max-height: 500px) { #modes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #together { margin-top: 0; } #who, #hello, #asking { grid-column: 1 / -1; } #title h1 .oly { display: none; } .bview { height: 0; } }
 .dial i { background: #15243f; }

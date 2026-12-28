@@ -56,27 +56,51 @@
   /* ---------- questions ---------- */
   // The bank keeps growing while people play. An open page looks for new or mended questions every few minutes and takes them in quietly; a look that
   // fails changes nothing. The list itself is never replaced, because Race together holds the same one.
-  /* Science mode: the flask at the top right. This phone's questions come from science.json and its racers wear lab coats; everything else is the same.
-     The button shows itself once there are enough questions to race with. */
-  var sci = [], lab = store.get('lab', 0), ENOUGH = 40, SCIENCE = ['', 'easy', 'medium', 'hard'];
-  lab = lab === true ? 2 : SCIENCE[lab] ? lab : 0;        // 0 is off; the flask fills to its first, second or third mark
-  function cur() { return lab && sci.length >= ENOUGH ? sci : bank; }
-  function seenKey() { return cur() === sci ? 'seensci' : 'seen'; }
-  // Easy, medium or hard, in science only. The race asks for a level from 1 to 3 and medium gives it. Easy asks for the questions marked easy (rank 0), with an
-  // ordinary level 1 where the climb would reach 3. Hard goes a step up or more.
+  /* What the questions are about, and how hard they are: chosen once, for racing alone and together (the slot and the three levels, below). Each subject has its own file and its own list
+     of what this phone has seen; another subject is one more line here. `at` is its place when phones tell each other how many questions they hold, and never changes.
+     Medium is the race's own climb. A phone from before Olympics had levels kept only 'lab': 0 was Olympics, which is medium now, and 1 to 3 was science. */
+  var sci = [], ENOUGH = 40, LEVEL = ['', 'Easy', 'Medium', 'Hard'], SUBJECT = [{ k: 'science', name: 'Science', all: sci, seen: 'seensci', at: 1 }, { k: 'olympics', name: 'Olympics', all: bank, seen: 'seen', at: 0 }], lab = store.get('lab', 0), quiz = store.get('questions', null);
+  function subject(k) { return SUBJECT.filter(function (s) { return s.k === k; })[0]; }
+  if (!quiz || !subject(quiz.k) || !LEVEL[quiz.lv]) quiz = lab ? { k: 'science', lv: LEVEL[lab] ? +lab : 2 } : { k: 'olympics', lv: 2 };
+  function topic() { var s = subject(quiz.k); return s.all.length >= ENOUGH ? s : subject('olympics'); }        // no science on this phone, or not yet: Olympics
+  function cur() { return topic().all; }
+  function seenKey() { return topic().seen; }
+  // The race asks for a level from 1 to 3 and medium gives it. Science has questions marked easy (rank 0) besides, so its easy is those, with an ordinary level 1 where the climb
+  // would reach 3. Olympics has none: its easy is level 1, and 2 now and then so that an evening does not run out. Hard goes a step up or more.
   function rank(q) { return q.easy ? 0 : q.level; }
-  function tune(lv, r) { if (r === undefined) r = Math.random(); return cur() !== sci || lab === 2 ? lv : lab === 1 ? (lv === 3 ? 1 : 0) : lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3; }
+  function tune(lv, r) {
+    if (r === undefined) r = Math.random(); if (quiz.lv === 2) return lv; if (quiz.lv === 3) return lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3;
+    return topic().k === 'science' ? (lv === 3 ? 1 : 0) : r < [0, 0.2, 0.45, 0.7][lv] ? 2 : 1;
+  }
   // The line above the title: name a category and the title makes room for it, or '' to close it.
   function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
-  function labShow(on) { if (on !== undefined) labShow.on = on; var b = $('lab'); b.hidden = !labShow.on || sci.length < ENOUGH; if (b.hidden) $('labtip').hidden = true; b.setAttribute('aria-pressed', cur() === sci); b.setAttribute('aria-label', cur() === sci ? 'Science mode, ' + SCIENCE[lab] : 'Science mode, off'); b.setAttribute('data-level', cur() === sci ? lab : 0);
-    var y = [13.7, 16.7, 13.7, 10.7][lab], e = (y - 8.2) * 0.5258; b.querySelector('.mix').setAttribute('d', 'M' + (9.8 - e) + ' ' + y + 'H' + (14.2 + e) + 'L19.3 17.9a2.2 2.2 0 0 1-1.95 3.3H6.65A2.2 2.2 0 0 1 4.7 17.9z'); Scene.lab = cur() === sci; category(Scene.lab ? 'Science' : ''); }
+  function said(k, lv) { return subject(k).name + ', ' + LEVEL[lv].toLowerCase(); }
+  function askFor(k, lv) { quiz = { k: k, lv: lv }; store.set('questions', quiz); drawAsked(); }
+
+  /* The slot and the levels. The subjects lie one above the other and the slot is slid up or down; a tap moves it to the next. */
+  var LINE = 24, slots = [];
+  function chooser(box) {
+    var slot = el('div', 'slot'), can = [], still = 0, set = function (k, lv) { if (k === quiz.k && lv === quiz.lv) return; askFor(k, lv); if (window.__od.onasked) window.__od.onasked(); };
+    slot.tabIndex = 0; slot.setAttribute('role', 'button'); box.append(slot);
+    slot.onclick = function () { if (can.length > 1) set(can[(can.indexOf(topic()) + 1) % can.length].k, quiz.lv); };
+    slot.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); slot.onclick(); } };
+    slot.onscroll = function () { clearTimeout(still); still = setTimeout(function () { var s = can[Math.round(slot.scrollTop / LINE)]; if (s && slot.offsetParent) set(s.k, quiz.lv); }, 140); };
+    [1, 2, 3].forEach(function (n) { var b = el('button'); b.type = 'button'; b.dataset.level = n; b.append(el('i', 'lv lv' + n), LEVEL[n]); b.onclick = function () { set(topic().k, n); }; box.append(b); });
+    slots.push(function () {
+      var t = topic(), now = SUBJECT.filter(function (s) { return s.all.length >= ENOUGH || s.k === 'olympics'; }); if (now.length !== can.length) { can = now; slot.textContent = ''; can.forEach(function (s) { slot.append(el('span', '', s.name)); }); }
+      var i = can.indexOf(t), to = i * LINE; [].forEach.call(slot.children, function (e, n) { e.className = n === i ? 'on' : ''; e.setAttribute('aria-hidden', true); }); slot.setAttribute('aria-label', 'Questions about ' + t.name + (can.length > 1 ? '. Change to ' + can[(i + 1) % can.length].name : ''));
+      if (slot.offsetParent && Math.abs(slot.scrollTop - to) > 1) { if (drawAsked.on && !reduced) slot.scrollTo({ top: to, behavior: 'smooth' }); else slot.scrollTop = to; }
+      box.querySelectorAll('[data-level]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.level === quiz.lv); });
+    });
+  }
+  function drawAsked(first) { var t = topic(); drawAsked.on = !first; slots.forEach(function (f) { f(); }); document.querySelectorAll('.asked').forEach(function (e) { e.textContent = said(t.k, quiz.lv); }); Scene.lab = t.k === 'science'; category(Scene.lab ? 'Science' : ''); }
   function more(d, bank) {
     var by = {}; bank.forEach(function (q) { by[q.id] = q; });
     (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
   }
   function look() { return fetch('questions.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, bank); window.__od.count = bank.length; }); }
-  function lookSci() { return fetch('science.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, sci); window.__od.science = sci.length; labShow(); }).catch(function () { /* none yet, or no connection: the button stays away */ }); }
-  var ready = look().then(function () { return lab ? lookSci() : (lookSci(), null); }), looked = Date.now();
+  function lookSci() { return fetch('science.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, sci); window.__od.science = sci.length; drawAsked(true); }).catch(function () { /* none yet, or no connection: only Olympics is offered */ }); }
+  var ready = look().then(function () { return quiz.k === 'science' ? lookSci() : (lookSci(), null); }), looked = Date.now();
   function fetchAll() { looked = Date.now(); look().catch(function () { /* next time */ }); lookSci(); }
   setInterval(function () { if (!document.hidden && Date.now() - looked >= 150000) fetchAll(); }, 5000);
   // How stale each question is on this phone. New ones first, in any order. Once a level has all been seen, any of the half seen longest ago may
@@ -95,7 +119,7 @@
     spots[q.id] = i; store.set('spots', spots); return opts;
   }
   function choose(mode) {
-    var old = stale(store.get(seenKey(), [])), science = cur() === sci;
+    var old = stale(store.get(seenKey(), [])), science = topic().k === 'science';
     var slots = LADDER.map(function (lv, i) { return { lv: tune(lv), i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
     slots.forEach(function (s) { s.ca = cas.indexOf(s.i) >= 0; });
     if (mode === 'all' && !science) { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
@@ -143,9 +167,9 @@
   function refresh() { if (!group && !old) return Promise.resolve(false); if (old) return call({ mine: true }).then(function (d) { return d && d.ok ? flush() : false; }, function () { return false; }); return (store.get('unsent', []).length ? flush() : call()).catch(function () { return false; }); }
 
   function drawLeads() {
-    document.querySelectorAll('.mode').forEach(function (b) { var r = rows(b.dataset.mode)[0], s = b.querySelector('.lead'); s.textContent = ''; if (r) { s.append(el('span', 'said', 'Leader '), r.n, el('b', '', m(r.s))); $('modes').classList.add('led'); } });
+    document.querySelectorAll('#modes .mode').forEach(function (b) { var r = rows(b.dataset.mode)[0]; b.querySelector('small').textContent = !r ? 'No leader yet' : same(r.n, player) ? 'You lead' : r.n + ' leads'; b.querySelector('.lead').textContent = r ? m(r.s) : ''; });
   }
-  function boardUp(on) { $('board').hidden = !on; document.body.classList.toggle('reading', on); document.body.classList.toggle('away', on && !!window.__od.away); layout(true); }        // the flask sits above everything, so it steps aside while the standings are open
+  function boardUp(on) { $('board').hidden = !on; document.body.classList.toggle('reading', on); document.body.classList.toggle('away', on && !!window.__od.away); layout(true); }
   function openBoard(mode) { tabMode = mode || (race && race.mode) || window.__od.tab || 'all'; boardUp(true); $('board').scrollTop = 0; drawBoard(); $('closeboard').focus({ preventScroll: true }); $('bnote').textContent = seenBoard ? '' : 'Fetching the latest results\u2026'; refresh().then(function (ok) { note(ok); }); }
   function note(ok) { var n = $('bnote'); if (ok === false) n.textContent = 'No connection just now.' + (boards ? ' These are the last results this phone saw.' : ''); else n.textContent = rows(tabMode).length ? '' : tabMode === 'together' ? 'No races together yet. The first win is open.' : 'No races here yet. The top step is open.'; }
   // Races together make a medal table: a win is a gold, and golds count first, then silvers, then bronzes.
@@ -155,29 +179,34 @@
     if (list.length) { var top = el('li', 'th'); top.append(el('span', ''), el('span', ''), el('span', '', 'Wins'), el('span', '', '2nd'), el('span', '', '3rd')); ol.append(top); }
     list.forEach(function (r) {
       var mine = of(r), better = list.filter(function (q) { var o = of(q); return (o[0] - mine[0] || o[1] - mine[1] || o[2] - mine[2]) > 0; }).length;
-      var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}; who.append(el('div', 'tn', r.n));
-      [['summer', 'Rowing '], ['winter', 'Skiing '], ['biathlon', 'Biathlon ']].forEach(function (k) { var far = r.far && r.far[k[0]]; if (b[k[0]]) who.append(el('small', '', k[1] + c(b[k[0]]))); else if (far) who.append(el('small', '', k[1] + far.toLocaleString('en-CA') + '\u00a0m')); });        // no finish yet: how far they have come
-      [['aerials', 'Aerials '], ['diving', 'Diving ']].forEach(function (k) { var v = b[k[0]]; if (v) who.append(el('small', '', k[1] + (v / 10).toFixed(1) + (v > 300 ? ' of 90' : ' of 30'))); }); if (!who.querySelector('small')) who.append(el('small', '', 'No finish yet'));
+      var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}, on = r.lv || {}, line = function (w, name, v) { var e = el('small', '', name); e.append(v); who.append(marked(e, on[w])); }; who.append(el('div', 'tn', r.n));
+      [['summer', 'Rowing '], ['winter', 'Skiing '], ['biathlon', 'Biathlon ']].forEach(function (k) { var far = r.far && r.far[k[0]]; if (b[k[0]]) line(k[0], k[1], c(b[k[0]])); else if (far) who.append(el('small', '', k[1] + far.toLocaleString('en-CA') + '\u00a0m')); });        // no finish yet: how far they have come
+      [['aerials', 'Aerials '], ['diving', 'Diving ']].forEach(function (k) { var v = b[k[0]]; if (v) line(k[0], k[1], (v / 10).toFixed(1) + (v > 300 ? ' of 90' : ' of 30')); }); if (!who.querySelector('small')) who.append(el('small', '', 'No finish yet'));
       li.append(el('span', 'pl', better + 1), who);
       KINDS.forEach(function (k, i) { var d = el('div', 'hang ' + (mine[i] ? 'has' : 'no')); d.append(el('b', mine[i] ? k : '', mine[i])); d.setAttribute('role', 'img'); d.setAttribute('aria-label', mine[i] + ' ' + k); li.append(d); });
       ol.append(li);
     });
   }
+  // Beside a score that was made on easy or hard questions, the sign of that level. Medium and older scores have none, and the line that explains the signs is there only when there is one.
+  function madeOn(lv, said) { var i = el('i', 'lv lv' + lv); if (said) { i.setAttribute('role', 'img'); i.setAttribute('aria-label', LEVEL[lv].toLowerCase()); } return i; }
+  function marked(e, lv) { if (lv === 1 || lv === 3) { var last = e.lastChild; e.insertBefore(madeOn(lv, true), last); } return e; }
+  function soloSign(r) { return r && Array.isArray(r.lv) && r.lv[1] === r.s ? r.lv[0] : 0; }
+  function explain() { var w = $('bwhat'); if (!document.querySelector('#podium .lv, #rows .lv')) return; w.append(' '); [1, 3].forEach(function (lv) { var s = el('span', 'made'); s.append(madeOn(lv), LEVEL[lv] + ' questions' + (lv === 1 ? ',' : '.')); w.append(s, ' '); }); }
   function drawBoard() {
     document.querySelectorAll('#tabs button').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.mode === tabMode); });
     var list = rows(tabMode), pod = $('podium'), ol = $('rows'); pod.textContent = ''; ol.textContent = '';
-    var wins = tabMode === 'together'; ol.className = wins ? 'tally' : ''; pod.hidden = wins; $('bwhat').textContent = wins ? 'Medals from Race together, both seasons, with best times. Golds count first, then silvers, then bronzes. A race counts when at least two people start it.' : 'Best race for each player, out of 1,000 m.'; if (wins) return drawWins(ol);
+    var wins = tabMode === 'together'; ol.className = wins ? 'tally' : ''; pod.hidden = wins; $('bwhat').textContent = wins ? 'Medals from Race together, both seasons, with best times. Golds count first, then silvers, then bronzes. A race counts when at least two people start it.' : 'Best race for each player, out of 1,000 m.'; if (wins) { drawWins(ol); explain(); return; }
     [1, 0, 2].forEach(function (i) {
       var r = list[i], pl = r ? place(list, i) : i + 1, d = el('div', 'step p' + pl + (r ? '' : ' empty') + (r && same(r.n, player) ? ' mine' : ''));
-      d.append(el('div', 'pn', r ? r.n : ''), el('div', 'ps', r ? m(r.s) : ''), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][pl - 1] : ''), pl)); pod.append(d);
+      d.append(el('div', 'pn', r ? r.n : ''), marked(el('div', 'ps', r ? m(r.s) : ''), soloSign(r)), el('div', 'bl ' + (r ? ['gold', 'silver', 'bronze'][pl - 1] : ''), pl)); pod.append(d);
     });
-    list.slice(3).forEach(function (r, i) { var li = el('li', same(r.n, player) ? 'mine' : ''); li.append(el('span', '', place(list, i + 3)), el('span', '', r.n), el('span', '', m(r.s))); ol.append(li); });
+    list.slice(3).forEach(function (r, i) { var li = el('li', same(r.n, player) ? 'mine' : ''); li.append(el('span', '', place(list, i + 3)), el('span', '', r.n), marked(el('span', '', m(r.s)), soloSign(r))); ol.append(li); }); explain();
   }
 
   /* ---------- screens ---------- */
   function show(id) {
     screen = id; ['home', 'ask', 'told', 'result', 'gate'].forEach(function (s) { $(s).hidden = s !== id; });
-    labShow(id === 'home' || id === 'result'); stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
+    stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
   }
   function layout(now) { // the landscape takes whatever height the words leave
     if (!$('board').hidden && !window.__od.away) { scene.resize(); scene.setGround($('board').querySelector('.bview').offsetHeight - 13, true); scene.bare = true; return; } scene.bare = false;       // over the standings it is the picture at the head of the sheet, without the finish arch
@@ -193,8 +222,9 @@
     document.querySelector('meta[name=theme-color]').content = scene.pal.sky[0]; document.body.style.background = scene.pal.sky[0]; $('fade').style.background = scene.pal.near;
   }
   function fadeThrough(fn) { var f = $('fade'); f.classList.add('on'); setTimeout(function () { fn(); requestAnimationFrame(function () { requestAnimationFrame(function () { f.classList.remove('on'); }); }); }, 290); }
-  function drawPlayer() { var on = !!player; $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
-  function takeName() { if (player) return true; var n = clean($('name').value); if (!n) { $('who').classList.add('missing'); $('nudge').hidden = false; $('name').focus(); layout(); return false; } player = n; store.set('name', n); return true; }
+  function opened(on) { $('asking').hidden = !on; $('door').setAttribute('aria-expanded', on); drawAsked(true); layout(); }        // the slot and the levels, on the start screen
+  function drawPlayer() { var on = !!player; opened(false); $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
+  function takeName() { if (player) return true; var n = clean($('name').value); if (!n) { $('who').classList.add('missing'); $('nudge').hidden = false; $('name').focus(); layout(); return false; } player = n; store.set('name', n); drawLeads(); return true; }
   function toast(text, long) { var t = $('toast'); t.textContent = text; t.className = (/:\/\//.test(text) ? 'copy ' : '') + (screen === 'home' || screen === 'gate' ? 'top' : ''); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, long ? 8000 : 2600); }
   function callout(big, small) { var c = $('callout'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
 
@@ -204,7 +234,7 @@
     ready.then(function () {
       var qs = choose(mode); if (qs.length < 7) throw 0;
       fadeThrough(function () {
-        race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode) };
+        race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode), lv: quiz.lv };
         setWorld(mode === 'all' ? pick(['winter', 'summer']) : mode);
         var lead = rows(mode).filter(function (r) { return Array.isArray(r.g) && r.g.length === 7; })[0];
         race.ghost = lead ? { name: same(lead.n, player) ? 'Your best' : lead.n, g: lead.g.map(Number) } : null;
@@ -256,7 +286,7 @@
     var pips = $('pips'); pips.textContent = ''; race.hits.forEach(function (h) { pips.append(el('i', h ? 'hit' : '')); });
     var lead = record && race.prev ? 'Personal best, up ' + m(score - race.prev) + '. ' : record && score ? 'Your first mark in this race. ' : race.prev ? 'Your best is ' + m(race.prev) + '. ' : '';
     var st = $('standing'); st.textContent = lead + 'Sending your result\u2026'; show('result');
-    var q = store.get('unsent', []); q.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: player, mode: race.mode, score: score, right: race.right, splits: race.splits, g: group || undefined }); store.set('unsent', q.slice(-40));
+    var q = store.get('unsent', []); q.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: player, mode: race.mode, score: score, right: race.right, splits: race.splits, lv: race.lv === 2 ? undefined : race.lv, g: group || undefined }); store.set('unsent', q.slice(-40));
     var who = player; flush().then(function (ok) {
       if (race !== r || screen !== 'result') return; st.textContent = '';
       if (!ok) { st.textContent = lead + 'No connection just now: your result is saved here and will be sent next time.'; layout(); return; }
@@ -333,20 +363,7 @@
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { open_('invite'); }, rooms: function () { open_('rooms'); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') boardUp(false); if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
-  // Tap for the next level, hold to turn it off. A small tip beside the flask says so for a few seconds.
-  function labTip(ms) { var t = $('labtip'); t.textContent = ''; t.append(el('b', '', lab ? 'Science: ' + SCIENCE[lab] : 'Science mode is off'), lab ? 'Tap to change level' : 'Tap the flask to turn it on', lab ? el('span', '', 'Hold to turn off') : ''); var h = $('title'), home = stage.classList.contains('athome');   // on the start screen it waits below the title, which is moving
-    t.style.right = home ? '14px' : ''; t.style.top = home ? Math.max(104, h.offsetTop + h.offsetHeight - $('cat').offsetHeight + 29) + 'px' : ''; t.hidden = false; clearTimeout(labTip.t); labTip.t = setTimeout(function () { t.hidden = true; }, ms || 3200); }
-  function labTo(v) { lab = v; store.set('lab', lab); labShow(); }
-  function labSet(v) { labTo(v); labTip(); if (window.__od.onlab) window.__od.onlab(v); }
-  (function (b) {
-    var timer = 0, held = false, stop = function () { clearTimeout(timer); };
-    b.onpointerdown = function (e) { held = false; stop(); if (lab && !e.button) timer = setTimeout(function () { held = true; labSet(0); }, 550); };
-    b.onpointerup = b.onpointercancel = stop; b.onpointerleave = function (e) { stop(); if (e.pointerType === 'mouse') $('labtip').hidden = true; };
-    b.onpointerenter = function (e) { if (e.pointerType === 'mouse') labTip(6000); };
-    b.oncontextmenu = function (e) { e.preventDefault(); };
-    b.onkeydown = function (e) { if (e.key === 'Escape' && lab) labSet(0); };
-    b.onclick = function () { stop(); if (held) { held = false; return; } labSet(lab % 3 + 1); };
-  })($('lab'));
+  document.querySelectorAll('.asking').forEach(chooser); $('door').onclick = function () { opened($('asking').hidden); };
   $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympics Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
   window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
@@ -361,7 +378,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { return [bank.length, sci.length >= ENOUGH ? sci.length : 0]; }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, lab: labShow, labTo: labTo, level: function () { return cur() === sci ? lab : 0; }, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); return n; }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

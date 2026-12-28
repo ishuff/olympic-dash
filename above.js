@@ -96,9 +96,9 @@
   var A = Above.prototype;
   Above.vest = function (world, sky, lane, own) { return own ? RED : VEST[mod(lane, 8)]; };
   // The start bar when it is also the button (the waiting room): the words lie over it, in the page. Dark timber until two are here, then red. box: left, top, width, height
-  Above.HIGH = 54; Above.LOW = function (h) { return Math.min(240, Math.max(126, 0.45 * h)); };        // how high it is; how far its foot stands above the end of a picture so high, in every event
+  Above.HIGH = 54; Above.LOW = function (h) { return Math.min(240, Math.max(126, 0.36 * h + 66)); };        // how high it is; how far its foot stands above the end of a picture so high, in every event
   Above.bar = function (x, box, state, dark) { x.fillStyle = state === 'go' ? '#c8202f' : dark; x.fillRect(box[0], box[1], box[2], box[3]); x.fillStyle = '#fffaf2'; x.fillRect(box[0], box[1], box[2], 1.3); x.fillRect(box[0], box[1] + box[3] - 1.3, box[2], 1.3); };
-  Above.skin = function (world, sky) { var P = pal(world, sky); return { ink: P.ink, panel: P.ground[3], veil: rgba(P.body, 0.72) }; };
+  Above.skin = function (world, sky) { var P = pal(world, sky); return { ink: P.ink, panel: P.ground[3], sky: mix(P.sky[0], P.body, 0.42), veil: rgba(P.body, 0.72) }; };
   A.set = function (world, lanes, sky) { lanes = clamp(lanes, 2, 8); if (this.world === world && this.n === lanes && this.sky === sky) return; if (this.world !== world) this.mem = {}; this.world = world; this.n = lanes; this.sky = sky; this.P = pal(world, sky); this.W = 0; this.resize(); };
   A.clear = function () { this.mem = {}; };
   A.resize = function () {
@@ -168,7 +168,7 @@
     this.markers(x, cam, flow, st, y1);
     this.arrive(dt, st); st.boats.forEach(function (b) { b.y = b === mine ? (st.record >= b.d ? Math.max(mineY, Y(st.record) + 3) : mineY) : Y(b.d); b.x = x0 + self.lw * (b.lane + 0.5); if (st.bar && win) b.y += (1 - smooth(self.came[b.id])) * 90; b.gone = b.y < y0 - S || b.y > y1 + S; });
     (st.gates || []).forEach(function (g, i) { if (Math.abs(g - cam) < 300) self.range(x, Y(g), i, st); });
-    for (var m = 250; m < st.metres; m += 250) if (Math.abs(m - cam) < 160 && (st.gates || []).indexOf(m) < 0) this.across(x, Y(m) - S / 2, m, st);
+    for (var m = 250; m < st.metres && !st.open; m += 250) if (Math.abs(m - cam) < 160 && (st.gates || []).indexOf(m) < 0) this.across(x, Y(m) - S / 2, m, st);
     if (cam < 30 || st.bar) this.start(x, cy - S / 2 + (st.bar ? st.range0 ? -23 : 0 : cam * s), cy + S / 2 + cam * s, win, st.bar);
     st.boats.forEach(function (b) { b.go = self.round(b); if (b.go && !b.gone) { x.strokeStyle = 'rgba(' + P.shadow + ',.5)'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(b.x, b.y, b.go.rx, b.go.ry, 0, 0, TAU); x.stroke(); } self.trace(x, b, dt, s, win, st); });
     if (st.record !== null && st.record !== undefined && st.record < st.metres) this.record(x, Y(st.record) - S / 2, st, cam, y0, y1); else this.tag = null;
