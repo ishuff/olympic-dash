@@ -54,87 +54,90 @@
   function order(ev, r) { return r ? table(ev, r - 1, ids(ev)).reverse().map(function (o) { return o.p; }) : ev.people.slice().sort(function (a, b) { return draw(ev, a) - draw(ev, b); }); }
 
   /* ---------- seeing it again ----------
-     The sport says what mattered in a jump, best first. The short replay is the first of those, in a small print beside the number they got right.
-     The full one, only when somebody asks, is the best two, in the order they happened, given 6 to 8.5 seconds.
-     Chosen as an editor would: a tumble, a hand in the snow, a near thing, a perfect landing, a spectacular twist. */
+     The sport says what is worth seeing again in a jump, best first. Each is a small film of its own, with a beginning, a middle and an end, and is never cut short: an empty sky, somebody
+     crossing it, and the sky again. After the landing everybody sees one of them, the whole picture wide (the postcard). Asked for, there are two, in the order they happened. */
   /* Where the camera stands. The live jump has one place, the same for all. The replays are free, within a small family: every moment comes with the name of its angle (view), and an angle that
-     was used in the last two replays, or by the landing itself (SPORT.seen), counts for less than half. So two in a row do not look alike, unless what happened was worth it.
+     was used in the last two replays counts for less than half. The same angle never comes twice in a row.
      What is left to chance the event's own seed decides, so every phone chooses the same. */
   function best(L, used, seed) { return L.map(function (m, i) { return { m: m, v: m.weight * (used.indexOf(m.view) >= 0 ? 0.45 : 1) * (0.88 + 0.24 * hash(seed + m.what + i)) }; }).sort(function (a, b) { return b.v - a.v; })[0].m; }
-  function brief(j, room, used, seed) {
-    var L = SPORT.moments(j).filter(function (q) { return q.what !== 'whole' && (!used || !q.view || q.view !== used[0]); }), m = Object.assign({}, best(L, (used || []).concat(SPORT.seen || []), seed || ''));        // everybody has just seen the whole of it, and in a small print it would be a speck
-    var over = (m.long - room) * m.rate;
-    if (over > 0) { m.from += over * m.mid; m.to -= over * (1 - m.mid); } else m.rate = Math.max(0.5, (m.to - m.from) / room); m.long = (m.to - m.from) / m.rate; return run([m]);
+  // rare: a picture to be come upon, not expected (the moon). At most once in a round, and only for somebody who went high
+  function postcard(j, most, used, seed) {
+    var L = SPORT.moments(j).filter(function (m) { return !m.live && (m.long < most * 1.25 || m.weight > 5) && m.view !== used[0] && !(m.rare && used.indexOf(m.view) >= 0); }), m = Object.assign({}, best(L, used.slice(0, 2), seed));
+    if (m.long > most) { m.rate *= m.long / most; m.long = most; } return run([m]);           // a little quicker, if there is less time, but whole
   }
-  function full(j) { var L = SPORT.moments(j), t = 0, k; L = [L[0]].concat(L.filter(function (m, i) { return i && (!m.view || m.view !== L[0].view); }).slice(0, 1));        // the best, and the best from another place
-    L.forEach(function (m) { t += m.long; }); k = clamp(t, 6, 8.5) / t; L.forEach(function (m) { var r = clamp(m.rate / k, 0.45, 1); m.long = (m.to - m.from) / r; m.rate = r; }); return run(L.sort(function (a, b) { return a.from - b.from; })); }
+  function full(j) { var L = SPORT.moments(j).filter(function (m) { return !m.live; }), a = L[0], b = L.filter(function (m) { return m.view !== a.view && !!m.land !== !!a.land; })[0]; L = [a].concat(b || []);        // the best, and with it one of the other kind: the flight and the landing
+    var t = 0, k; L.forEach(function (m) { t += m.long; }); k = Math.max(1, t / 9); L.forEach(function (m) { m.rate *= k; m.long /= k; }); return run(L.sort(function (a, b) { return a.from - b.from; })); }
   /* While the standings are up: the round again, one jump after another, for as long as anybody watches. Everybody gets a turn before anybody comes back, the best of the round first, and
      whoever comes back is seen from another place. Every phone plays the same one at the same moment. */
   var REST = 0.35;
   function gallery(ev, r, S, t) {
-    var G = S.reel || (S.reel = { L: [], end: 0, had: {}, used: [] }), n = S.slots.length, i, c;
+    var G = S.reel || (S.reel = { L: [], end: 0, had: {}, used: S.slots.slice(-2).reverse().map(function (q) { return q.card[0].view; }) }), n = S.slots.length, i, c; if (!G.L.length) S.slots.forEach(function (q) { G.had[q.p.id] = { what: [q.card[0].what], view: q.card[0].view }; });        // first what nobody has seen yet
     while (G.end <= t && G.L.length < 4000) {
       var pass = Math.floor(G.L.length / n), last = G.L.length ? G.L[G.L.length - 1].slot : null; i = G.L.length % n;
       if (!i) { G.line = S.slots.slice().sort(function (a, b) { return pass ? hash(ev.seed + r + '~' + pass + a.p.id) - hash(ev.seed + r + '~' + pass + b.p.id) : result(ev, r, b.p).mark - result(ev, r, a.p).mark || a.i - b.i; }); if (n > 1 && G.line[0] === last) G.line.push(G.line.shift()); }
       var q = G.line[i], had = G.had[q.p.id] = G.had[q.p.id] || { what: [], view: '' }, all = SPORT.moments(q.jump), left = all.filter(function (m) { return had.what.indexOf(m.what) < 0; }); if (!left.length) { had.what = []; left = all; }
       var other = left.filter(function (m) { return m.view !== had.view; }); if (!other.length) other = all.filter(function (m) { return m.view !== had.view; }); if (other.length) left = other;
       other = left.filter(function (m) { return m.view !== G.used[0]; }); if (!other.length) other = all.filter(function (m) { return m.view !== G.used[0] && m.view !== had.view; }); if (other.length) left = other;        // and never two in a row from one place
-      var m = Object.assign({}, best(left, G.used, ev.seed + r + q.p.id + pass)); m.rate = clamp((m.to - m.from) / 3.4, 0.5, m.rate); m.long = (m.to - m.from) / m.rate; had.what.push(m.what); had.view = m.view; G.used = [m.view].concat(G.used).slice(0, 2);
+      other = left.filter(function (m) { return !m.rare || G.used.indexOf(m.view) < 0; }); if (other.length) left = other;
+      var m = Object.assign({}, best(left, G.used.slice(0, 2), ev.seed + r + q.p.id + pass)); had.what.push(m.what); had.view = m.view; G.used = [m.view].concat(G.used).slice(0, 9);
       G.L.push({ slot: q, m: m, at: G.end, long: m.long }); G.end += m.long + REST;
     }
     for (i = G.L.length - 1; i > 0 && G.L[i].at > t;) i--; c = G.L[i]; var u = clamp((t - c.at) / c.long, 0, 1); return { slot: c.slot, m: c.m, i: i, u: u, t: c.m.from + (c.m.to - c.m.from) * u };
   }
-  if (SPORT.pace) { var ours = pace; pace = function (n, lead) { return SPORT.pace(ours(n, lead), n); }; }        // a sport may need pauses of its own (pace, below)
+  if (SPORT.pace) { var ours = pace; pace = function (n, lead, r) { return SPORT.pace(ours(n, lead, r), n); }; }        // a sport may need pauses of its own (pace, below)
   function run(L) { var t = 0; L.forEach(function (m) { m.at = t; t += m.long; }); L.long = t; return L; }
   function cut(L, t) { if (!L.length || t < 0 || t >= L.long) return null; var i = L.length - 1; while (L[i].at > t) i--; return { m: L[i], i: i, t: L[i].from + (t - L[i].at) * L[i].rate, u: (t - L[i].at) / L[i].long }; }
 
   /* ---------- the programme: what is on, and since when. Seconds ----------
      More people, a quicker pace: the pauses give way, never the jump itself. No landing changes how long anything takes; only asking for a replay does.
-     hush: poised, before the push. coast: after the snow, live. show: how many they got right, large, and beside it the short replay. think: the same small print turns to the judges. Then their cards, one by one, each taking its
-     part off the number, and a moment to read it.
+     hush: poised, before the push. after: from the reveal to the mark. First they ride out, or tumble, live; then the postcard, for as long as it needs. A short one leaves more of the live
+     picture, a long one less (live, at least), so the two together never tell how it went. Who sets the highest mark so far, who does very well and who closes the round is given a longer look (more):
+     that follows from the right answers and the order alone. mark: the judges. steps: when the right answers stand in the sky, when what the landing cost comes
+     beside them, and when the card goes up. The first round takes its time over it; after that everybody knows how it goes.
      A landing is two moments. The touch: the skis meet the snow, on every phone at once, and a cloud goes up. The reveal: VEIL seconds later, one cut to a camera lower on the hill, and they
      come out of it. The tap goes round to the other phones behind the snow. Nobody is ahead of anybody, and nothing before the cut says how it went. For that long the jump's own clock
      stands still, so whatever is measured in the jump's own seconds (the replays, the snow, the landing itself) knows nothing of the wait.
      The same for everybody and for every jump, practice included. VEIL is one number, and the scoreboard sends it.
      A sport says in jump.aim when the tap is due, if that is not the touch itself. What passes between the two is part of the pause: the clock stands still only for the rest of it, if any. */
-  var VEIL = 1.5, ASKBY = 1.3, ENCORES = 3;        // a replay fits in the turn if it was asked for this long before the end of it; and how many may wait for the end of the round
-  function pace(n, veil) { var k = clamp((n - 4) / 4, 0, 1); return { ready: 3.6, gather: lerp(7, 6, k), hush: lerp(1.15, 0.9, k), veil: veil || VEIL, coast: 0.7, show: lerp(1.9, 1.6, k), think: lerp(0.6, 0.5, k), gap: 0.25, read: 1.25, table: lerp(5.5, 6.5, k) }; }
+  var VEIL = 1.5, LIVE = 1.7, MORE = 0.8, ASKBY = 1.3, ENCORES = 3;        // a replay fits in the turn if it was asked for this long before the end of it; and how many may wait for the end of the round
+  function pace(n, veil, r) { var k = clamp((n - 4) / 4, 0, 1); return { ready: 3.6, gather: r ? lerp(5, 4.6, k) : lerp(7, 6, k), hush: lerp(1.15, 0.9, k), veil: veil || VEIL, live: LIVE, after: lerp(5.4, 5.1, k), more: MORE, mark: r ? lerp(2.8, 2.6, k) : lerp(3.5, 3.2, k), steps: r ? [0.25, 0.70, 1.20] : [0.35, 1.05, 1.80], table: lerp(5.5, 6.5, k) }; }
   function round(ev, r) {                              // laid out once the round's answers are in, and again whenever a landing or a request arrives
     var key = '', i; for (i = 0; i <= r; i++) key += JSON.stringify([ev.go[i], ev.right[i], ev.tap[i], ev.again[i]]); var old = (ev.shows = ev.shows || [])[r]; if (old && old.key === key) return old;
-    var n = ev.people.length, P = pace(n, ev.veil), t = P.gather, S = ev.shows[r] = { key: key, pace: P, order: order(ev, r), slots: [], encore: [] }, late = [];
-    var used = [];
+    var n = ev.people.length, P = pace(n, ev.veil, r), t = P.gather, S = ev.shows[r] = { key: key, pace: P, order: order(ev, r), slots: [], encore: [] }, late = [];
+    var top = -1, used = r ? round(ev, r - 1).slots.slice(-2).reverse().map(function (q) { return q.card[0].view; }) : [];
     S.order.forEach(function (p, i) {
       var had = old && old.slots.filter(function (q) { return q.p.id === p.id; })[0], what = trick(ev, r, p), right = ev.right[r][p.id] || 0, j = had && had.trick === what && had.right === right ? had.jump : new SPORT.Jump({ trick: what, right: right, seed: Math.floor(hash(ev.seed + r + p.id) * 1e6), wait: P.hush });
       var e = ev.tap[r][p.id], ask = ev.again[r][p.id], q = { p: p, i: i, from: t, jump: j, trick: what, right: right, again: null };
       j.quiet = !!ev.shared && e === undefined; if (typeof e === 'number') { if (!(j.told && j.err === e)) j.land(e); } else if (j.told) { j.told = false; j.err = null; j.snow = null; }
-      q.brief = brief(j, P.show - 0.05, used, ev.seed + r + p.id); used = [q.brief[0].view].concat(used).slice(0, 2);
-      q.aim = j.aim === undefined ? j.touch : j.aim; q.veil = Math.max(0, P.veil - (j.touch - q.aim)); q.shown = j.touch + q.veil; q.cards = q.shown + P.coast + P.show + P.think; q.plain = q.long = q.cards + 2 * P.gap + 0.4 + P.read; q.askBy = ev.shared ? q.plain - (i < n - 1 ? ASKBY : 0.8) : q.plain - 0.05;
+      q.after = P.after + (right >= 9 || i && right > top || i === n - 1 ? P.more : 0); top = Math.max(top, right); q.card = postcard(j, q.after - P.live, used, ev.seed + r + p.id); used = [q.card[0].view].concat(used);
+      q.aim = j.aim === undefined ? j.touch : j.aim; q.veil = Math.max(0, P.veil - (j.touch - q.aim)); q.shown = j.touch + q.veil; q.markAt = q.shown + q.after; q.cardAt = q.markAt - q.card.long; q.plain = q.long = q.markAt + P.mark; q.askBy = ev.shared ? q.plain - (i < n - 1 ? ASKBY : 0.8) : q.plain - 0.05;
       if (ask !== undefined) { if (ask <= ev.go[r] + (t + q.askBy) * 1000) { q.again = full(j); q.askAt = q.plain; q.over = q.askAt + q.again.long; q.long = q.over + 0.4; } else late.push([ask, q]); } S.slots.push(q); t += q.long;
     });
     var z = S.slots[n - 1], shut = ev.go[r] + (z.from + z.askBy) * 1000; late = late.filter(function (L) { return !ev.shared || L[0] <= shut; });        // the phones listen for requests until this moment. One that comes later counts for nobody: the standings are up, and must not be moved
     late.sort(function (a, b) { return a[0] - b[0]; }).slice(0, ENCORES).forEach(function (L) { var reel = full(L[1].jump); S.encore.push({ slot: L[1], reel: reel, from: t }); t += reel.long + 0.5; });      // asked for too late for its own turn: shown at the end of the round, before the standings
-    S.tableAt = t; S.long = t + 2 * P.table; return S;        // the standings: a first look (P.table), then the button; never less than two of those, and after that until somebody asks for the next round
+    S.tableAt = t; S.long = t + 2 * P.table; return S;        // the standings: a first look (P.table), then the button. They stay until somebody asks for the next round, and never less than two of those, however quick the first tap: somebody may still be reading
   }
   function where(ev, now) {
     var t0 = ev.startAt, r, P = pace(ev.people.length), t = (now - t0) / 1000; if (t < P.ready) return { phase: 'ready', r: 0, t: t, left: P.ready - t }; t0 += P.ready * 1000;
     for (r = 0; r < ev.rounds; r++) {
       if (!ev.go[r] || now < ev.go[r]) return { phase: 'sprint', r: r, t: (now - t0) / 1000, t0: t0 };
       var S = round(ev, r), k, q; t = (now - ev.go[r]) / 1000;
-      if (t < P.gather) return { phase: 'gather', r: r, t: t, u: t / P.gather, show: S };
-      k = S.slots.length - 1; q = S.slots[k]; if (t < q.from + q.long) { while (S.slots[k].from > t) k--; return Object.assign({ phase: 'jump', r: r, slot: S.slots[k], show: S }, scene(S.slots[k], t - S.slots[k].from, P)); }
+      if (t < S.pace.gather) return { phase: 'gather', r: r, t: t, u: t / S.pace.gather, show: S };
+      k = S.slots.length - 1; q = S.slots[k]; if (t < q.from + q.long) { while (S.slots[k].from > t) k--; return Object.assign({ phase: 'jump', r: r, slot: S.slots[k], show: S }, scene(S.slots[k], t - S.slots[k].from, S.pace)); }
       if (t < S.tableAt) { k = S.encore.length - 1; while (S.encore[k].from > t) k--; q = S.encore[k]; return { phase: 'again', r: r, t: t - q.from, slot: q.slot, show: S, i: k, replay: cut(q.reel, Math.min(t - q.from, q.reel.long - 0.001)) }; }
       if (r === ev.rounds - 1) return { phase: 'medals', r: r, t: t - S.tableAt, show: S };
       t0 = ev.next[r] ? Math.max(ev.next[r], ev.go[r] + S.long * 1000) : Infinity;        // everybody's next questions start at this one moment
-      if (now < t0) return { phase: 'table', r: r, t: t - S.tableAt, show: S, open: t - S.tableAt >= P.table, left: t0 < Infinity ? (t0 - now) / 1000 : null };
+      if (now < t0) return { phase: 'table', r: r, t: t - S.tableAt, show: S, open: t - S.tableAt >= S.pace.table, left: t0 < Infinity ? (t0 - now) / 1000 : null };
     }
   }
-  // inside one athlete's turn: live, or a replay, and how many cards are up. t: the jump's own seconds; own: seconds since the turn began; veil: how long the snow has been hiding them
+  // inside one athlete's turn: live, or a replay, or the judges. t: the jump's own seconds; own: seconds since the turn began; veil: how long the snow has been hiding them
+  // mark: seconds since the judges came into the picture, or -1. step: how much of the sum is there (0 to 3). card: seconds since the card began to go up, less than 0 before that
   function scene(q, t, P) {
-    var c = cut(q.brief, t - q.shown - P.coast), T = q.jump.touch, o = { t: t < T ? t : Math.max(T, t - q.veil), own: t, veil: t < T || t >= q.shown ? 0 : t - T, up: t - q.cards, cards: t < q.cards ? 0 : Math.min(3, 1 + Math.floor((t - q.cards) / P.gap)), told: t > q.cards + 2 * P.gap + 0.35, replay: c, asked: false };
+    var c = cut(q.card, t - q.cardAt), T = q.jump.touch, m = t - q.markAt, o = { t: t < T ? t : Math.max(T, t - q.veil), own: t, veil: t < T || t >= q.shown ? 0 : t - T, mark: m < 0 ? -1 : m, step: P.steps.filter(function (s) { return m >= s; }).length, card: m - P.steps[2], replay: c, asked: false };
     if (q.again && t >= q.askAt && t < q.over && (c = cut(q.again, t - q.askAt))) { o.replay = c; o.asked = true; } return o;
   }
   function begin(o) { var n = o.rounds || ROUNDS, i, ev = { id: o.id, seed: String(o.seed), startAt: o.startAt, rounds: n, people: o.people, shared: !!o.shared, me: o.me, go: [], next: [] }; ['right', 'tap', 'at', 'again'].forEach(function (k) { ev[k] = []; for (i = 0; i < n; i++) ev[k].push({}); }); return ev; }
-  root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, OFF: OFF, mark: mark, cards: cards, tier: tier, highest: highest, trick: trick, deal: deal, begin: begin, result: result, table: table, ids: ids, order: order, brief: brief, full: full, gallery: gallery, COUNT: 4, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, VEIL: VEIL, ENCORES: ENCORES };
+  root.AerialRules = { ASKED: ASKED, SECS: SECS, ROUNDS: ROUNDS, OFF: OFF, mark: mark, cards: cards, tier: tier, highest: highest, trick: trick, deal: deal, begin: begin, result: result, table: table, ids: ids, order: order, full: full, gallery: gallery, COUNT: 4, cut: cut, pace: pace, round: round, where: where, hash: hash, verdict: verdict, VEIL: VEIL, ENCORES: ENCORES };
   return root.AerialRules; }
   root.AerialRules = Rules(root.AerialJump); root.AerialRules.For = Rules;
 })(typeof window !== 'undefined' ? window : globalThis);

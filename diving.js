@@ -24,6 +24,6 @@
     name: 'Diving', look: 'diving', rules: rules, room: window.AerialRoom ? AerialRoom.For(rules) : null, jump: D, venue: DiveVenue, sounds: SOUNDS, everyone: true,        // everyone: at the medals the rest of the group is there too, sitting on the edge of the pool
    
     say: function (j, g) { return g === 5 ? j.says() : D.GRADES[g].say; },
-    more: 'The more you get right, the higher you dive.', last: 'The leader dives last.', tap: 'Tap when your hands point to the water.', yours: 'Your dive', again: 'Tap a mark to watch that dive again.'
+    more: 'The more you get right, the higher you dive.', last: 'The leader dives last.', tap: 'Tap when your hands point to the water.', yours: 'Your dive', again: 'Tap a mark to watch that dive again.', cost: 'entry'
   };
 })();

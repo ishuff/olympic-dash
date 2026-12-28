@@ -1,6 +1,7 @@
 /* Olympics Dash, Diving: the judges' cards and the medals.
    The event uses the same names as on the snow:
-     V.marks   { v: [87, 91, 89], up: seconds since the first card, gap: seconds between cards }, or null. In tenths; 100 is shown as 10.
+     V.marks   { say: the mark as written, on: seconds the judges have been in the picture, up: seconds since the card began to rise, or less than 0, glad: a perfect entry }, or null.
+     V.stage() the picture for it: the three judges, the diver in the water in front of them, and room above for the sum.
      V.podium(list, t)   list: [{ main, trim, place }]. Places 1 to 3 stand on the steps, several on one if they tied. Anybody after that sits on the edge of the pool with
                their feet in the water, so the whole group can be passed. Sets V.party and V.guests. V.podium(null) clears them.
      V.party   seconds since the medals began, set by the event on every frame.
@@ -16,30 +17,30 @@
   function mix(a, b, t) { var p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = function (s) { return Math.round(lerp((p >> s) & 255, (q >> s) & 255, t)); }; return '#' + ((1 << 24) + (c(16) << 16) + (c(8) << 8) + c(0)).toString(16).slice(1); }
   function there(v) { return v.pr.id[0] === 's' && v.pr.k > 0.1 && !v.nobody; }        // only where the far side of the pool is in the picture
 
-  /* ---------- the cards ---------- */
-  var CW = 1.00, CH = 0.80;
-  function cards(v, x, m) {             // m: in the water, where they are only pale shapes
-    var M = v.marks, s = v.eye.s, i, k, p = v.at3(4.55, m ? -LIP : LIP, 10.4), bend = function (k, i) { return v.reduced ? 0 : Math.sin(k * 0.8 + v.t * 1.6 + i) * 0.03 * s; }; x.save(); x.translate(p[0], p[1]); x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    if (m) { x.globalAlpha = 0.20 * (v.reduced ? 1 : smooth(M.up + 1)); x.fillStyle = v.P.tree; x.fillRect(0, 0, 3.4 * s, 0.84 * s); }
-    for (i = 0; i < 3; i++) {
-      var u = M.up - i * M.gap, up = v.reduced ? u >= 0 ? 1 : 0 : smooth(u / 0.55), px = (0.60 + i * 1.10) * s, one = M.say ? 0.90 : 1, y = lerp(-0.45, -2.24, up) * s, w = CW * one * s, h = CH * s; if (!up) continue;
-      if (m) { x.globalAlpha = 0.30 * up; x.fillStyle = CREAM; x.beginPath(); for (k = 0; k <= 14; k++) x.lineTo(px + w / 2 + bend(k, i), -y - h / 2 + h * k / 14); for (k = 14; k >= 0; k--) x.lineTo(px - w / 2 + bend(k, i), -y - h / 2 + h * k / 14); x.fill(); continue; }
-      x.save(); x.beginPath(); x.rect(px - w, -9 * s, 2 * w, 8.1 * s); x.clip();        // it comes up from behind the table
-      x.strokeStyle = CREAM; x.lineWidth = 0.13 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(px + k * 0.44 * s, lerp(-1.0, -1.35, up) * s, px + k * 0.37 * s, y + 0.44 * s); x.stroke(); });
+  /* ---------- the card ----------
+     One for the three of them. The one in the middle lifts it from behind the table; for a perfect entry the other two put their arms up. */
+  function card(v, x, m) {             // m: in the water, where it is only a pale shape
+    var M = v.marks, s = v.eye.s, i, k, up = v.reduced ? M.up >= 0 ? 1 : 0 : smooth(M.up / 0.5), joy = M.glad ? v.reduced ? up : smooth((M.up - 0.35) / 0.45) : 0, p = v.at3(4.55, m ? -LIP : LIP, 10.4), px = 1.70 * s, w = 2.7 * s, h = 1.75 * s, y = lerp(-0.1, -2.62, up) * s, bend = function (k) { return v.reduced ? 0 : Math.sin(k * 0.8 + v.t * 1.6) * 0.03 * s; };
+    x.save(); x.translate(p[0], p[1]); x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = CREAM;
+    if (m) { x.globalAlpha = 0.20 * (v.reduced ? 1 : smooth(M.on)); x.fillStyle = v.P.tree; x.fillRect(0, 0, 3.4 * s, 0.84 * s); if (up) { x.globalAlpha = 0.30 * up; x.fillStyle = CREAM; x.beginPath(); for (k = 0; k <= 14; k++) x.lineTo(px + w / 2 + bend(k), -y - h / 2 + h * k / 14); for (k = 14; k >= 0; k--) x.lineTo(px - w / 2 + bend(k), -y - h / 2 + h * k / 14); x.fill(); } x.restore(); return; }
+    x.beginPath(); x.rect(-2 * s, -9 * s, 9 * s, 8.1 * s); x.clip();        // everything comes up from behind the table
+    if (joy) for (i = 0; i < 3; i += 2) { var q = (0.60 + i * 1.10) * s, wave = v.reduced ? 0 : Math.sin(v.t * 6 + i) * 0.04 * joy; x.lineWidth = 0.14 * s; [-1, 1].forEach(function (k) { var hx = q + k * (0.42 + wave) * s, hy = lerp(-1.0, -2.16, joy) * s; x.beginPath(); x.moveTo(q + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(q + k * 0.46 * s, lerp(-1.0, -1.45, joy) * s, hx, hy); x.stroke(); x.fillStyle = HAND[i]; x.beginPath(); x.arc(hx, hy, 0.085 * s, 0, TAU); x.fill(); }); }
+    if (up) {
+      x.lineWidth = 0.13 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(px + k * 0.44 * s, lerp(-1.0, -1.35, up) * s, px + k * 0.55 * s, y + h / 2); x.stroke(); });
       x.fillStyle = '#fffdf9'; x.fillRect(px - w / 2, y - h / 2, w, h); x.fillStyle = mix('#fffdf9', v.P.far[0], 0.32); x.fillRect(px - w / 2, y + h / 2 - 0.05 * s, w, 0.05 * s);
-      x.fillStyle = INK; x.font = '600 ' + ((M.say ? 0.41 : 0.62) * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.say ? M.say(M.v[i]) : M.v[i] === 100 ? '10' : (M.v[i] / 10).toFixed(1), px, y + 0.02 * s);
-      x.fillStyle = ['#e2b394', '#9a6748', '#c98f6c'][i]; [-1, 1].forEach(function (k) { x.beginPath(); x.ellipse(px + k * 0.37 * s, y + 0.39 * s, 0.075 * s, 0.06 * s, 0, 0, TAU); x.fill(); }); x.restore();
-    }
-    x.restore();
+      x.fillStyle = INK; x.font = '600 ' + (1.42 * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.say, px, y + 0.09 * s); x.fillStyle = HAND[1]; [-1, 1].forEach(function (k) { x.beginPath(); x.ellipse(px + k * 0.55 * s, y + h / 2 - 0.02 * s, 0.085 * s, 0.07 * s, 0, 0, TAU); x.fill(); });
+    } x.restore();
   }
-  // while the cards go up, one slow step towards the table, near enough to read them on any phone, with the diver still in the picture. Asked for less motion, it is simply nearer
+  var EVENING = { sunrise: '#1d3f63', noon: '#154a75' };       // the deeper sky behind the sum (V.deepen, from the snow), and the city and the crowd stand in it too; the judges do not
+  var HAND = ['#e2b394', '#9a6748', '#c98f6c'];
+  // the picture for the mark. left: where the sum begins (upright, over the city, clear of the card), sky: down to where it has room, both in pixels
+  V.stage = function () {
+    var W = this.W, H = this.H, tall = H > W, s = Math.min(W / 9.0, H / 10.5), y = 0.92 + (tall ? 0.10 : 0.16) * H / s, k = this.home, x = (tall ? 8.75 : 6.3 + 0.5 * W / s) - W / s / 2, a = 4.55 + 10.4 * k.r[2], up = LIP + 10.4 * k.u[2];
+    return { view: 'live', stage: true, x: x, y: y, s: s, left: tall ? 0.10 * W : W / 2 + (a - x) * s, sky: H / 2 - (up + 3.55 - y) * s };
+  };
+  // while the guests are there the top of the sky is a little deeper, so that the two buttons can be seen when a pale vault or platform stands behind them
   V.draw = function (t, who, view, eye, on) {
-    var dusk = this.guests ? 1 : 0; if (this.marks && !view && !eye && this.jump) {
-      var tall = this.H > this.W, e = this.VIEWS.live.eye(this, this.reduced ? this.jump.lift : t, this.jump), k = this.reduced ? 1 : smooth((this.marks.up + 1.1) / 1.7), s = lerp(e.s, clamp(e.s * 1.42, 35, Math.max(35, this.W / 9.4)), k);
-      eye = { x: lerp(e.x, tall ? 8.75 - this.W / s / 2 : 5.0 + 0.10 * this.W / s, k), y: lerp(e.y, 0.92 + (tall ? 0.10 : 0.04) * this.H / s, k), s: s }; dusk = k;
-    }
-    var o = draw.call(this, t, who, view, eye, on), x = this.x, g;
-    if (dusk && there(this)) { x.globalAlpha = dusk; g = x.createLinearGradient(0, 0, 0, 92); g.addColorStop(0, Q.rgba(this.P.sky[0], 0.86)); g.addColorStop(0.5, Q.rgba(this.P.sky[0], 0.56)); g.addColorStop(1, Q.rgba(this.P.sky[0], 0)); x.fillStyle = g; x.fillRect(0, 0, this.W, 92); x.globalAlpha = 1; }       // the top of the sky a little deeper, so that the two buttons can be seen when a pale vault or platform stands behind them
+    var o = draw.call(this, t, who, view, eye, on), x = this.x, deep = 92, g; if (this.guests && there(this)) { g = x.createLinearGradient(0, 0, 0, deep); g.addColorStop(0, Q.rgba(this.P.sky[0], 0.86)); g.addColorStop(0.5, Q.rgba(this.P.sky[0], 0.56)); g.addColorStop(1, Q.rgba(this.P.sky[0], 0)); x.fillStyle = g; x.fillRect(0, 0, this.W, deep); }
     return o;
   };
 
@@ -95,10 +96,10 @@
     var t = v.reduced ? 9 : now(v), P = A.POSE, pose = A.mix(P.stand, P.stand, 0), k = rise(t, 1.0 + i * 0.13, 1.6 + i * 0.13, 4.2 + i * 0.2, 5.0 + i * 0.2), clap = v.reduced ? 0 : 0.5 + 0.5 * Math.sin(t * 9 + i * 1.7), sway = v.reduced ? 0 : Math.sin(t * 0.9 + i * 2);
     pose.hf0 = 80; pose.hf1 = 84; pose.kf0 = 78 + sway * 6; pose.kf1 = 88 - sway * 6; pose.ab = 5; pose.toe = 0.7; pose.bow = 6; pose.hd = -6; pose.e0 = pose.e1 = lerp(-6, 42, k); pose.a0 = pose.a1 = lerp(24, lerp(2, 14, clap), k); pose.k0 = pose.k1 = lerp(4, 74, k); return body(v, q.x, LIP, ZS, pose, q.r ? 118 : 62);
   }
-  V.judges = function (x) { if (this.guests) { if (there(this)) this.guests(x); return; } judges.call(this, x); if (this.marks && there(this)) cards(this, x); };      // for the medals the judges have left their table, and it has been carried off
+  V.judges = function (x) { if (this.guests) { if (there(this)) this.guests(x); return; } if (this.eye.stage) { Venue.prototype.deepen.call(this, x, EVENING[this.P.id] || this.P.sky[0], this.eye.sky, this.gy - LIP * this.eye.s); if (this.P.id === 'noon' && this.H > this.W) { x.fillStyle = this.P.sun; x.beginPath(); x.arc(this.sx, this.sy, 17, 0, TAU); x.fill(); } } judges.call(this, x); if (this.marks && there(this)) card(this, x); };      // for the medals the judges have left their table, and it has been carried off
   V.shades = function (x, L) { shades.call(this, x, this.guests ? L.filter(function (q) { return q[4] !== 10.4; }) : L); };
   V.shine = function (x, t) {
-    shine.call(this, x, t); var self = this, L = this.guests && this.guests.plan; if (!there(this)) return; if (!L) { if (this.marks) cards(this, x, true); return; }
+    shine.call(this, x, t); var self = this, L = this.guests && this.guests.plan; if (!there(this)) return; if (!L) { if (this.marks) card(this, x, true); return; }
     // drawn whole on a sheet of its own first, so that no limb shows through another, then laid on the water in narrow bands that sway a little, more the deeper they lie
     var d = this.dpr, W = this.W, y0 = this.edge()[1][1], h = Math.min(this.H - y0, 3.4 * this.eye.s), C = this.sheet || (this.sheet = document.createElement('canvas')), q, i, n, b, w = Math.ceil(W * d), g = Math.ceil(h * d), t2 = this.reduced ? 0 : now(this); if (h < 4) return;
     if (C.width !== w || C.height < g) { C.width = w; C.height = g; C.of = null; }

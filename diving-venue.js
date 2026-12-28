@@ -41,11 +41,16 @@
     var s = a.s * Math.pow(b.s / a.s, k), y = lerp(0.76, 0.5 + b.y * b.s / this.H, k); return { x: lerp(a.x, b.x, k), y: (y - 0.5) * this.H / s, s: s };
   };
   V.spot = function (x, y) { return this.at3(x, y, 0); };        // where a point of the dive is in the picture
-  V.bench = function () { var s = this.W / 4.2, z = 10.4; return { view: 'live', x: 6.25 + z * this.home.r[2], y: 1.35 + z * this.home.u[2], s: s }; };        // the judges, close: the small print beside the number
+
   V.level = function (s, f) { return (f + (this.wide ? 0.11 : 0) - 0.5) * this.H / s; };      // the height to look at so that the water meets the diver a share f of the way down
   var OPEN = 0.72;                                   // the opening picture: as far left as holds the whole stair, with the diver still near the middle
   function ease(t) { t = clamp(t, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); }
-  function pane(v) { if (v.W < 300) return { w: v.W, h: v.H, up: v.H / 2, down: v.H / 2, small: true }; var a = v.wide ? 46 : 52, b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b }; }      // the window in the replay's mat (aerials.css, .mat): its size, and how far it reaches above and below the middle of the screen
+  // the window of a replay, inside its paper edge (aerials.css, .mat) or above the standings (free: { top, w, h }): its size, how far it reaches above and below the middle of the screen, and how far its own middle lies to the left of it
+  function pane(v) {
+    var F = v.free, C = v.panes, a, b, css; if (F) return { w: F.w, h: F.h, up: v.H / 2 - F.top, down: F.top + F.h - v.H / 2, left: (v.W - F.w) / 2 }; if (C && C.W === v.W && C.H === v.H) return C;
+    css = getComputedStyle(v.c); a = 10 + (parseFloat(css.getPropertyValue('--top')) || 0); b = 10 + (parseFloat(css.getPropertyValue('--bot')) || 0); return v.panes = { W: v.W, H: v.H, w: v.W - 20, h: v.H - a - b, up: v.H / 2 - a, down: v.H / 2 - b, left: 0 };
+  }
+  function close(v) { var b = v.wide ? 54 : 92; return { w: v.W - 28, h: v.H - b - (v.wide ? 46 : 52), down: v.H / 2 - b }; }          // live, there are words at the foot
   V.VIEWS = {
     // the picture everybody dives in: one place to stand, the same for every diver and from the first breath to the water, so that two heights can be compared by eye.
     // It holds the highest anybody can go (A.CEIL) under the two buttons, and the water just above the words, three quarters of the way down: everything between is for the dive
@@ -58,19 +63,14 @@
     high: { say: 'Beside the platform', look: function (v) { return v.home; }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 3.2)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: v.wide ? 1.6 : 1.05, y: top - p.up / s, s: s }; } },
     board: { say: 'Face on to the board', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), top = Math.max(TOP + 4.2, (j ? j.high : TOP) + 1.35), s = Math.min(p.w / 7.4, p.h / (top - TOP + 4.6)) * (1 + 0.03 * smooth((t - (j ? j.lift : 0) + 0.3) / 3)); return { x: 0, y: top - p.up / s, s: s }; } },
     front: { say: 'The line down', look: function () { return front(10); }, eye: function (v, t, j) { var p = pane(v), s = Math.min(p.w / 9.6, p.h / 17.5) * (1 + 0.04 * smooth((t - (j ? j.aim : 0) + 0.8) / 2)); return { x: 0, y: -4.0 + p.down / s, s: s }; } },
-    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j, m) { var p = pane(v), s = Math.min(p.w / 6.2, p.h / 8.8) * (1 + 0.04 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + (m ? 0.15 : v.wide ? 0.5 : 1.25) : 2.2, y: -3.9 + p.down / s, s: s }; } },      // live (no m), a step to the right of them: they come up clear of the small print
-    above: { say: 'Overhead', look: function () { return ABOVE; }, eye: function (v, t, j, m) { var p = pane(v), off = m && m.what === 'leave', s = Math.min(p.w / (off ? 9.5 : 12.5), p.h / (off ? 12 : 16)) * (1 + 0.05 * smooth((t - (m ? m.from : 0)) / 4)); return { x: off ? 1.1 : (j ? j.x1 : 2.3) - 0.2, y: (p.down - p.up) / 2 / s, s: s }; } }
+    water: { say: 'At the water', look: function () { return side(5); }, eye: function (v, t, j, m) { var p = m ? pane(v) : close(v), s = Math.min(p.w / 6.2, p.h / 8.8) * (1 + 0.04 * smooth((t - (j ? j.touch : 0) + 0.6) / 4)); return { x: j ? j.x1 + (m ? 0.15 : v.wide ? 0.5 : 1.25) : 2.2, y: -3.9 + p.down / s, s: s }; } },      // live (no m), a step to the right of them, with the stand in the picture
+    above: { say: 'Overhead', look: function () { return ABOVE; }, eye: function (v, t, j, m) { var p = pane(v), off = m && m.what === 'leave', s = Math.min(p.w / (off ? 9.5 : 12.5), p.h / (off ? 12 : 16)) * (1 + 0.05 * smooth((t - (m ? m.from : 0)) / 4)); return { x: off ? 1.1 : (j ? j.x1 : 2.3) - 0.2, y: ((p.down - p.up) / 2 + (v.free ? 0 : 0.055 * p.h)) / s, s: s }; } }          // a little low, so that the two buttons lie on bare stone and not on the judges
   };
   V.shot = function (t, name, none) { var q = this.VIEWS[name || 'live'], j = none ? null : this.jump; this.pr = q.look(this); return q.eye(this, this.reduced ? (j ? j.lift : 0) : t, j); };      // asked for less motion, the camera does not move at all
   V.at3 = function (x, y, z) { var p = this.pr, k = p.near ? 1 / (1 - y / p.near) : 1, e = this.eye; return [this.W / 2 + ((x * p.r[0] + y * p.r[1] + z * p.r[2]) - e.x) * e.s * k, this.H / 2 - ((x * p.u[0] + y * p.u[1] + z * p.u[2]) - e.y) * e.s * k]; };
 
   /* ---------- for the shared event: where to stand for a moment worth seeing again, and for the pool with nobody in it ---------- */
-  // in the small print beside the number the five places are the same, but nearer, and the picture goes with the diver: there is no room there for empty sky
-  V.near = function (e, m, u) {
-    var j = this.jump, p = pane(this), t = lerp(m.from, m.to, u) - j.lift, y; if (m.view === 'above') { e.s = Math.min(p.w, p.h) / (m.what === 'leave' ? 7.5 : 8.5); if (m.what !== 'leave') e.x = j.x1; else e.x = 1.6; return; } if (m.view === 'far') return;
-    e.s = p.h / (m.view === 'water' ? 6.6 : 7.6); y = t <= 0 ? TOP + 1.1 : j.com(Math.min(j.time(t + j.lift) - j.lift, j.air))[1]; e.y = Math.max(m.view === 'water' ? 0.6 : 1.9, y - 0.5); if (m.view === 'high' || m.view === 'water') e.x = t <= 0 ? 0.6 : j.com(Math.min(j.time(t + j.lift) - j.lift, j.air))[0] - 0.2;
-  };
-  V.plate = function (m, u) { var q = this.VIEWS[m.view], e; this.pr = q.look(this); e = q.eye(this, this.reduced ? m.from : lerp(m.from, m.to, u || 0), this.jump, m); if (pane(this).small) this.near(e, m, u || 0); return { view: m.view, x: e.x, y: e.y, s: e.s }; };
+  V.plate = function (m, u) { var q = this.VIEWS[m.view], e; this.pr = q.look(this); e = q.eye(this, this.reduced ? m.from : lerp(m.from, m.to, u || 0), this.jump, m); return { view: m.view, x: e.x + pane(this).left / e.s, y: e.y, s: e.s }; };
   V.empty = function (what, u) { if (what === 'arrive') { var L = this.VIEWS.live.eye(this), w = this.PX * 0.62, q = ease(u); return { view: 'live', x: lerp(3.0, L.x, q), y: lerp(this.level(w, EDGE), L.y, q), s: w * Math.pow(L.s / w, q) }; } var far = this.PX * 0.62, s = this.PX * 1.02, k = what === 'arrive' ? ease(u) : what === 'end' ? 1 : 0; s = far * Math.pow(s / far, k); return { view: 'live', x: lerp(3.0 + (what === 'dawn' ? u * 0.4 : 0), OPEN, k), y: this.level(s, what === 'end' ? u || EDGE : EDGE), s: s }; };
 
   /* ---------- one frame ----------
@@ -78,7 +78,7 @@
   // on: what a live landing adds, as in aerials-venue.js: { own, gone, out, felt }
   V.draw = function (t, who, view, eye, on) {
     this.wear();
-    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.eye = this.follow(on); }
+    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; if (!eye || !eye.stage) this.eye = this.follow(on); }
     if (j) j.splashes(on ? on.gone === undefined || on.out < 0 ? -1 : this.held : undefined); var wet = on ? on.gone === undefined ? t : j.touch + on.gone : t;        // the water goes on through the wait, though the jump's own seconds stand still
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.own : t; this.sea(wet);
     if (this.pr.near) { this.fromAbove(x, t, o, who); return o; } if (on) t = on.own;
@@ -88,7 +88,7 @@
   };
   V.sky = function (x) {
     var W = this.W, P = this.P, hor = this.hor, t = this.t; x.fillStyle = vgrad(x, 0, hor - 40, [[0, P.sky[0]], [0.42, P.sky[1]], [0.80, P.sky[2]], [1, P.sky[3]]]); x.fillRect(0, 0, W, hor + 40);
-    var sx = this.sx = W * P.sunAt[0], sy = hor * P.sunAt[1], g = Math.max(330, W * 0.5); x.drawImage(this.sun, sx - g / 2, sy - g / 2, g, g); x.fillStyle = P.sun; x.beginPath(); x.arc(sx, sy, 17, 0, TAU); x.fill(); S.clouds.call(this, x, W, hor, t);
+    var sx = this.sx = W * P.sunAt[0], sy = this.sy = hor * P.sunAt[1] - (this.eye.stage && P.id === 'noon' && this.H > W ? 16 : 0), g = Math.max(330, W * 0.5); x.drawImage(this.sun, sx - g / 2, sy - g / 2, g, g); x.fillStyle = P.sun; x.beginPath(); x.arc(sx, sy, 17, 0, TAU); x.fill(); S.clouds.call(this, x, W, hor, t);
     var C = this.city(); this.strip(x, C.hills, 500, -HIGH); this.strip(x, C.far, 500, -HIGH); this.strip(x, C.near, 500, -HIGH); this.strip(x, C.roofs, 500, -HIGH);
   };
   V.strip = function (x, T, off, y, flip) { var z = this.bz, w = T.w * z, x0 = -mod(off * z + (this.eye.x - 1) * this.eye.s * 0.05 - this.W / 2 * (z - 1), w); for (; x0 < this.W; x0 += w) x.drawImage(T, x0, (flip ? 0 : this.hor) + y * z, w, T.h * z); };
@@ -284,7 +284,7 @@
   V.judges = function (x) {
     if (this.pr.id === 'side5' || this.nobody) return; var s = this.eye.s, P = this.P, p = this.at3(4.55, LIP, 10.4), w = 3.4 * s, i, dark = P.tree; if (p[0] > this.W + 20) return; x.save(); x.translate(p[0], p[1]);
     var ux = 3.0 * s, uy = -2.75 * s, R = 1.05 * s; x.fillStyle = K0(this); x.fillRect(ux - 0.03 * s, uy, 0.06 * s, -uy); for (i = 0; i < 6; i++) { var a = -1 + i / 3, b = a + 1 / 3, X = function (v) { return ux + Math.sin(v * Math.PI / 2) * R; }; x.fillStyle = i % 2 ? CREAM : RED; x.beginPath(); x.moveTo(ux, uy - 0.42 * s); x.quadraticCurveTo(ux + Math.sin(a * Math.PI / 2) * R * 0.72, uy - 0.34 * s, X(a), uy); x.lineTo(X(b), uy); x.quadraticCurveTo(ux + Math.sin(b * Math.PI / 2) * R * 0.72, uy - 0.34 * s, ux, uy - 0.42 * s); x.fill(); }
-    for (i = 0; i < 3; i++) { var px = (0.60 + i * 1.10) * s, q = -0.80 * s; x.fillStyle = CREAM; limb(x, [px, q + 0.15 * s], 0.28 * s, [px, q - 0.32 * s], 0.20 * s); x.fillStyle = SKIN[i]; x.beginPath(); x.ellipse(px, q - 0.74 * s, 0.14 * s, 0.165 * s, 0, 0, TAU); x.fill(); x.fillStyle = [dark, '#6fa8b0', '#f2b84b'][i]; x.beginPath(); x.arc(px, q - 0.79 * s, 0.165 * s, Math.PI, 0); x.fill(); x.fillRect(px - 0.28 * s, q - 0.81 * s, 0.56 * s, 0.055 * s); }
+    var M = this.marks; for (i = 0; i < 3; i++) { var px = (0.60 + i * 1.10) * s, q = (-0.80 + (M ? 0.05 * smooth((M.on - 0.1 - i * 0.12) / 0.4) * (1 - smooth((M.up + 0.1) / 0.3)) : 0)) * s; x.fillStyle = CREAM; limb(x, [px, q + 0.15 * s], 0.28 * s, [px, q - 0.32 * s], 0.20 * s); x.fillStyle = SKIN[i]; x.beginPath(); x.ellipse(px, q - 0.74 * s, 0.14 * s, 0.165 * s, 0, 0, TAU); x.fill(); x.fillStyle = [dark, '#6fa8b0', '#f2b84b'][i]; x.beginPath(); x.arc(px, q - 0.79 * s, 0.165 * s, Math.PI, 0); x.fill(); x.fillRect(px - 0.28 * s, q - 0.81 * s, 0.56 * s, 0.055 * s); }
     x.fillStyle = dark; x.fillRect(0, -0.84 * s, w, 0.84 * s); x.fillStyle = CREAM; x.fillRect(-0.06 * s, -0.90 * s, w + 0.12 * s, 0.10 * s); x.fillStyle = RED; x.fillRect(0, -0.62 * s, w, 0.11 * s); x.restore();
   };
   function K0(v) { return v.wood.end; }

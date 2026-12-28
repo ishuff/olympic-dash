@@ -17,7 +17,7 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Half your speed gone';
 
-  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't29', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
+  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't30', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
 
   // the events that are not races: when their questions are from, and where people are while one is on
   var SHOWS = { aerials: { season: 'W', at: 'hill' }, diving: { season: 'S', at: 'pool' } };
@@ -116,7 +116,7 @@
       lanes.wide = [].map.call(box.querySelectorAll('span'), function (s) { return s.offsetWidth; });
     }
     var pos = [v.x0, v.lw, v.head, v.foot, size.y1].concat(B || []).map(Math.round).join() + key; if (lanes.pos === pos) return; lanes.pos = pos; var two = who.length > 1 && lanes.wide.some(function (w) { return w > v.lw - 6; }), slot = two ? 2 * v.lw - 6 : innerWidth - 16; box.classList.toggle('two', two);       // names that do not fit side by side stand in two rows
-    [].forEach.call(box.children, function (li, i) { li.style.transform = 'translate(' + (v.x0 + v.lw * i) + 'px,' + v.head + 'px)'; li.style.width = v.lw + 'px'; li.firstChild.style.paddingTop = v.foot - v.head + 'px';
+    [].forEach.call(box.children, function (li, i) { li.style.left = v.x0 + v.lw * i + 'px'; li.style.top = v.head + 'px'; li.style.width = v.lw + 'px'; li.firstChild.style.paddingTop = v.foot - v.head + 'px';
       var s = li.querySelector('span'), half = Math.min(slot, lanes.wide[i]) / 2, mid = v.x0 + v.lw * (i + 0.5); s.style.maxWidth = slot + 'px'; s.style.setProperty('--dx', Math.max(8 + half - mid, Math.min(0, innerWidth - 8 - half - mid)) + 'px'); });
     var k = $('tgkey'); k.style.top = Math.min(Math.max.apply(null, [].map.call(box.children, function (li) { return li.getBoundingClientRect().bottom; })) + 10, size.y1 - k.offsetHeight) + 'px';
     if (B) go.style.cssText = 'left:' + B[0] + 'px;top:' + B[1] + 'px;width:' + B[2] + 'px;height:' + B[3] + 'px';

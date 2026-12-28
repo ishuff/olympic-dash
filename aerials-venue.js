@@ -135,27 +135,11 @@
   var NEXT = { x: 0.52, y: 0.585, z: 1.62 }, LEAVE = 1.25;          // beside them on the snow: where in the picture they are, and how near it is; and how long the camera takes to join them
   var MID = [43.5, hill.on(43.5).y + 2.7], END = [hill.stop, hill.on(hill.stop).y + 1.0];          // the judges and the medals; and where an athlete comes to rest, past the table, with the crowd behind
 
-  /* ---------- the replays: each is one picture, composed first, that something then happens in ----------
-     Either the frame is still, or it glides level at one even speed. It never follows, never zooms, and is always square on or nearly so.
-     m: a moment from AerialJump.moments. u: how far through it, 0 to 1. Returns the camera; draw with it at time m.from + u (m.to - m.from). */
-  V.plate = function (m, u) {
-    var j = this.jump, W = this.W, H = this.H, px = W < 300 ? H / 11.5 : this.PX, self = this, key = m.what + m.from, c = this.plates && this.plates.key === key && this.plates.j === j && this.plates.W === W ? this.plates : null;
-    if (!c) {
-      var place = function (t) { var o = j.at(t), q = A.turn(o.phi, o.J.com); return [o.x + q[0] * B, o.y + q[1] * B]; }, L = [], i, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (i = 0; i <= 24; i++) { var q = place(lerp(m.from, m.to, i / 24)); L.push(q); x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
-      c = this.plates = { key: key, j: j, W: W }; var a = L[0], b = L[24], s;
-      if (m.what === 'whole') { s = Math.min(W * 0.86 / (j.hit.x + 4), H * 0.46 / (j.high - j.hit.y)); c.angle = 10; c.a = c.b = { x: j.hit.x / 2 + 0.8, y: j.hit.y + 0.14 * H / s, s: s }; }                         // the entire flight in one still picture, very small under a great sky
-      else if (m.what === 'twist' || m.what === 'shape') { s = Math.min(px * 2.05, H * 0.34 / Math.max(1, y1 - y0)); c.angle = 0; var y = (y0 + y1) / 2 - 0.05 * H / s; c.a = { x: a[0], y: y, s: s }; c.b = { x: b[0], y: y, s: s }; }         // level, at the athlete's own pace: they rise and sink through it, turning
-      else if (m.what === 'leave') { s = px * 1.3; c.angle = 10; c.a = c.b = { x: 1.4, y: 3.4 + 0.02 * H / s, s: s }; }                         // still, at the ramp: they come up it, and go out of the top of the picture
-      else if (m.what === 'fall') { s = px * 1.2; c.angle = 5; c.a = { x: a[0] + 0.8, y: a[1] - 0.06 * H / s, s: s }; c.b = { x: b[0] + 0.2, y: b[1] + 0.06 * H / s, s: s }; c.m = { x: L[12][0] + 0.5, y: L[12][1] }; }        // down with them, and the hill comes up to meet them
-      else if (m.what === 'tumble') { s = px * 1.08; c.angle = 0; var pass = 0.58 * W / s; c.a = { x: a[0] + pass / 2, y: a[1] - 0.02 * H / s, s: s }; c.b = { x: b[0] - pass / 2, y: b[1] + 0.02 * H / s, s: s }; }                                      // they tumble right across it; the frame goes on at its own even pace, as if nothing had happened
-      else if (m.what === 'sit') { s = px * 1.7; c.angle = 10; c.a = c.b = { x: b[0] + 0.5, y: b[1] + 0.10 * H / s, s: s }; }
-      else { s = px * 1.75; c.angle = 14; c.a = { x: a[0] + 0.4, y: a[1] + 0.02 * H / s, s: s }; c.b = { x: b[0] + 0.4, y: b[1] + 0.02 * H / s, s: s }; c.m = { x: L[12][0] + 0.4, y: L[12][1] + 0.02 * H / s }; }
-    }
-    var bend = c.m ? 4 * u * (1 - u) : 0;        // over the snow the way itself bends, and the frame goes with it
-    return { angle: c.angle, x: lerp(c.a.x, c.b.x, u) + (c.m ? bend * (c.m.x - (c.a.x + c.b.x) / 2) : 0), y: lerp(c.a.y, c.b.y, u) + (c.m ? bend * (c.m.y - (c.a.y + c.b.y) / 2) : 0), s: c.a.s };
+  // the mark: the three judges, the athlete in front of them or beside them, and a great deal of sky for the sum. sky: down to where it is free; left: where the table begins; both in pixels
+  V.stage = function () {
+    var W = this.W, H = this.H, wide = W > H, s = Math.min(W / 9.6, H / 12.4), z = FAR - 1.5, c = 43.2 + this.kx * z, k = wide ? 0.5 : 0.385, f = wide ? 0.80 : 0.645, y = hill.on(43).y;
+    return { x: c + (0.5 - k) * W / s, y: y + (f - 0.5) * H / s, s: s, stage: true, left: k * W - 2.75 * s, sky: f * H - (this.ky * z + 4.75) * s };
   };
-  // the three judges, close: what the small print beside the number shows once the replay is over
-  V.bench = function () { var s = this.W / 6.5, z = FAR - 1.5; return { x: 43.2 + this.kx * z, y: hill.on(43).y + this.ky * z + 0.30 * this.H / s, s: s }; };
   V.spot = function (x, y) { return [this.X(x, 0), this.Y(y, 0)]; };          // where a point of the flight is in the picture
   // the venue with nobody in the air. what: 'dawn' (while the questions are on: the mountains, hardly moving), 'arrive' (0 to 1: from the sky down to the gate), 'end' (the finish)
   V.empty = function (what, u) {
@@ -175,7 +159,8 @@
   V.draw = function (t, who, cam, empty, on) {
     this.wear(); var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; if (on && j && on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.cam = cam || (on ? this.follow(on) : this.shot(t)); this.jt = t; this.t = on ? on.own : t; if (cam && cam.angle !== undefined) this.view(cam.angle);
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); if (this.heights && !empty && !cam) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.touch) / 0.28)); window.Aerials.heights(this, x); } this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
-    var gone = on ? on.gone : undefined, o = j ? gone !== undefined ? j.live(gone, on.out, this.held) : j.at(t) : null, snow = o && this.thrown(t, gone, on && on.out); if (o) this.shade(x, o); this.ramp(x, o);
+    var gone = on ? on.gone : undefined, o = j ? gone !== undefined ? j.live(gone, on.out, this.held) : j.at(t) : null; if (o && cam && cam.stage && o.x > 46.7) { var to = hill.on(46.7); o.y += to.y - o.ground.y; o.x = 46.7; o.ground = to; }        // whoever rode out past the table has come back to it for the mark
+    var snow = o && this.thrown(t, gone, on && on.out); if (o) this.shade(x, o); this.ramp(x, o);
     if (o) { this.flakes(x, t, true); this.powder(x, snow, true); if (o.ski) this.stray(x, o); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, o, on, (who || {}).main || RED); this.athlete(x, o, who || { main: RED }); this.flakes(x, t, false); this.powder(x, snow, false); }
     this.snowFront(x); this.lights(x, true); if (this.guests) this.guests(x); this.front(x, this.t); this.snowAir(x, this.t); if (this.angle !== was) this.view(was); return o;
   };
@@ -183,8 +168,8 @@
     var W = this.W, H = this.H, c = this.cam, i, hz = this.hz = H * 0.70 + (c.y - 4.4) * this.PX * 0.03; x.fillStyle = vgrad(x, 0, hz, [[0, P.sky[0]], [0.34, P.sky[1]], [0.66, P.sky[2]], [0.86, P.sky[3]], [1, P.sky[4]]]); x.fillRect(0, 0, W, H);
     for (i = 0; i < this.stars.length; i++) { var s = this.stars[i], z = s[2] > 0.8 ? 1.8 : 1.1; x.fillStyle = 'rgba(240,240,255,' + (0.20 + 0.5 * s[2]) * (1 - s[1]) * P.stars + ')'; x.fillRect(s[0] * W, s[1] * hz * 0.5, z, z); }
     if (P.night) this.northern(x, hz);
-    var g = Math.max(560, W), D = P.sun; if (D) { g *= 0.62; var dx = W * D[0] - c.x * 0.3, dy = Math.max(120, hz * D[1] + (c.y - 4) * 1.2); x.drawImage(this.glow, dx - g / 2, dy - g / 2, g, g); x.fillStyle = P.moon; x.beginPath(); x.arc(dx, dy, D[2], 0, TAU); x.fill(); } else x.drawImage(this.glow, W * 0.70 - g / 2 - c.x * 0.4, hz - g * 0.56, g, g);
-    if (!D) { x.fillStyle = P.moon; x.beginPath(); var mx = W * 0.82 - c.x * 0.3, my = Math.max(80, H * 0.135 + (c.y - 4) * 1.2) + (this.moon || 0); x.arc(mx, my, 11, -1.9, 1.9); x.arc(mx - 6, my, 10.6, 1.38, -1.38, true); x.fill(); }
+    var g = Math.max(560, W), D = P.sun; if (D) { g *= 0.62; var dx = this.sunX = c.stage ? W - (W < 360 ? 29 : 38) : W * D[0] - c.x * 0.3, dy = this.sunY = Math.max(c.stage ? 96 : 120, hz * D[1] + (c.y - 4) * 1.2); x.drawImage(this.glow, dx - g / 2, dy - g / 2, g, g); } else x.drawImage(this.glow, W * 0.70 - g / 2 - c.x * 0.4, hz - g * 0.56, g, g);
+    this.orb(x);
     x.fillStyle = rgba(P.sky[4], 0.30); for (i = 0; i < 6; i++) { var w = lerp(70, 160, hash(i + 71)), px = mod(hash(i + 31) * (W + 340) + (this.reduced ? 0 : this.t * (2 + i * 0.5)) - c.x * 0.8, W + 340) - 170, y = hz * lerp(0.40, 0.76, hash(i + 51)); x.beginPath(); x.ellipse(px, y, w, 2.4, 0, 0, TAU); x.fill(); x.beginPath(); x.ellipse(px + w * 0.35, y + 6, w * 0.6, 1.8, 0, 0, TAU); x.fill(); }
   };
   V.northern = function (x, hz) {
@@ -272,7 +257,7 @@
     x.fillStyle = P.coats[mod(i * 7 + 3, 8)]; x.beginPath(); x.ellipse(px, y, 0.30 * s, 0.42 * s, 0, Math.PI, 0); x.fill(); if (up) { x.strokeStyle = x.fillStyle; x.lineWidth = 0.13 * s; x.lineCap = 'round'; x.beginPath(); x.moveTo(px - 0.2 * s, y - 0.25 * s); x.lineTo(px - 0.36 * s, y - (0.62 + 0.3 * up) * s); x.moveTo(px + 0.2 * s, y - 0.25 * s); x.lineTo(px + 0.36 * s, y - (0.62 + 0.3 * up) * s); x.stroke(); }
     x.fillStyle = P.skin; x.beginPath(); x.arc(px, y - 0.54 * s, 0.155 * s, 0, TAU); x.fill(); x.fillStyle = P.hats[mod(i * 5 + (i >> 2), 6)]; x.beginPath(); x.arc(px, y - 0.58 * s, 0.17 * s, Math.PI, 0); x.fill();
   }
-  V.cheering = function () { var j = this.jump; if (this.party) return this.reduced ? 0 : 0.8; if (!j || this.none || this.reduced) return 0; var t = this.jt - j.touch - 0.35, g = j.grade(); return j.told && g < 4 ? smooth(t / 0.25) * (1 - smooth((t - 3.2) / 1.2)) * lerp(1, 0.45, g / 3) : 0; };
+  V.cheering = function () { var j = this.jump; if (this.party) return this.reduced ? 0 : 0.8; if (!j || this.none || this.reduced) return 0; var g = j.grade(), t = this.jt - j.touch - (g === 3 ? 0.70 : 0.35);          /* nobody cheers a stumble before it is saved */ return j.told && g < 4 ? smooth(t / 0.25) * (1 - smooth((t - 3.2) / 1.2)) * lerp(1, 0.45, g / 3) : 0; };
   V.stand = function (x) {        // two small stands, with the mountains left open between them
     var self = this, s = this.cam.s, rows = 4, joy = this.cheering(), gy = hill.on(50).y; [[32, 39.4], [52.5, 61]].forEach(function (S, k) {
       var x0 = S[0], x1 = S[1], y0 = hill.on(k ? 50 : 36).y, seats = Math.floor((x1 - x0 - 1.3) / 0.78) + 1, r, i;       // the end seats leave room for an arm in the air
@@ -284,16 +269,25 @@
       }
     });
   };
-  // three of them, at a table beside the finish. this.marks: { v: what each takes off, say: how to write it, up: seconds since the first card, gap }. They look down, think, and lift a card each.
+  // three of them, at a table beside the finish. this.marks: { say: the mark, as written, on: seconds since they have been in the picture, up: seconds since the card began to rise, or less than 0, glad: a perfect landing }.
+  // They look down and think; then the one in the middle lifts the card. For a perfect landing the other two put their arms up.
+  // the sun or the moon by itself
+  V.orb = function (x) { var c = this.cam, my = Math.max(80, this.H * 0.135 + (c.y - 4) * 1.2) + (this.moon || 0), mx = c.stage ? this.W - 38 : this.W * 0.82 - c.x * 0.3; x.fillStyle = P.moon; x.beginPath(); if (P.sun) x.arc(this.sunX, this.sunY, P.sun[2], 0, TAU); else { x.arc(mx, my, 11, -1.9, 1.9); x.arc(mx - 6, my, 10.6, 1.38, -1.38, true); } x.fill(); };
+  // While the sum stands in the sky, the sky behind it is a deeper one, thinning out down to the table: quiet ground for the words. It has no edge, and the judges are drawn after it, in full light
+  V.deepen = function (x, c, to, end) { var g = x.createLinearGradient(0, 0, 0, end), k = Math.min(0.86, (to + (this.W > this.H ? 104 : 0)) / end);        /* on its side the sum stands beside the card, so lower */ g.addColorStop(0, rgba(c, 0.90)); g.addColorStop(k, rgba(c, 0.86)); g.addColorStop(k + (1 - k) * 0.45, rgba(c, 0.40)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(0, 0, this.W, end); };
   V.judges = function (x) {
+    if (this.cam.stage) { this.deepen(x, P.sun ? '#175380' : P.sky[0], this.cam.sky, this.cam.sky + 4.7 * this.cam.s); this.orb(x); }
     var s = this.cam.s, z = FAR - 1.5, x0 = 40.6, y = hill.on(43).y, a = this.X(x0, z), yy = this.Y(y, z), i, w = 5.2 * s, M = this.marks; if (a > this.W + 40 || a + w < -40) return;
     x.fillStyle = 'rgba(' + P.shadow + ',.28)'; poly(x, [[a, yy], [a + w, yy], [a + w + 0.9 * s * P.sunX, yy + 0.35 * s], [a + 0.9 * s * P.sunX, yy + 0.35 * s]]); x.fillStyle = P.tree; x.fillRect(a - 0.1 * s, yy - 4.3 * s, 0.14 * s, 4.3 * s); x.fillRect(a + w - 0.04 * s, yy - 4.3 * s, 0.14 * s, 4.3 * s);
     x.fillStyle = P.lit; poly(x, [[a - 0.45 * s, yy - 4.25 * s], [a + 0.1 * s, yy - 4.75 * s], [a + w - 0.1 * s, yy - 4.75 * s], [a + w + 0.45 * s, yy - 4.25 * s]]); x.fillStyle = P.cut[1]; x.fillRect(a - 0.45 * s, yy - 4.27 * s, w + 0.9 * s, 0.14 * s);
     for (i = 0; i < 3 && !this.party; i++) {       // for the medals they have gone to congratulate somebody
-      var up = M ? smooth((M.up - i * M.gap) / 0.42) : 0, look = M ? smooth((M.up + 0.7 - i * 0.12) / 0.4) * (1 - up) : 0, px = a + (0.95 + i * 1.65) * s, q = yy - 1.05 * s, col = P.suit[i], hy = 0.93 - 0.06 * look; x.fillStyle = col; limb(x, [px, q + 0.2 * s], 0.34 * s, [px, q - 0.42 * s], 0.24 * s);
-      if (up) { x.strokeStyle = col; x.lineCap = 'round'; x.lineWidth = 0.17 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.24 * s, q - 0.40 * s); x.lineTo(px + k * lerp(0.42, 0.50, up) * s, q - lerp(0.1, 0.95, up) * s); x.lineTo(px + k * 0.44 * s, q - lerp(0.0, 1.42, up) * s); x.stroke(); }); }
+      var up = M && (i === 1 || M.glad) ? smooth((M.up - (i === 1 ? 0 : 0.35 + i * 0.06)) / 0.42) : 0, look = M ? smooth((M.on - 0.1 - i * 0.12) / 0.4) * (1 - smooth((M.up + 0.1) / 0.3)) : 0, px = a + (0.95 + i * 1.65) * s, q = yy - 1.05 * s, col = P.suit[i], hy = 0.93 - 0.06 * look; x.fillStyle = col; limb(x, [px, q + 0.2 * s], 0.34 * s, [px, q - 0.42 * s], 0.24 * s);
+      if (up) { x.strokeStyle = col; x.lineCap = 'round'; x.lineWidth = 0.17 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.24 * s, q - 0.40 * s); x.lineTo(px + k * lerp(0.42, 0.50, up) * s, q - lerp(0.1, 0.95, up) * s); x.lineTo(px + k * 0.44 * s, q - lerp(0.0, 1.42, up) * s); x.stroke(); }); if (i !== 1) { x.fillStyle = [P.coral, 0, P.gold][i]; [-1, 1].forEach(function (k) { x.beginPath(); x.arc(px + k * 0.44 * s, q - lerp(0.0, 1.46, up) * s, 0.13 * s, 0, TAU); x.fill(); }); } }
       x.fillStyle = P.skin; x.beginPath(); x.ellipse(px, q - hy * s, 0.17 * s, 0.20 * s, 0, 0, TAU); x.fill(); x.fillStyle = [P.coral, P.teal, P.gold][i]; x.beginPath(); x.arc(px, q - (hy + 0.05) * s, 0.205 * s, Math.PI, 0); x.fill(); x.fillStyle = i === 1 ? P.gold : P.cream; x.beginPath(); x.arc(px, q - (hy + 0.29) * s, 0.075 * s, 0, TAU); x.fill();
-      if (up) { var cw = 1.52 * s, ch = 1.04 * s, cy = q - lerp(-0.6, 1.95, up) * s; x.save(); x.beginPath(); x.rect(px - cw, q - 6 * s, cw * 2, 6 * s); x.clip(); x.fillStyle = P.cream; x.fillRect(px - cw / 2, cy - ch / 2, cw, ch); x.strokeStyle = P.blue; x.lineWidth = Math.max(1, 0.055 * s); x.strokeRect(px - cw / 2 + 0.09 * s, cy - ch / 2 + 0.09 * s, cw - 0.18 * s, ch - 0.18 * s); x.fillStyle = '#15243f'; x.font = '600 ' + (0.54 * s).toFixed(1) + 'px Jost, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.say(M.v[i]), px, cy + 0.045 * s); x.restore(); }
+    }
+    if (M && M.up > 0 && !this.party) {        // the card: large, and in front of everything there
+      up = smooth(M.up / 0.42); px = a + 2.6 * s; q = yy - 1.05 * s; var cw = 3.1 * s, ch = 2.0 * s, cy = q - lerp(-1.0, 2.5, up) * s; x.save(); x.beginPath(); x.rect(px - cw, q - 8 * s, cw * 2, 8 * s); x.clip(); x.fillStyle = P.cream; x.fillRect(px - cw / 2, cy - ch / 2, cw, ch); x.strokeStyle = P.blue; x.lineWidth = Math.max(1, 0.055 * s); x.strokeRect(px - cw / 2 + 0.12 * s, cy - ch / 2 + 0.12 * s, cw - 0.24 * s, ch - 0.24 * s);
+      x.fillStyle = '#15243f'; x.font = '600 ' + (1.62 * s).toFixed(1) + 'px Jost, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(M.say, px, cy + 0.11 * s); x.restore();
     }
     x.fillStyle = P.table; x.fillRect(a, yy - 1.05 * s, w, 1.05 * s); x.fillStyle = P.coral; x.fillRect(a, yy - 0.93 * s, w, 0.10 * s); x.fillStyle = P.cream; x.fillRect(a, yy - 1.05 * s, w, 0.12 * s); flight(x, a + w / 2, yy - 0.42 * s, 0.36 * s, P.cream, P.gold);
   };
@@ -339,8 +333,8 @@
   function floorAt(x) { if (!HILL) { HILL = new Float32Array(1200); for (var i = 0; i < 1200; i++) HILL[i] = groundY(i / 10 - 20); } var u = clamp((x + 20) * 10, 0, 1198), k = u | 0; return HILL[k] + (HILL[k + 1] - HILL[k]) * (u - k); }
   V.thrown = function (t, gone, out) {
     var j = this.jump, live = gone !== undefined, g = live ? gone : j.time(t) - j.wait - j.runs - j.air, S = [[], []], H = [[], []], held = live && out >= 0 ? this.held : 0, late = live && out >= 0 ? gone - out : 0, told = !live || out >= 0, grade = told && !(j.quiet && !j.told) ? j.grade() : 1, i, k, B2; if (g <= 0) return null; LUCK = LUCK || luck();
-    if (this.reduced) g = Math.min(g, 0.5);
-    var fell = grade === 5, end = j.rest, down = fell ? held + (live && j.heard > 0.1 ? j.heard : 0) + (live ? 0.24 : j.told && j.err < 0 ? 0.24 : 0.42) : 0;
+    if (this.reduced && live) g = Math.min(g, 0.5);
+    var fell = grade === 5, end = j.rest, since = held + (live && j.heard > 0.1 ? j.heard : 0), down = since + 0.68, unsure = told && grade > 2;
     function where(e) { var q = told ? e - held : -1; return live ? j.way(e, told ? Math.max(e >= held ? 0 : -1, e - late) : -1, held) : j.trail(e); }
     // one grain. e: when it was thrown; w: from where, and how fast the skis were; hard: how hard; n: its own number
     function grain(e, w, hard, n) {
@@ -361,13 +355,13 @@
     function from(e) { var o = kept.at.get(e); if (o) return o; var w = where(e), p = near(hill.down, w.s); o = { x: p.x, y: p.y, v: w.v }; kept.at.set(e, o); return o; }
     var left = live ? this.cam.x - this.W / this.cam.s / 2 - 5 : -1e9;          // live, what was thrown well outside the picture is not worked out
     for (i = Math.max(0, Math.ceil((g - LAST) / EACH)); i * EACH <= g; i++) {
-      var e = i * EACH, q = told ? e - held : -1, w = from(e); if (w.x < left) continue; var much = q < 0 ? 0.84 + 0.14 * Math.sin(e * 6.3 + 1) : lerp(live ? 0.84 : 0.66, AFTER[grade], smooth(q / 0.35)); if (fell && q > 0) much *= 0.75 + 0.35 * Math.sin(q * 9) * (1 - smooth((q - 0.9) / 0.5));
+      var e = i * EACH, q = told ? e - held : -1, w = from(e); if (w.x < left) continue; var much = q < 0 ? 0.84 + 0.14 * Math.sin(e * 6.3 + 1) : lerp(live ? 0.84 : 0.66, unsure ? 1 : AFTER[grade], smooth(q / 0.35)); if (unsure && q > A.ALMOST) much = lerp(much, AFTER[grade], smooth((q - A.ALMOST) / 0.3)); if (fell && q > A.OVER) much *= 0.75 + 0.35 * Math.sin((q - A.OVER) * 9 + 0.8) * (1 - smooth((q - 1.3) / 0.5));          /* whoever nearly loses it throws up the same snow, until it is settled */
       var brake = q > 0 ? smooth((q - end + 1.0) / 0.5) * (1 - smooth((q - end + 0.12) / 0.2)) : 0, hard = Math.pow(clamp(w.v / 12, 0, 1.15), 0.7); much = much * smooth((w.v - 2.6) / 6.5) + brake * 0.04 * smooth(w.v / 3); B2 = MANY * much;
       for (k = 0; k < MANY; k++) { var o = (i % 420 * MANY + k) * 9; if (LUCK[o + 7] * MANY < B2) grain(e - EACH * LUCK[o + 8], w, hard * lerp(0.45, 1.05, Math.min(1, much)), i % 420 * MANY + k); }
       if (i % 2 === 0) dust(e, w, hard * Math.sqrt(much), i);
     }
     function burst(at, n, hard, seed) { if (g >= at && from(at).x < left) return; if (g < at || g > at + LAST + 0.1) return; var w = from(at); for (var i = 0; i < n; i++) grain(at + 0.09 * chance(seed + i, 8), w, hard * lerp(0.7, 1.15, chance(seed + i, 9)), seed + i); for (i = 0; i < 9; i++) dust(at + 0.01 * i, w, hard * 1.25, seed + i); }
-    burst(0, 240, clamp(0.80 + j.vDown / 70, 0.9, 1.15), 7200); if (fell) { burst(down, 220, 1.12, 7600); burst(down + 0.50, 100, 0.85, 8000); }
+    burst(0, 240, clamp(0.80 + j.vDown / 70, 0.9, 1.15), 7200); if (unsure) burst(since + 0.10, 70, 0.72, 8200); if (fell) { burst(down, 220, 1.12, 7600); burst(down + 0.40, 110, 0.85, 8000); }          // the ski that bites; and where they go down
     return { S: S, H: H, live: live };
   };
   /* snow: from thrown. behind: true, what lies beyond the athlete; false, what is on this side; 'all', both. at(x, y, z): where a point of the world is in the picture, and how many pixels a metre is there,
@@ -413,6 +407,7 @@
   };
   V.stray = function (x, o) {          // the ski that goes on without them
     var S = B * this.cam.s; x.save(); x.translate(this.X(o.ski.x, -0.6), this.Y(o.ski.y, -0.6)); x.rotate(-o.ski.a); x.strokeStyle = P.body; x.lineCap = 'round'; x.lineWidth = 0.045 * S; x.beginPath(); x.moveTo(-0.42 * S, -1); x.lineTo(0.42 * S, -1); x.quadraticCurveTo(0.5 * S, -1, 0.54 * S, -0.07 * S); x.stroke(); x.restore();
+    if (o.left) { var q = o.left, X = this.X(q.x, 0.25), Y = this.Y(q.y, 0.25); x.strokeStyle = P.body; x.lineCap = 'round'; x.lineWidth = 0.045 * S; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(q.a) * q.n * S, Y - Math.sin(q.a) * q.n * S); x.stroke(); }          // and the one that stays
   };
   // The tap, felt: on the jumper's own phone, at once, wherever they are. Their colour warms the snow from inside and a handful of lit flakes goes up. It says "felt", and is the same for all six
   V.felt = function (x, o, on, main) {
@@ -431,6 +426,7 @@
   V.athlete = function (x, o, who) {
     var self = this, S = B * this.cam.s, J = o.J, cf = Math.cos(o.phi), sf = Math.sin(o.phi), ct = Math.cos(o.tilt), st = Math.sin(o.tilt), cp = Math.cos(o.psi), sp = Math.sin(o.psi), body = P.figure, main = who.main, C = this.cam;
     var u = [-sf * ct, cf * ct, st], f0 = [cf, sf, 0], n = [-sf * st, cf * st, -ct], f = [f0[0] * cp + n[0] * sp, f0[1] * cp + n[1] * sp, n[2] * sp], r = [n[0] * cp - f0[0] * sp, n[1] * cp - f0[1] * sp, n[2] * cp];
+    if (o.phase === 'out' && o.ground && o.psi && !o.stands) { var ax = [-Math.sin(o.ground.a), Math.cos(o.ground.a)], about = function (v) { var d = (v[0] * ax[0] + v[1] * ax[1]) * (1 - cp); return [v[0] * cp + ax[1] * v[2] * sp + ax[0] * d, v[1] * cp - ax[0] * v[2] * sp + ax[1] * d, v[2] * cp + (ax[0] * v[1] - ax[1] * v[0]) * sp]; }; u = about(u); f = about(f0); r = about(n); }          // on the snow they turn upon the snow, not about their own leaning back: the skis stay down
     // in the air the figure alone is seen from a little more above than the hill is, so that skis pointing at us are still skis; on the snow the two agree
     var more = o.phase === 'air' ? smooth(o.p / 0.10) * (1 - smooth((o.p - 0.74) / 0.2)) : 0, kx = lerp(this.kx, -0.26, more), ky = lerp(this.ky, 0.36, more), hx = this.X(o.x, 0), hy = this.Y(o.y, 0), pt = function (v) { var a = v[0] * f[0] + v[1] * u[0] + v[2] * r[0], b = v[0] * f[1] + v[1] * u[1] + v[2] * r[1], c = v[0] * f[2] + v[1] * u[2] + v[2] * r[2]; return [hx + (a + kx * c) * S, hy - (b + ky * c) * S, c]; };
     if (this.turned) { var T = this.face(u, f, r, o); u = T[0]; f = T[1]; r = T[2]; hx = T[3]; hy = T[4]; kx = ky = 0; }        // seen from another side (aerials-views.js)

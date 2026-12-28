@@ -63,12 +63,12 @@
     var j = this.jump, self = this, g = how(j), n, i, L = [], T = Math.min(t, j.touch + j.rest) - j.touch; if (T <= 0) return; n = Math.min(90, Math.ceil(T / 0.04)); for (i = 0; i <= n; i++) L.push([down(j.trail(T * i / n).s), T * i / n]);
     var line = function (z, wide, col, from, to) { var on = false; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = col; x.beginPath(); L.forEach(function (q) { if (q[1] < (from || 0) || q[1] > (to === undefined ? 99 : to)) return; var p = self.pin(q[0], ground(q[0]) + 0.02, typeof z === 'function' ? z(q[1]) : z); if (on) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); on = true; x.lineWidth = Math.max(1, wide * p[2]); }); if (on) x.stroke(); }, blue = P.track, deep = P.furrow;
     x.save(); if (this.lens.name !== 'over') { x.beginPath(); x.rect(0, this.pin(0.6, ground(0.6), 0)[1], this.W, this.H * 2); x.clip(); }          // nothing on the snow shows above its edge
-    if (g === 5) { var h = self.pin(j.hit.x + 0.5, ground(j.hit.x + 0.5), 0), snake = function (u) { return Math.sin(u * 5) * 0.28 * Math.exp(-u); }; x.fillStyle = blue; if (this.lens.name === 'over') { x.beginPath(); x.ellipse(h[0], h[1], 0.95 * h[2], 1.35 * h[2], 0, 0, TAU); x.fill(); } line(snake, 0.95, blue); line(function (u) { return snake(u) - 0.22; }, 0.34, deep); x.restore(); return; }
+    if (g === 5) { var gone = A.OVER, hx = down(j.trail(gone + 0.06).s).x + 0.4, h = self.pin(hx, ground(hx), 0), snake = function (u) { return Math.sin((u - gone) * 5) * 0.28 * Math.exp(-(u - gone)); }; [-1, 1].forEach(function (k) { line(function (u) { return k * (0.17 + 0.16 * smooth(u / 0.12) * (1 - smooth((u - 0.2) / 0.16)) + 0.2 * smooth((u - 0.42) / 0.18)); }, 0.10, deep, 0, gone + 0.05); }); x.fillStyle = blue; if (T > gone && this.lens.name === 'over') { x.beginPath(); x.ellipse(h[0], h[1], 0.95 * h[2], 1.35 * h[2], 0, 0, TAU); x.fill(); } line(snake, 0.95, blue, gone); line(function (u) { return snake(u) - 0.22; }, 0.34, deep, gone); x.restore(); return; }
     var apart = function (u) { return 0.17 + (g === 3 ? 0.30 * smooth(u / 0.25) * (1 - smooth((u - 1.1) / 0.5)) : g === 4 ? 0.12 : 0); }, sway = function (u) { return g === 3 ? 0.22 * Math.sin(u * 8) * Math.exp(-u) : 0; };
     [-1, 1].forEach(function (k) { var z = function (u) { return sway(u) + k * apart(u); }; if (g === 2 && k < 0) { line(z, 0.10, deep, 0, 0.12); line(z, 0.10, deep, 0.95); } else line(z, 0.10, deep); }); if (g === 4) line(-0.95, 0.20, blue, 0.05, 0.85); x.restore();
   };
   V.landing = function (x, t, o, who) { var self = this, at = function (a, b, c) { return self.pin(a, b, c); }, snow = this.thrown(t); this.tracks(x, t); this.cast(x, o); this.flurry(x, t); this.powder(x, snow, true, at); if (o.ski) this.loose(x, o); this.skier(x, o, who); this.powder(x, snow, false, at); };
-  V.loose = function (x, o) { var c = Math.cos(o.ski.a), s = Math.sin(o.ski.a), a = this.pin(o.ski.x - 0.42 * B * c, o.ski.y - 0.42 * B * s, 0.5), b = this.pin(o.ski.x + 0.54 * B * c, o.ski.y + 0.54 * B * s, 0.8); x.fillStyle = P.body; limb(x, a, 0.030 * B * a[2], b, 0.026 * B * b[2]); };
+  V.loose = function (x, o) { var c = Math.cos(o.ski.a), s = Math.sin(o.ski.a), a = this.pin(o.ski.x - 0.42 * B * c, o.ski.y - 0.42 * B * s, 0.5), b = this.pin(o.ski.x + 0.54 * B * c, o.ski.y + 0.54 * B * s, 0.8); x.fillStyle = P.body; limb(x, a, 0.030 * B * a[2], b, 0.026 * B * b[2]); if (o.left) { var q = o.left, e = this.pin(q.x, q.y, 0.25), f = this.pin(q.x + Math.cos(q.a) * q.n * B, q.y + Math.sin(q.a) * q.n * B, 0.25); limb(x, e, 0.026 * B * e[2], f, 0.028 * B * f[2]); } };
 
   /* ---------- straight overhead ---------- */
   var SPRUCE = null; function crowns(d) {          // three spruces from above: four tiers of branches, the light on their right
@@ -147,11 +147,11 @@
   };
 
   /* ---------- the plates ----------
-     Each is fitted to the way the skier goes through that moment, inside the part of the picture that is seen: all of it in the small print, the window of the mat in the large one. */
+     Each is fitted to the way the skier goes through that moment, inside the part of the picture that is seen: inside the paper edge, or above the standings. */
   var BODY = 1.45;          // from the middle of the body to the tip of a ski, in metres
-  V.pane = function () {     // that window: how wide, how high, and how far its middle lies above the middle of the picture
-    var W = this.W, H = this.H, C = this.panes; if (C && C.W === W && C.H === H) return C; if (W < 300) return this.panes = { W: W, H: H, w: W, h: H, up: 0, tiny: true };
-    var css = getComputedStyle(this.c), side = W > H && H <= 500, a = side ? 46 : 52 + (parseFloat(css.getPropertyValue('--top')) || 0), b = side ? 54 : 92 + (parseFloat(css.getPropertyValue('--bot')) || 0); return this.panes = { W: W, H: H, w: W - 28, h: H - a - b, up: (b - a) / 2, tiny: false };
+  V.pane = function () {     // that window: how wide, how high, and how far its middle lies above and to the left of the middle of the picture. this.free: { top, w, h }, what the standings leave of it
+    var W = this.W, H = this.H, C = this.panes, F = this.free; if (F) return { w: F.w, h: F.h, up: H / 2 - F.top - F.h / 2, left: (W - F.w) / 2 }; if (C && C.W === W && C.H === H) return C;
+    var css = getComputedStyle(this.c), a = 10 + (parseFloat(css.getPropertyValue('--top')) || 0), b = 10 + (parseFloat(css.getPropertyValue('--bot')) || 0); return this.panes = { W: W, H: H, w: W - 20, h: H - a - b, up: (b - a) / 2, left: 0 };
   };
   // where a point of the hill comes in a picture that nobody has cut yet: across and up, in metres where the subject is, and how much larger than there
   function on(L, x, y, z) { var v = [x - L.eye[0], y - L.eye[1], z - L.eye[2]], q = L.at / Math.max(1.5, dot(v, L.d)); return [dot(v, L.r) * q + dot(L.eye, L.r), dot(v, L.u) * q + dot(L.eye, L.u), q]; }
@@ -160,24 +160,24 @@
   function least(T, k, from, to) { var v = 1e9; T.forEach(function (q) { if (q.u >= (from || 0) && q.u <= (to === undefined ? 1 : to)) v = Math.min(v, q[k]); }); return v; }
   // still: from y0 to y1, and at least so many metres wide. keep: which end holds when the width decides
   function still(pane, x, y0, y1, wide, keep) { var s = Math.min(pane.h / (y1 - y0), pane.w / wide), half = pane.h / 2 / s; return { x: x, y: keep === 'top' ? y1 - half : keep === 'foot' ? y0 + half : (y0 + y1) / 2, s: s }; }
-  // gliding: one even pace down the hill, laid through the way the skier goes so that they stay as near its middle as they can
-  function glide(pane, T, x, tall, wide, ahead) { var a = T[0].y, b = T[30].y, lo = 1e9, hi = -1e9, d; T.forEach(function (q) { d = q.y - lerp(a, b, q.u); lo = Math.min(lo, d); hi = Math.max(hi, d); }); d = (lo + hi) / 2 - ahead; return { x: x, y: a + d, end: b + d, s: Math.min(pane.h / tall, pane.w / wide) }; }
+
   var PLACES = {
-    front: function (m, w) { var T = path(this.jump, m, LOOK.front), y1 = most(T, 'top'), y0 = w.tiny ? Math.min(-1.2, least(T, 'foot', 0.25)) : TABLE - 1.7; return still(w, 0, y0, y1 + (w.tiny ? 0.3 : 0.12 * (y1 - y0)), w.tiny ? 6 : 9.5, 'foot'); },
-    low: function (m, w) { var T = path(this.jump, m, LOOK.low), y0 = least(T, 'foot') - 0.6, lip = on(LOOK.low, 0, 0, 0)[1]; return still(w, w.tiny ? (T[12].x + T[30].x) / 2 : -0.4, y0, w.tiny ? Math.max(most(T, 'top', 0.25), T[30].top + 0.45 * T[30].r) : Math.max(lip + 4.5, most(T, 'top', 0.2)), w.tiny ? 6 : 10, 'foot'); },
-    gate: function (m, w) { var T = path(this.jump, m, LOOK.gate), y1 = Math.max(w.tiny ? 6 : 12.4, most(T, 'top') + 0.4); return still(w, 0, w.tiny ? -3 : -7.2, y1, w.tiny ? 6 : 9.6, 'top'); },
-    over: function (m, w) {        // over the flight, high enough for the shadow; over the landing, with room below it for the lines to stay when the skier has gone
-      var j = this.jump, L = LOOK.over, T = path(j, m, L); if (w.tiny && m.what === 'fall') return glide(w, T, -1.7, 11.5, 9, 0.6); if (m.what === 'fall') return still(w, -1.4, least(T, 'foot') - 1.2, Math.max(5, most(T, 'top') + 0.4), 12.5);
-      return still(w, w.tiny ? -0.6 : -1.4, -j.hit.x - (w.tiny ? 11 : 14), -j.hit.x + (w.tiny ? 2.6 : 3.4), w.tiny ? 9 : 12.5, 'top'); },
-    moon: function (m, w) { var j = this.jump, T = path(j, m), a = least(T, 'x') - BODY - 0.25, b = most(T, 'x') + BODY + 0.25, c = (a + b) / 2, y = most(T, 'y'), k = Math.max(b - a + 0.3, w.tiny ? 6.2 : 6.8), tall = w.tiny ? 6.6 : 9.4, s = Math.min(w.w / k, w.h / tall); return { x: c, y: y + 2.2 - (w.tiny ? 0.35 : 0) - w.h * (w.tiny ? 0.36 : 0.30) / s, s: s, moon: 1.95, mx: c + 0.25, my: y - 0.1 }; }
+    front: function (m, w) { var T = path(this.jump, m, LOOK.front), y1 = most(T, 'top'), y0 = TABLE - 1.7; return still(w, 0, y0, y1 + 0.12 * (y1 - y0), 9.5, 'foot'); },
+    low: function (m, w) { var T = path(this.jump, m, LOOK.low), gone = this.jump.grade() < 5 || this.jump.quiet, y0 = (gone ? on(LOOK.low, down(this.jump.trail(2.3).s), ground(down(this.jump.trail(2.3).s)), 0)[1] : least(T, 'foot')) - 0.6, lip = on(LOOK.low, 0, 0, 0)[1]; return still(w, -0.4, y0, lip + 4.5, 10, 'foot'); },          // who stayed on their feet goes on past us; who did not comes to rest in the picture
+    gate: function (m, w) { var T = path(this.jump, m, LOOK.gate); return still(w, 0, -7.2, Math.max(12.4, most(T, 'top') + 0.4), 9.6, 'top'); },
+    over: function (m, w) { var j = this.jump; return still(w, -1.4, -j.hit.x - 14, -j.hit.x + 3.4, 12.5, 'top'); },        // with room below the landing for the lines to stay when the skier has gone
+    moon: function (m, w) { var j = this.jump, T = path(j, m), a = least(T, 'x', 0.2, 0.8) - BODY, b = most(T, 'x', 0.2, 0.8) + BODY, c = (a + b) / 2, y = most(T, 'y'), s = Math.min(w.w / Math.max(b - a, 6.8), w.h / 9.4); return { x: c, y: y + 2.2 - w.h * 0.30 / s, s: s, moon: 1.95, mx: c + 0.25, my: y - 0.1 }; },          // nobody in it at first, nor at the end
+    far: function (m, w) { var h = this.jump.hit, up = this.jump.high - h.y, s = Math.min(w.w * 0.88 / (h.x + 4), w.h * 0.46 / up); return { angle: 10, x: h.x / 2 + 0.8, y: h.y + 0.14 * w.h / s, s: s }; },          // the entire flight in one still picture, very small under a great sky
+    snow: function (m, w) { var T = path(this.jump, m), s = Math.min(w.w / 7.6, w.h / 7.5), way = T.map(function (q, i) { var n = 0, a = 0, b = 0; for (var d = -5; d <= 5; d++) { var e = T[clamp(i + d, 0, 30)], g = 6 - Math.abs(d); a += e.x * g; b += e.y * g; n += g; } return [a / n + 0.4, b / n + 0.4]; }); return { angle: 14, x: 0, y: 0, s: s, way: way }; }          // close, and beside them all the way
   };
-  var plate = V.plate, draw = V.draw, DRAW = { front: 'fromBelow', low: 'fromBelow', gate: 'overEdge', over: 'above' };
+  var draw = V.draw, DRAW = { front: 'fromBelow', low: 'fromBelow', gate: 'overEdge', over: 'above' };
   V.plate = function (m, u) {
-    if (!PLACES[m.view]) return plate.call(this, m, u); var w = this.pane(), j = this.jump, key = [m.what, m.view, m.from, m.to, how(j), this.W, this.H].join(), c = this.set; if (!c || c.key !== key || c.j !== j) { c = this.set = PLACES[m.view].call(this, m, w); c.key = key; c.j = j; }
-    return { view: m.view, x: c.x, y: (c.end === undefined ? c.y : lerp(c.y, c.end, u || 0)) - w.up / c.s, s: c.s, moon: c.moon, mx: c.mx, my: c.my };
+    var w = this.pane(), j = this.jump, key = [m.what, m.view, m.from, m.to, how(j), w.w, w.h].join(), c = this.set, x, y, i; if (!c || c.key !== key || c.j !== j) { c = this.set = PLACES[m.view].call(this, m, w); c.key = key; c.j = j; }
+    x = c.x; y = c.y; if (c.way) { i = Math.min(29.99, (u || 0) * 30); x = lerp(c.way[i | 0][0], c.way[(i | 0) + 1][0], i % 1); y = lerp(c.way[i | 0][1], c.way[(i | 0) + 1][1], i % 1); }
+    return { view: m.view, angle: c.angle, x: x + w.left / c.s, y: y - w.up / c.s, s: c.s, moon: c.moon, mx: c.mx, my: c.my };
   };
   V.draw = function (t, who, cam, empty, on) {
-    if (!cam || !cam.view || !this.jump) return draw.call(this, t, who, cam, empty, on); if (this.wear) this.wear(); hour(); var x = this.x, o = this.jump.at(t); who = who || { main: Q.RED }; this.none = false; this.jt = this.t = t; this.cam = cam; x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); x.globalAlpha = 1; this.lens = LOOK[cam.view];
+    if (!cam || !cam.view || cam.angle !== undefined || !this.jump) return draw.call(this, t, who, cam, empty, on); if (this.wear) this.wear(); hour(); var x = this.x, o = this.jump.at(t); who = who || { main: Q.RED }; this.none = false; this.jt = this.t = t; this.cam = cam; x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); x.globalAlpha = 1; this.lens = LOOK[cam.view];
     if (cam.view === 'moon') this.moonlit(x, t, o, who, cam); else this[DRAW[cam.view]](x, t, o, who); return o;
   };
   Venue.LOOK = LOOK;

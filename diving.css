@@ -1,14 +1,11 @@
 /* Olympics Dash, Diving: Aerials' own look (aerials.css), with the deep blue of the pool behind the words in place of the night blue of the snow. */
 .aerials.diving { --deep: 12, 70, 94; --high: 16, 48, 78; background: rgb(var(--deep)); }
-.diving .words::before { background: linear-gradient(rgba(var(--deep), 0), rgba(var(--deep), .80) 78px, rgba(var(--deep), .93)); } .aerials.diving .words p { color: #dcedf0; } .aerials.diving .words .big, .aerials.diving .words.score p.nm, .aerials.diving .words .yours { color: #fff; }
+.diving .words::before { background: linear-gradient(rgba(var(--deep), 0), rgba(var(--deep), .80) 78px, rgba(var(--deep), .93)); } .aerials.diving .words p { color: #dcedf0; } .aerials.diving .words .big, .aerials.diving .words .yours { color: #fff; }
 .diving .ask::before { background: linear-gradient(rgba(var(--deep), 0), rgba(var(--deep), .86) 84px, rgb(var(--deep)) 60%); }
 .diving .words .dot.own { box-shadow: 0 0 0 2px rgba(var(--deep), .9), 0 0 0 3.5px #fff; }
-@media (orientation: landscape) and (max-height: 500px) { .diving .words.score::before { background: linear-gradient(90deg, rgba(var(--deep), .88), rgba(var(--deep), .72) 40%, rgba(var(--deep), 0) 46%, rgba(var(--deep), 0) 56%, rgba(var(--deep), .72) 60%, rgba(var(--deep), .88)); } }
 /* a little night along the top, so that the two buttons read over the pale roof of the stands */
-.aerials.diving header::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(-8px - var(--top)); width: 100vw; height: calc(var(--top) + 104px); transform: translateX(-50%); background: linear-gradient(rgba(var(--high), .62), rgba(var(--high), .38) 45%, rgba(var(--high), 0)); pointer-events: none; } .aerials.diving .mat:not([hidden]) ~ header::before { display: none; }
+.aerials.diving header::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(-8px - var(--top)); width: 100vw; height: calc(var(--top) + 104px); transform: translateX(-50%); background: linear-gradient(rgba(var(--high), .62), rgba(var(--high), .38) 45%, rgba(var(--high), 0)); pointer-events: none; }
 /* eight people on a small phone: the standings scroll, the way on stays in sight */
 .diving .sheet .primary { position: sticky; bottom: 0; box-shadow: 0 10px 0 7px var(--paper); } @media (max-height: 640px) and (orientation: portrait) { .aerials.diving .sheet { max-height: 71%; } }
-/* the number stands in front of a pale city: the night along the top comes down behind it while it is there, and the small print lies above it, clean */
-.aerials.diving .tally::before { content: ''; position: absolute; z-index: -1; left: -300px; top: calc(-90px - var(--top)); width: calc(100vw + 600px); height: calc(var(--top) + 300px); background: linear-gradient(rgba(var(--high), .30), rgba(var(--high), .58) 38%, rgba(var(--high), .52) 66%, rgba(var(--high), 0)); } .aerials.diving .print { z-index: 4; }
 /* dusk (h1): the pool is violet, and so is what lies behind the words */
 .aerials.diving.h1 { --deep: 30, 45, 92; --high: 36, 28, 78; }

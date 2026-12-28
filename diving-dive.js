@@ -227,18 +227,17 @@
     var g = j.grade(), k = j.trick, a = j.lift, b = j.touch, T = b - a, S = j.spin && j.spin.map(function (q) { return j.show(a + q) - a; }), L = [], n = k.half / 2, flop = g === 5;
     var r = rng(j.seed * 53 + 11), ease = r(), some = function () { return r() * 0.9; };      // an ordinary dive has nothing that must be shown, so the choice is left a little to chance: the same chance on every phone
     function from() { var a = arguments; return a[Math.floor(rng(j.seed * 31 + L.length * 7 + 5)() * a.length)]; }       // where two places show a moment equally well, the dive itself decides, so every phone sees the same
-    if (S) L.push({ what: 'twist', view: from('board', 'board', 'high'), say: 'The twists', from: a + S[0] - 0.15, to: a + S[1] + 0.12, rate: 0.85, mid: 0.5, weight: 1.4 + k.twist * 0.5 + some() });
-    else L.push({ what: 'shape', view: from('high', 'high', 'board'), say: 'In the air', from: a + 0.05, to: a + T * 0.62, rate: 0.9, mid: 0.5, weight: 1.2 + n * 0.3 + some() });
-    L.push({ what: 'leave', view: from('above', 'board'), say: 'Off the board', from: a - 0.55, to: j.show(a + j.apex) + 0.35, rate: 0.85, mid: 0.4, weight: 1.6 + some() });
+    // each a small film, as on the snow (aerials-jump.js): the place is there before anybody comes, and stays a little when they have gone
+    L.push(S ? { what: 'twist', view: from('board', 'board', 'high'), from: a - 0.6, to: b - 0.35, rate: 1.1, mid: 0.4, weight: 1.6 + k.twist * 0.5 + some() } : { what: 'shape', view: from('high', 'high', 'board'), from: a - 0.6, to: b - 0.35, rate: 1.1, mid: 0.4, weight: 1.6 + n * 0.3 + some() });
+    L.push({ what: 'leave', view: 'above', from: a - 0.35, to: b + 0.9, rate: 1.3, mid: 0.4, weight: 2.3 + some() });
     var enters = j.show(a + j.apex); while (enters < j.aim && j.com(j.time(enters) - a)[1] > TOP - 0.9) enters += 0.02;      // when they come into that picture
-    L.push({ what: 'open', view: 'front', say: 'The line down', from: enters, to: b + 0.45, rate: 0.7, mid: 0.55, weight: [ease < 0.65 ? 3.7 : 3.3, 1.7 + some(), 1.7 + some(), 2.4, 2.4, 1][g] });
-    L.push({ what: 'whole', view: 'far', say: 'The whole dive', from: a - 0.35, to: b + 0.7, rate: 0.95, mid: 0.6, weight: 1.7 });
-    if (flop) L.push({ what: 'flop', view: 'water', say: 'The arrival', from: b - 0.36, to: b + 1.5, rate: 0.75, mid: 0.42, weight: 9 }, { what: 'flat', view: 'above', say: 'From overhead', from: b - 0.4, to: b + 1.7, rate: 0.8, mid: 0.35, weight: 8.5 }, { what: 'hat', view: 'above', say: 'The cap', from: b + j.rest * 0.62, to: b + j.rest * 0.62 + 2.1, rate: 0.9, mid: 0.5, weight: 2 });
-    else L.push({ what: 'water', view: 'water', say: 'The water', from: b - 0.32, to: b + 0.95, rate: 0.75, mid: 0.4, weight: [3.4, 1.6, 1.5, 3.2, 5][g] }, { what: 'rings', view: 'above', say: 'The rings', from: b - 0.30, to: b + 2.0, rate: 0.95, mid: 0.4, weight: [ease < 0.65 ? 2.6 : 3.7, 1.4 + some(), 1.2 + some(), 1.1, 1][g] }, { what: 'splash', view: 'above', say: 'The splash', from: b - 0.35, to: b + 1.4, rate: 0.8, mid: 0.35, weight: [0, 0, 0, 3.1, 4.8][g] });
+    L.push({ what: 'open', view: 'front', land: true, from: enters - 0.9, to: b + 1.6, rate: 1, mid: 0.4, weight: [ease < 0.65 ? 3.7 : 3.3, 2.2 + some(), 2.2 + some(), 2.4, 2.4, 1][g] });
+    L.push({ what: 'whole', view: 'far', live: true, from: a - 0.5, to: b + 1.4, rate: 1.4, mid: 0.6, weight: 1.7 }, { what: flop ? 'flop' : 'water', view: 'water', live: true, land: true, from: b - 0.5, to: b + 3.1, rate: 0.95, mid: 0.25, weight: flop ? 8 : [3.4, 1.6, 1.5, 3.2, 4][g] });
+    L.push(flop ? { what: 'flat', view: 'above', land: true, from: b - 0.5, to: b + 3.7, rate: 1, mid: 0.35, weight: 9 } : { what: 'rings', view: 'above', land: true, from: b - 0.45, to: b + 3.1, rate: 1, mid: 0.6, weight: [ease < 0.65 ? 2.8 : 3.7, 2.2 + some(), 2.2 + some(), 3.1, 4.8][g] });      // the slap, the ring, the swimmer, and the cap beside them; or only rings
     L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
   }
-  // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up: the number waits a breath, and then they come up beside it
-  function pace(P) { P.coast = 1.1; return P; }
-  root.DiveJump = { TIERS: TIERS, seen: 'water', rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
+  // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up
+  function pace(P) { P.live = 2.3; P.after += 0.5; return P; }
+  root.DiveJump = { TELL: 0.50, TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.DiveJump;
