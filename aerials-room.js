@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
   function Room(R) {                                  // R: the rules of the sport
-  var BEAT = 15000, HOLD = 12000, HEDGE = 1500, SOON = 600;
+  var BEAT = 15000, HERE = 11000, HOLD = 12000, HEDGE = 1500, SOON = 600;
   // o: { url, group, me, id, startAt, people, fetch, clock, hidden, ready, out }
   function Wire(o) {
     this.o = o; this.lo = -Infinity; this.hi = Infinity; this.off = null; this.last = 0; this.calls = []; this.holding = false; this.told = {}; this.mine = {}; this.first = 0; this.ended = false; this.off_ = false; this.beat = 0; this.failed = 0;
@@ -65,6 +65,7 @@
       if (id !== me && ev.at[r][id] === undefined && t > snow - 1500 && t < judged - 300) { this.hold({ r: r, w: ['tap', id] }, judged); return; }        // no replay can be asked for before the judges are there, so until then the only news is the landing
       if (ev.again[r][id] === undefined && t > snow - 600 && t < end - 300) { this.hold({ r: r, w: ['ask', id] }, end); return; }
     }
+    if (ev.tap[r][me] === undefined && c - this.beat > HERE) this.post({ r: r }).catch(function () { self.beat -= HERE - 1000; });        // nothing to ask, and their own jump still to come: still here. After 25 s without a word (AIR_GONE) the scoreboard takes a phone for gone, and its jump for a fall
   };
   return Wire; }
   root.AerialRoom = Room(root.AerialRules); root.AerialRoom.For = Room;

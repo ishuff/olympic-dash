@@ -114,10 +114,11 @@
     var where = function (e) { if (e < 0) { q = j.com(j.time(j.touch + e) - j.wait - j.runs); return q; } var o = on.out < 0 ? -1 : e - late, h = hill_(j.way(e, o, self.held).s), z = Math.exp(-e / 0.6); return [h.x + off[0] * z, h.y + lerp(1.0, off[1], z)]; };
     var x0 = 0, y0 = 0; for (i = -4; i <= 4; i++) { q = where(g + i * 0.035); w = (5 - Math.abs(i)) / 25; p[0] += q[0] * w; p[1] += q[1] * w; if (k < 1) { q = where(i * 0.035); x0 += q[0] * w; y0 += q[1] * w; } }          // x0, y0: where they were at the touch
     var an = hill_(j.hit.s).a || 0, lag = j.vOut * 0.10 * (1 - Math.exp(-g / 0.10)) * c.s, fx = 0.5 + ((x0 - c.x) * c.s + lag * Math.cos(an)) / W, fy = 0.5 - ((y0 - c.y) * c.s + lag * Math.sin(an)) / H;          // where in the picture they are: at first the camera only takes up their speed, in a tenth of a second or so
-    var r = Math.max(0, on.out), home = smooth((r - 0.3) / 1.6), gap = END[0] - p[0], s = px * lerp(NEXT.z, 1.3, smooth((r - 0.5) / 2.2)); if (gap > 0) { var most = 0.24 * W / (px * 1.3) / gap; home = home * most / Math.pow(Math.pow(home, 4) + Math.pow(most, 4), 0.25); }
-    p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)];
-    s = c.s * Math.pow(s / c.s, k); var in_ = smooth(g / 0.85); fx = lerp(fx, lerp(NEXT.x, 0.46, home), in_); fy = lerp(fy, NEXT.y, in_);          // and then it comes round to its own place beside them
-    return { x: p[0] + (0.5 - fx) * W / s, y: p[1] + (fy - 0.5) * H / s, s: s };
+    var s = c.s * Math.pow(px * NEXT.z / c.s, k), in_ = smooth(g / 0.85); fx = lerp(fx, NEXT.x, in_); fy = lerp(fy, NEXT.y, in_);          // and then it comes round to its own place beside them
+    // Where they are going the judges are waiting, and there the picture for the mark is made already (V.stage). The camera reaches that place before they do, and they come to a stop in it: nothing is left to happen, and only then does anybody look away
+    var r = Math.max(0, on.out), T = j.rest, u = clamp((r - 0.25) / (T - 0.45), 0, 1), home = u * u * u * (u * (u * 6 - 15) + 10), e = this.stage(), z = Math.pow(e.s / s, home), x = p[0] + (0.5 - fx) * W / s, y = p[1] + (fy - 0.5) * H / s; x = lerp(x, e.x, home); y = lerp(y, e.y, home); s *= z;
+    var f = 0.5 + (p[0] - x) * s / W, least = 0.26; if (f < least) x -= (least - 0.08 * (1 - Math.exp((f - least) / 0.08)) - f) * W / s;          // but it never runs away from somebody who comes down there slowly, sitting in the snow
+    return { x: x, y: y, s: s };
   };
   function hill_(s) { return near(hill.down, s); }
   function soft(v) { return v > 1.5 ? v : v < -1.5 ? 0 : (v + 1.5) * (v + 1.5) / 6; }          // v, but never less than nothing, and with no corner in it
@@ -132,7 +133,7 @@
     return T;
   };
   var NEXT = { x: 0.52, y: 0.585, z: 1.62 }, LEAVE = 1.25;          // beside them on the snow: where in the picture they are, and how near it is; and how long the camera takes to join them
-  var MID = [43.5, hill.on(43.5).y + 2.7], END = [hill.stop, hill.on(hill.stop).y + 1.0];          // the judges and the medals; and where an athlete comes to rest, past the table, with the crowd behind
+  var MID = [43.5, hill.on(43.5).y + 2.7];          // the judges and the medals
 
   // the mark: the three judges, the athlete in front of them or beside them, and a great deal of sky for the sum. sky: down to where it is free; left: where the table begins; both in pixels
   V.stage = function () {
@@ -156,7 +157,7 @@
   // on: what a live landing adds. { own: seconds since the turn began, which go on while the jump's own stand still; gone: since the touch, or undefined; out: since they came out, or -1; felt: since the tap, or -1 }
   // who: { main: the athlete's colour }. cam: a camera of your own; with an angle of its own, if it has one. empty: nobody on the hill
   V.draw = function (t, who, cam, empty, on) {
-    this.wear(); var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; if (on && j && on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.cam = cam || (on ? this.follow(on) : this.shot(t)); this.jt = t; this.t = on ? on.own : t; if (cam && cam.angle !== undefined) this.view(cam.angle);
+    this.wear(); var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; if (on && j && on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.cam = cam || (on ? this.follow(on) : this.shot(t)); this.jt = t; this.t = on ? on.own : this.now || t; if (cam && cam.angle !== undefined) this.view(cam.angle);
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); if (this.heights && !empty && !cam) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.touch) / 0.28)); window.Aerials.heights(this, x); } this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
     var gone = on ? on.gone : undefined, o = j ? gone !== undefined ? j.live(gone, on.out, this.held) : j.at(t) : null; if (o && cam && cam.stage && o.x > 46.7) { var to = hill.on(46.7); o.y += to.y - o.ground.y; o.x = 46.7; o.ground = to; }        // whoever rode out past the table has come back to it for the mark
     var snow = o && this.thrown(t, gone, on && on.out); if (o) this.shade(x, o); this.ramp(x, o);

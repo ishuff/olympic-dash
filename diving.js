@@ -13,8 +13,8 @@
     air: function (b, t, k) { b.hiss(t + 0.1, k - 0.1, 0.034, 'bandpass', 420, 1050, 0.6, k * 0.75); },       // the air, a little louder as they fall
     snow: function (b, t) { b.hiss(t, 1.1, 0.12, 'lowpass', 2400, 420, 0.5, 0.012); b.drum(t, 0.14, 62); },        // the water closing over them, the same for all; what it really was comes with the second view
     felt: function (b, t) { b.drum(t, 0.12, 88); b.hiss(t, 0.4, 0.04, 'lowpass', 1300, 380, 0.4, 0.01); },
-    out: function (b, t, k) { t += 0.35;                                                                         // the water. A clean one is a tear in silk, then nothing. A flop is one good slap
-      if (k === 5) { t += D.SLAP - 0.35; b.hiss(t, 0.16, 0.30, 'highpass', 1500, 700, 0.5, 0.002); b.drum(t, 0.42, 132); b.hiss(t + 0.04, 1.5, 0.15, 'lowpass', 2600, 380, 0.5, 0.03); b.hiss(t + 0.6, 1.2, 0.05, 'bandpass', 2600, 1300, 0.4, 0.2); return; }
+    out: function (b, t, k) { t += D.DROP + 0.12;                                                                         // the water. A clean one is a tear in silk, then nothing. A flop is one good slap
+      if (k === 5) { t += D.SLAP - D.DROP - 0.12; b.hiss(t, 0.16, 0.30, 'highpass', 1500, 700, 0.5, 0.002); b.drum(t, 0.42, 132); b.hiss(t + 0.04, 1.5, 0.15, 'lowpass', 2600, 380, 0.5, 0.03); b.hiss(t + 0.6, 1.2, 0.05, 'bandpass', 2600, 1300, 0.4, 0.2); return; }
       b.hiss(t, [0.24, 0.30, 0.45, 0.7, 1.0][k], [0.10, 0.10, 0.12, 0.14, 0.17][k], 'bandpass', [3800, 3300, 2700, 2100, 1700][k], [900, 800, 700, 560, 460][k], 0.3, 0.004);
       b.drum(t + 0.02, [0.10, 0.12, 0.16, 0.20, 0.26][k], [58, 60, 64, 70, 76][k]); b.hiss(t + 0.2, 1.5, 0.030 + 0.012 * k, 'lowpass', 900, 260, 0.6, 0.25);
     }

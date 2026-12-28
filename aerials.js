@@ -48,6 +48,8 @@
     function dot(p) { var d = el('i', p.id === me ? 'dot own' : 'dot'); d.style.background = main(p); return d; }
     function say(key, build) { if (last.words === key) return; last.words = key; words.textContent = ''; words.className = 'words'; if (build) build(words); }
     function put(e, on) { if (e.hidden === on) e.hidden = !on; }
+    function paper(on) { if (on) { mat.classList.remove('gone'); put(mat, true); } else if (!mat.hidden) { if (reduced) put(mat, false); else mat.classList.add('gone'); } }        // the edge of a replay goes as it came, together with the picture in it
+    mat.addEventListener('animationend', function () { if (mat.classList.contains('gone')) { mat.classList.remove('gone'); mat.hidden = true; } });
 
     /* ---------- the questions: the game's own, on the game's own answer buttons ---------- */
     function begin(r) {
@@ -80,7 +82,7 @@
     }
     // anyone may ask, once for each jump, and everybody sees it: at the end of the turn, or, asked for later than that, at the end of the round
     again.onclick = function () { var w = where(); if (!w || w.phase !== 'jump' || ev.again[w.r][w.slot.p.id] !== undefined || wanted[w.r + w.slot.p.id]) return; wanted[w.r + w.slot.p.id] = 1; if (shared()) o.send('again', w.r, w.slot.p.id); else ev.again[w.r][w.slot.p.id] = now(); };
-    function watch(q) { if (!reduced) own = { q: q, L: R.full(q.jump), t0: performance.now() }; }              // on this phone alone
+    function watch(q) { if (!reduced) own = { q: q, L: R.full(q.jump, q.card && q.card[0].view), t0: performance.now() }; }              // on this phone alone
     function out() { close(); if (o.done) o.done(); } $('.out').onclick = o.leave || out; var snd = $('.snd'); function mute() { snd.classList.toggle('off', !sound.on); snd.setAttribute('aria-label', sound.on ? 'Turn the sound off' : 'Turn the sound on'); snd.setAttribute('aria-pressed', sound.on); } snd.onclick = function () { sound.set(!sound.on); mute(); }; mute(); sound.wake();        // the waiting room's sound is already allowed to play: borrow it, so that the first count is heard before anybody taps here
 
     /* ---------- from one picture to the next ----------
@@ -90,8 +92,8 @@
 
     /* ---------- a replay: a postcard. The whole picture, and only a thin edge of paper, so nobody takes it for the real thing ---------- */
     // Asked for less motion it is a photograph: the one moment of it (m.mid)
-    function film(q, c) { var m = c.m, u = reduced ? m.mid : c.u; if (V.jump !== q.jump) V.jump = q.jump; V.heights = V.marks = null; root.classList.toggle('pale', m.view === 'over' || m.view === 'above'); V.draw(reduced ? m.from + (m.to - m.from) * u : c.t, suit(q.p), V.plate(m, u)); }
-    function plate(q, c) { var was = [V.party, V.guests, V.free]; V.party = V.guests = V.free = null; film(q, c); V.party = was[0]; V.guests = was[1]; V.free = was[2]; put(mat, true); }
+    function film(q, c) { var m = c.m, u = reduced ? m.mid : c.u; if (V.jump !== q.jump) V.jump = q.jump; V.heights = V.marks = null; root.classList.toggle('pale', m.view === 'over' || m.view === 'above'); var s = reduced ? m.from + (m.to - m.from) * u : c.now; q.jump.again = true; V.now = s; V.draw(m.clock(s), suit(q.p), V.plate(m, u)); q.jump.again = false; V.now = null; }        // again: by the jump's own seconds. now: so that clouds, flags and water, too, keep one speed
+    function plate(q, c) { var was = [V.party, V.guests, V.free]; V.party = V.guests = V.free = null; film(q, c); V.party = was[0]; V.guests = was[1]; V.free = was[2]; paper(true); }
     var title = ''; function head(s) { if (last.head !== s) { last.head = s; $('.rnd').textContent = s; } }
 
     /* ---------- the standings, on the game's paper ---------- */
@@ -121,7 +123,7 @@
       if (!alive) return; raf = requestAnimationFrame(frame); var tick = performance.now(); if (tick - beat > 120) stood = tick + 120; beat = tick;        /* the page has stood still: a tap may be waiting that was made in time */ pace(); V.resize(); if (o.tick) o.tick(); untapped(); var w = where(), t = performance.now() / 1000; if (!w) return; var key = w.phase + w.r + (w.slot ? w.slot.i : ''); if (key !== last.key) { last.key = key; fired = {}; last.words = null; root.dataset.phase = w.phase; } title = w.phase === 'medals' ? '' : ev.rounds > 1 ? 'Round ' + (w.r + 1) + ' of ' + ev.rounds : S.name;
       if (own && (w.phase === 'table' ? w.left !== null : w.phase !== 'medals')) own = null;        // the next round has been called: back to the group
       if (own) { var c = R.cut(own.L, performance.now() / 1000 - own.t0 / 1000); if (c) { on('own' + own.t0 + c.i); root.classList.add('alone'); head('Tap to go back'); plate(own.q, c); return; } own = null; } root.classList.remove('alone'); if (w.phase !== 'jump' && w.phase !== 'again') { head(title); on(w.phase === 'table' ? 'table' : w.phase + w.r); } if (w.phase !== 'sprint') countIn(w);
-      if (w.phase !== 'jump') { if (w.phase !== 'again') put(mat, false); put(again, false); put(tally, false); V.heights = null; slotOn = null; } if (w.phase !== 'table') { put(reel, false); last.reel = null; V.free = null; root.classList.remove('stay', 'pale'); } if (w.phase !== 'table' && w.phase !== 'medals') { put(sheet, false); last.sheet = null; } if (w.phase !== 'medals' && V.party) V.podium(null); V.marks = null;
+      if (w.phase !== 'jump') { root.classList.remove('bye'); if (w.phase !== 'again') paper(false); put(again, false); put(tally, false); V.heights = null; slotOn = null; } if (w.phase !== 'table') { put(reel, false); last.reel = null; V.free = null; root.classList.remove('stay', 'pale'); } if (w.phase !== 'table' && w.phase !== 'medals') { put(sheet, false); last.sheet = null; } if (w.phase !== 'medals' && V.party) V.podium(null); V.marks = null;
       if (w.phase !== 'sprint' && !ask.hidden) put(ask, false);
 
       if (w.phase === 'ready') { V.draw(t, null, V.empty('dawn', Math.max(0, w.t) * 0.12), true); say('ready', function (e) { e.appendChild(el('h1', '', 'Ten questions')); e.appendChild(el('p', '', 'Everybody answers at once. ' + S.more)); if (ev.people.length > 1) { var c = el('p', 'yours'); c.appendChild(dot({ id: me })); c.appendChild(document.createTextNode('This is your colour, on every phone.')); e.appendChild(c); } }); return; }
@@ -133,7 +135,7 @@
         V.draw(t, null, V.empty('arrive', reduced ? 1 : Math.min(1, w.t / (w.show.pace.gather - 0.6))), true); cue('g', w.t, 0, 'gather'); var n = Math.floor((w.t - 0.8) / ((w.show.pace.gather - 3.4) / ev.people.length)) + 1; say('gather', function (e) { e.classList.add('list'); e.appendChild(el('p', '', w.r === ev.rounds - 1 && w.r ? 'Last round. ' + S.last : w.r ? S.last : 'In this order')); w.show.order.forEach(function (p) { var s = el('span', 'nm'); s.appendChild(dot(p)); s.appendChild(document.createTextNode(name(p))); e.appendChild(s); }); }); [].forEach.call(words.querySelectorAll('.nm'), function (s, i) { s.classList.toggle('in', i < n); }); return;
       }
       if (w.phase === 'jump') { turn(w, t); return; }
-      if (w.phase === 'again') { say('encore'); if (w.replay && skip !== 'again' + w.r + w.slot.i) { on('again' + w.i + w.replay.i); head(w.slot.p.n + ', asked for again'); plate(w.slot, w.replay); } else { on('wait'); head(title); put(mat, false); V.party = null; V.draw(t, null, V.empty('end'), true); } return; }
+      if (w.phase === 'again') { say('encore'); if (w.replay && skip !== 'again' + w.r + w.slot.i) { on('again' + w.i + w.replay.i); head(w.slot.p.n + ', asked for again'); plate(w.slot, w.replay); } else { on('wait'); head(title); paper(false); V.party = null; V.draw(t, null, V.empty('end'), true); } return; }
       if (w.phase === 'table') {              // the round again, above the standings, until somebody starts the next one
         if (last.sheet !== w.r) { last.sheet = w.r; standings(w.r); root.classList.add('stay'); root.classList.toggle('many', ev.people.length > 6); put(sheet, true); say('table'); }
         root.style.setProperty('--free', (V.W > V.H && V.H <= 500 ? V.H : V.H - sheet.offsetHeight) + 'px');
@@ -154,7 +156,7 @@
     // The mark. The judges and the athlete in one quiet picture, and the sum in the sky above them: 9, less 0.3 for the landing, and the card goes up with 8.7 on it. The card is the answer.
     // The first round says what the two numbers are. A perfect landing takes nothing, and says so in words: there are no noughts to be read
     function mark(q, w, res, T, at) {
-      var c = V.stage(), n = w.step, cost = q.right * 10 - res.mark, a = tally.children[0], b = tally.children[1], key = w.r + '|' + q.i + '|' + n + '|' + res.mark; V.marks = { say: short(res.mark), on: w.mark, up: reduced ? (w.card >= 0 ? 9 : -9) : w.card, glad: res.grade === 0 && q.right > 0 }; V.heights = null; V.draw(T, suit(q.p), c, null, at);
+      var c = V.stage(), n = w.step, cost = q.right * 10 - res.mark, a = tally.children[0], b = tally.children[1], key = w.r + '|' + q.i + '|' + n + '|' + res.mark; V.marks = { say: short(res.mark), on: w.mark, up: reduced ? (w.card >= 0 ? 9 : -9) : Math.min(w.card, at.end - w.own - 0.04), glad: res.grade === 0 && q.right > 0 }; V.heights = null; V.draw(T, suit(q.p), c, null, at);
       put(tally, n > 0); if (last.tally === key) return; last.tally = key; tally.style.setProperty('--x', Math.round(c.left) + 'px'); tally.style.setProperty('--y', Math.round(c.sky) + 'px'); tally.classList.toggle('done', n > 2);
       a.children[0].textContent = q.right; tally.classList.toggle('ten', q.right > 9); a.children[1].textContent = w.r ? '' : q.right === 1 ? 'right answer' : 'right answers'; b.className = (cost ? 'less' : 'less none') + (n > 1 && q.right > 0 ? ' in' : ''); b.children[0].textContent = cost ? '\u2212\u2009' + pts(cost) : S.say(res.j || q.jump, 0).toLowerCase(); b.children[1].textContent = w.r || !cost ? '' : S.cost || 'landing';
     }
@@ -166,20 +168,21 @@
     }
 
     // What is on the screen follows the event's clock but for one thing: if word of the landing is not here when the snow should clear, this phone goes on showing what everybody saw, which promises nothing,
-    // and what is left is then played a shade quicker until it has caught up. With no word when the postcard is due it is a fall. Should a tap turn up after that, the picture dissolves into what it was.
-    var anew = 0;
+    // and what is left is then played a shade quicker, so that they come to rest here when they do for everybody else. With no word for too long (q.give) it is a fall. Should a tap turn up after that, the picture dissolves into what it was.
+    var anew = 0, late;
     function turn(w) {
-      var q = w.slot, j = q.jump, mine = q.p.id === me, key = w.r + '|' + q.i, since = w.own - q.shown, news = j.quiet ? 'none' : 'e' + (j.told ? j.err : null), T, g, out;
+      var q = w.slot, j = q.jump, mine = q.p.id === me, key = w.r + '|' + q.i, since = w.own - q.shown, told = j.tells === undefined ? j.touch : j.tells, news = j.quiet ? 'none' : 'e' + (j.told ? j.err : null), T, g, out;
       if (slotOn !== key || V.jump !== j && !w.replay && !V.reelOf) { ease(); slotOn = key; open_ = since > 0.25 && !j.quiet ? 0 : null; V.film(j); V.reelOf = j; laid = null; } if (V.reelOf !== j) { V.film(j); V.reelOf = j; laid = null; }
-      if (open_ === null && since >= 0 && (!j.quiet || w.own >= q.cardAt)) open_ = since; out = open_ === null ? -1 : Math.min(since, (since - open_) * 1.3); if (j.shut !== out < 0) { j.shut = out < 0; j.wet = null; } T = out < 0 ? Math.min(w.t, j.touch) : Math.min(j.touch + out, j.over + 5);
+      if (open_ === null && since >= 0) { if (j.quiet) late = key; if ((!j.quiet || w.own >= q.give) && (late !== key || w.own > j.touch + 0.3)) open_ = since; } var all = q.rest - q.shown; out = open_ === null ? -1 : Math.min(since, (since - open_) * Math.min(1.7, all / Math.max(0.1, all - open_))); if (j.shut !== out < 0) { j.shut = out < 0; j.wet = null; } T = out < 0 ? Math.min(w.t, j.touch) : Math.min(told + out, j.over + 5);
       if (out >= 0 && laid !== news) { if (laid !== null && !(laid === 'none' && !j.told)) { anew++; V.film(j); } V.reveal(); laid = news; }
       // live; the postcard; the judges. And, asked for, two more
-      var ours, res = R.result(ev, w.r, q.p), left = w.asked && skip === 'jump' + w.r + q.i, stage = w.mark >= 0 && out >= 0, at = { own: w.own, gone: w.own < j.touch ? undefined : w.own - j.touch, out: out, felt: mine && felt && felt.key === key ? w.own - felt.at : -1 }; ours = w.replay && !left && out >= 0; on(key + '~' + anew + (ours ? 'film' + w.asked + w.replay.i : stage ? 'mark' : 'live')); head(!ours ? title : w.asked ? 'Tap to go back' : '');
-      if (!ours) { put(mat, false); root.classList.remove('pale'); } if (!stage || ours) { V.marks = null; if (!stage) put(tally, false); }
+      var ours, res = R.result(ev, w.r, q.p), left = w.asked && skip === 'jump' + w.r + q.i, stage = w.mark >= 0 && out >= 0, at = { own: w.own, gone: w.own < j.touch ? undefined : w.own - j.touch, out: out, felt: mine && felt && felt.key === key ? w.own - felt.at : -1, end: left ? q.long : q.plain }; ours = w.replay && !left && out >= 0; on(key + '~' + anew + (ours ? 'film' + w.asked + w.replay.i : stage ? 'mark' : 'live')); head(!ours ? title : w.asked ? 'Tap to go back' : '');
+      root.classList.toggle('bye', !reduced && stage && !ours && w.own > at.end - 0.4);          // the card goes down, the words go with it, and then it is somebody else's turn
+      if (!ours) { paper(false); root.classList.remove('pale'); } if (!stage || ours) { V.marks = null; if (!stage) put(tally, false); }
       if (ours) plate(q, w.replay); else if (stage) mark(q, w, res, T, at);
       else { V.heights = out < 0 ? sky(q, w) : null; V.draw(T, suit(q.p), null, false, at); }
       g = res.grade; var tell = A.TELL;          // when the words and the crowd may say how it went: the body first, and at one moment for all six grades, early and late alike
-      cue('h', w.own, 0, 'hush'); cue('p', w.own, j.wait, 'push', j.runs); cue('a', w.own, j.lift, 'air', j.touch - j.lift); cue('s', w.own, j.touch, 'snow'); cue('o', out, 0, 'out', g); cue('c', out, tell, 'crowd', g); [0, 1, 2].forEach(function (i) { if (i !== 1 || q.right) cue('k' + i, w.mark, w.show.pace.steps[i], 'card', i); }); if (!g && q.right) cue('kk', w.card, 0.1, 'mark');
+      cue('h', w.own, 0, 'hush'); cue('p', w.own, j.wait, 'push', j.runs); cue('a', w.own, j.lift, 'air', j.touch - j.lift); if (!(out > 0 && g === 5 && j.tells !== undefined)) cue('s', w.own, j.touch, 'snow'); cue('o', out, 0, 'out', g); cue('c', out, tell, 'crowd', g); [0, 1, 2].forEach(function (i) { if (i !== 1 || q.right) cue('k' + i, w.mark, w.show.pace.steps[i], 'card', i); }); if (!g && q.right) cue('kk', w.card, 0.1, 'mark');
       var asked = ev.again[w.r][q.p.id] !== undefined || !!wanted[w.r + q.p.id], lastUp = q.i === w.show.slots.length - 1; put(again, !ours && !reduced && stage && (asked ? !q.again || w.own < q.askAt : w.own < q.plain - (lastUp && shared() ? 1.7 : 0.1) && (w.own < q.askBy - 0.9 || w.show.encore.length < R.ENCORES))); var says = !asked ? 'Replay' : ev.again[w.r][q.p.id] !== undefined ? 'Replay to come' : 'Asking'; if (again.disabled !== asked) again.disabled = asked; if (again.lastChild.textContent !== says) again.lastChild.textContent = says;       // it can be asked for once the judges are there; it plays when the mark has been seen
       if (stage && w.card > 0.45 && place(q, w)) say('told' + q.i + res.mark, function (e) { e.classList.add('told'); e.appendChild(el('h1', '', q.p.n)); e.appendChild(el('p', 'big', place(q, w))); });
       else if (out > tell) { var dumb = stage && !g && q.right > 0; say('land' + q.i + g + dumb, function (e) { if (stage) e.classList.add('told'); e.appendChild(el('h1', '', q.p.n)); e.appendChild(el('p', 'big', dumb ? '' : S.say(j, g))); }); }          // a perfect landing the sky says itself

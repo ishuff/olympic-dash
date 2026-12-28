@@ -11,7 +11,7 @@
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   /* ---------- the hill: two paths, up to the lip and from the table down to the finish ---------- */
-  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, LIP = 72 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 51, GATE = 4.2;
+  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, LIP = 72 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 46.7, GATE = 4.2;
   /* How high: by the right answers and nothing else. LOW metres over the lip for none, and STEP more for each: eleven even steps, so that two jumps can be compared by eye.
      How it moves: one throw under one gravity, and a clock that gathers and gives. The clock goes by how far there is still to climb, by the same rule for everybody, so that the pace tells
      nothing early: the run is the same for all, so is the start of the climb (CLIMB, metres a second as shown), and only over the last metres (NEARLY) does it slow, more and more, until at the
@@ -162,6 +162,7 @@
   var J = Jump.prototype;
   J.time = function (shown) { var i = clamp(shown / this.h, 0, this.clock.length - 1.001), j = Math.floor(i); return lerp(this.clock[j], this.clock[j + 1], i - j); };                 // time in the jump at this moment of the show
   J.show = function (t) { var lo = 0, hi = this.clock.length - 1, m; while (hi - lo > 1) { m = (lo + hi) >> 1; if (this.clock[m] > t) hi = m; else lo = m; } return (lo + (t - this.clock[lo]) / (this.clock[hi] - this.clock[lo])) * this.h; };
+  J.film = function (t) { return this.show(t); };        // a film runs by the jump's own seconds. Where that is in the show
   J.com = function (t) { return [this.c0[0] + this.v0[0] * t, this.c0[1] + this.v0[1] * t - G * t * t / 2]; };
   J.land = function (err) { this.err = err; this.told = true; this.snow = null; return grade(err); };
   // a tap while they are still high in the air is nerves, not an answer, and costs nothing; and only the first answer counts
@@ -184,7 +185,7 @@
       r = row(this.run, t); var easy = this.brakes ? POSE.stand : POSE.tuck, fall = POSE.press;
       o = stood(UP, r.s, keys([[0, mix(POSE.ready, POSE.stand, 0.5)], [0.28, POSE.push], [0.62, POSE.stand], [1.15, easy], [this.t1 - 0.15, easy], [this.t1 + 0.12, this.brakes ? POSE.nerves : POSE.stand], [this.t2 + 0.05, fall], [this.runs - 0.20, fall], [this.runs, poseAt(k, 0)]], t)); o.phase = 'run'; o.v = r.v;
     } else if (t < this.runs + this.air) {
-      t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time
+      t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = this.again ? t : clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time: live, that of the show; in a film (again), the jump's own
       p = (lo + (w - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
       var pose = poseAt(k, p), c = this.com(t), N = joints(pose); o = { phi: lerp(this.phi0, this.phiT, p), psi: twistAt(k, p), tilt: tiltAt(k, p), pose: pose, J: N, phase: 'air', p: p, com: c, v: Math.hypot(this.v0[0], this.v0[1] - G * t) };
       var q = turn(o.phi, N.com); o.x = c[0] - q[0] * B; o.y = c[1] - q[1] * B;
@@ -209,7 +210,7 @@
   };
   J.way = function (gone, out, held) {                // where along the hill, and how fast
     if (out < 0) { var d = this.drift(gone); return { s: this.hit.s + d.s, v: d.v }; }
-    var t = begun(out), r = row(this.out, t), u = this.grade() < 5 ? 0 : Math.max(0, out), s = (u ? this.slid(t, u) : r.s) + this.lead(out, held), e = 0.02; return { s: s, v: r.v * (u ? lerp(1, 0.8, smooth((u - OVER) / 1.7)) : 1) + (this.lead(out + e, held) - this.lead(out, held)) / e };
+    var t = begun(out), r = row(this.out, t), u = this.grade() < 5 ? 0 : Math.max(0, out), s = (u ? this.slid(t, u) : r.s) + this.lead(out, held), e = 0.02; return { s: s, v: r.v * (u ? lerp(1, SHORT, smooth((u - OVER) / 1.7)) : 1) + (this.lead(out + e, held) - this.lead(out, held)) / e };
   };
   J.crouch = function (g) { var w = Math.sin(g * 5.1 + 0.4) * smooth(g / 0.5), q = 1 - 0.16 * smooth((g - 0.2) / 0.35) * (0.6 + 0.4 * Math.cos(g * 4.3)), p = mix(POSE.meet, POSE.low, Math.sin(clamp(g / 0.20, 0, 1) * Math.PI / 2) * q); p.a0 += 9 * w; p.a1 -= 9 * w; p.e0 += 10 * w; p.e1 += 14 * w; p.hd += 4 * w; return p; };
   J.live = function (gone, out, held) {
@@ -221,7 +222,7 @@
   /* ---------- losing it ----------
      A fall has to come from something, and nobody should know at once that it is one. So whoever held on, put a hand down or fell begins alike: a ski bites and throws them (BACK: their weight goes behind them), they haul
      themselves up out of it, arms going the other way, and for a moment, ALMOST, it looks saved. Then it is, or it is not. u: seconds since it began; from: how they stood then */
-  var ALMOST = 0.42, OVER = 0.60, OFF = 0.64;          // OFF: when the skis let go
+  var ALMOST = 0.42, OVER = 0.60, OFF = 0.64, SHORT = 0.88;          // OFF: when the skis let go
   J.beat = function (s, u, back, from) {
     var K = back ? BACK : FWD, bite = smooth(u / 0.10) * (1 - smooth((u - 0.16) / 0.14)), again = back ? 0 : smooth((u - ALMOST) / 0.14), pose = keys([[0, from], [0.15, K.bite], [0.31, K.haul], [ALMOST, K.nearly], [OVER, K.gone]], u);
     return stood(DOWN, s, pose, 0, null, back ? [1 - 0.35 * bite, 1 - 0.6 * bite] : [1 - 0.2 * again, 1 - 0.55 * bite - 0.4 * again]);
@@ -268,8 +269,8 @@
     return st;
   };
   function keyed(L, t) { for (var i = 1; i < L.length; i++) if (t < L[i][0]) return lerp(L[i - 1][1], L[i][1], smooth((t - L[i - 1][0]) / (L[i][0] - L[i - 1][0]))); return L[L.length - 1][1]; }
-  J.trail = function (t) { var r = row(this.out, t), g = this.grade(), u = t; if (g === 5) { var s = this.slid(t, u); return { s: s, v: r.v * lerp(1, 0.8, smooth((u - OVER) / 1.7)) }; } return r; };
-  J.slid = function (t, u) { return this.hit.s + (row(this.out, t).s - this.hit.s) * lerp(1, 0.80, smooth((u - OVER) / 1.7)); };
+  J.trail = function (t) { var r = row(this.out, t), g = this.grade(), u = t; if (g === 5) { var s = this.slid(t, u); return { s: s, v: r.v * lerp(1, SHORT, smooth((u - OVER) / 1.7)) }; } return r; };
+  J.slid = function (t, u) { return this.hit.s + (row(this.out, t).s - this.hit.s) * lerp(1, SHORT, smooth((u - OVER) / 1.7)); };        // whoever sits down stops a little sooner: in front of the judges, not past them
   // the other ski: gone over, it stands in the snow by its tip, and trembles; sat down, it lies where it was. s: where. n: from the snow up to its end, a: which way that points
   J.left = function (s, u, back) { var g = at(DOWN, 's', s + (back ? 0.2 : 0.5)), t = Math.max(0, u - OFF); return { x: g.x, y: g.y, a: g.a + (back ? 176 : lerp(20, 72, smooth(t / 0.12)) + 7 * Math.sin(t * 26) * Math.exp(-t * 4.5)) * D, n: back ? 0.94 : 0.60 }; };
   J.stray = function (T, u, on) { var t = Math.max(0, u - OFF), r = row(this.out, T), g = at(DOWN, 's', r.s + (on || 0) + 4.6 * (1 - Math.exp(-t))); return { x: g.x, y: g.y + Math.abs(Math.sin(t * 5.2)) * 1.5 * Math.exp(-t * 1.9), a: g.a + Math.sin(t * 9) * 0.9 * Math.exp(-t * 1.6) }; };
@@ -286,26 +287,37 @@
   /* ---------- the jumps by worth: from how many answers, nine for each ---------- */
   var TIERS = [[0, ['daffy', 'eagle', 'scratch', 'kosak', 'tail']], [18, ['heli', 'bT']], [27, ['bL']], [36, ['bF', 'bTT']], [45, ['bLT', 'bTL']], [54, ['bLF', 'bFL', 'bTF']], [63, ['bFF', 'bLD', 'bDL']], [72, ['bFD', 'bDF', 'bLTF']], [81, ['bLFF', 'bFTF', 'bLDL']], [90, ['bFRF', 'bDFF', 'bLRF']]];
 
-  /* ---------- what mattered in this jump, best first: the one list both replays are chosen from ----------
-     from, to: seconds of the jump as it was shown; rate: how fast it is played; mid: the instant that must not be lost if it is trimmed (0 to 1). */
-  function slid(j, lost) { var t = lost, n = (j.told && j.err < 0 ? [16, 13, 11, 9, 7, 6, 5, 4, 3, 2, 2, 1] : [12, 9, 7, 5, 3, 2, 2, 1])[j.right] || 0; while (n--) t += 0.1; return t - 0.15; }          // when somebody who fell is still 24 m from where they come to rest: tenths of a second, by right answers. The length of a turn hangs on it, so it is written down
+  /* ---------- what mattered in this jump, best first: the one list all replays are chosen from ----------
+     Each is a small film, and it is the jump that cuts it. It begins on the empty place, a breath before they come into it; it ends when what they were doing is over: they have gone out of the picture, or have come to
+     rest in it. So from and to are not lengths but events, worked out from this jump, this landing and this camera. Never while somebody is half out of the picture, or still in the air.
+     from, to: the jump's own true seconds, without the float at the top; rate: how many of them go by in a second of watching, the same from the first picture to the last (steady); hold: how much longer the last picture, where nothing happens any more, bears to be looked at; mid: the instant that says it (0 to 1), for
+     whoever asked for less motion. land: it is about the landing and not the flight. spare: how much of the breath and the rest can be left out in a turn (0.6 s). live: much as it was seen live, so it waits for the standings. rare: at most once in a round. */
+  var EYE = { front: [50, -4], low: [60, -19.6, -1.1], gate: [-33, 6], over: [12, 48] }, REACH = 1.45, TALL = 2.23, BEFORE = 0.55, AFTER = 0.42;        // where the cameras stand (aerials-views.js); from the middle of the body to the tip of a ski; the tallest screen, height to width; and the breath before and after, in seconds as watched
+  function middle(o) { if (o.com) return o.com; var q = turn(o.phi, o.J.com); return [o.x + q[0] * B, o.y + q[1] * B]; }
+  function when(j, t, end, is) { while (t < end && !is(middle(j.at(t)))) t += 0.02; return t; }          // the first moment at which this is so
   function moments(j) {
-    var g = j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, air = b - a, turns = 0, T = k.turns || [], lost = j.told && j.err < 0 ? b : b + LATE;
+    var g = j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, turns = 0, T = k.turns || [], top = j.show(j.wait + j.runs + j.apex), hx = j.hit.x, stop = b + j.rest, add = function (what, view, weight, come, gone, hold, more) { L.push(steady({ what: what, view: view, weight: weight, clock: function (t) { return j.film(t); }, hold: hold, mid: 0.4 }, j.time(come), j.time(gone), more)); };
     T.forEach(function (q) { turns += q[2]; });
-    /* Each is a small film that begins before anybody is in it and ends after they have gone: the camera was there already, and stays a little. rate: how fast it runs. The flights a shade
-       quicker than they were live, where the top is held back for the sake of the line in the sky. rare: at most once in a round. land: it is about the landing and not the flight.
-       live: much as it was seen live, so it waits for the standings.
-       in the air: face on for the turning, from the gate as they leave and drop out of sight, the whole of it from far off, and, for those who go high, the long lens and the moon */
-    var top = j.show(j.wait + j.runs + j.apex), out = b - 0.35; L.push({ what: T.length ? 'twist' : 'shape', view: 'front', from: a - 0.35, to: out, rate: 1.15, mid: 0.5, weight: T.length ? 1.2 + turns * 0.7 : 1.5 });
-    L.push({ what: 'leave', view: 'gate', from: a - 0.95, to: out, rate: 1.25, mid: 0.4, weight: 2.1 }, { what: 'whole', view: 'far', live: true, from: a - 0.6, to: b + 1.2, rate: 1.4, mid: 0.4, weight: 1.2 + Math.max(0, j.high - 6.5) * 0.45 });
-    if (j.high > 6) L.push({ what: 'top', view: 'moon', rare: true, from: top - 2.0, to: top + 2.4, rate: 1, mid: 0.5, weight: 1.9 + Math.max(0, j.high - 5) * 0.12 });
-    // on the snow: straight overhead the line they leave, which says how it went and is still there when they are not; and coming down at us, and past. After a fall: sliding to a stop, and a wave
-    if (g === 5) L.push({ what: 'comes', view: 'low', land: true, from: slid(j, lost), to: b + j.rest * 0.80 + 1.4, rate: 1, mid: 0.97, weight: 9.2 }, { what: 'line', view: 'over', land: true, from: b - 0.5, to: b + 3.7, rate: 1, mid: 0.6, weight: 8.6 });
-    else L.push({ what: 'line', view: 'over', land: true, from: b - 0.55, to: b + 2.9, rate: 1, mid: 0.5, weight: [3.2, 2.6, 2.8, 3.8, 3.0][g] }, { what: 'comes', view: 'low', land: true, from: b - 0.5, to: b + 3.35, rate: 1, mid: 0.72, weight: [2.8, 2.3, 2.6, 2.4, 2.0][g] });
-    if (g === 4) L.push({ what: 'hand', view: 'snow', land: true, from: b - 0.45, to: b + 1.7, rate: 0.62, mid: 0.45, weight: 6 });
-    L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
+    var front = function (c) { var q = 50 / (50 - c[0]); return (c[1] - EYE.front[1]) * q + EYE.front[1] + REACH * q; }, over = function (c) { return (c[0] - EYE.over[0]) * 58 / (EYE.over[1] - c[1]) + EYE.over[0]; }, low = function (c) { return (c[1] - EYE.low[1]) * 44 / (EYE.low[0] - c[0]); };
+    // in the air. Face on: over the edge, and down out of the picture. From the gate: up the ramp, and behind it. The long lens: in at the left, past the moon, and out at the right. From far off: until they stand
+    add(T.length ? 'twist' : 'shape', 'front', T.length ? 1.2 + turns * 0.7 : 1.5, a - 0.10, when(j, top, b + 2, function (c) { return front(c) < TABLE - 1.7; }), 0.5, { mid: 0.5 });
+    add('leave', 'gate', 2.1, a - 0.40, when(j, top, b + 2, function (c) { return c[1] + 1.1 < -c[0] * EYE.gate[1] / 33; }), 0.5);
+    add('whole', 'far', 1.2 + Math.max(0, j.high - 6.5) * 0.45, a, b + 1.2, 0.3, { live: true });
+    if (j.high > 6) { var x0 = j.com(j.time(top - 1.12) - j.wait - j.runs)[0], x1 = j.com(j.time(top + 1.52) - j.wait - j.runs)[0]; add('top', 'moon', 1.9 + Math.max(0, j.high - 5) * 0.12, when(j, a, top, function (c) { return c[0] > x0 - 2 * REACH; }), when(j, top, b + 1, function (c) { return c[0] > x1 + 2 * REACH; }), 0.6, { rare: true, mid: 0.5, x0: x0, x1: x1 }); }
+    // on the snow. Straight overhead: the shadow comes in to meet them, and the line they leave, which says how it went, is still there when they are not. Low on the hill: down at us, to a stop, and the arms go up; or, after a fall, a wave
+    var fell = g === 5, edge = hx - 3.4 + 12.5 * TALL + REACH, come = when(j, top, b, function (c) { return over(c) > hx - 3.4 - 2 * REACH; }), out = when(j, b, stop, function (c) { return over(c) > edge; }), near = when(j, top, b, function (c) { return low(c) < low([0, 0]) + 4.5 + REACH * 44 / 60; });
+    if (out < stop - 0.1) add('line', 'over', fell ? 8.6 : [3.2, 2.6, 2.8, 3.8, 3.0][g], come, out, 1.0, { land: true, mid: fell ? 0.6 : 0.5 });
+    add('comes', 'low', fell ? 9.2 : [2.8, 2.3, 2.6, 2.4, 2.0][g], near, stop + (fell ? 0.7 : 0.3), 0.6, { land: true, mid: fell ? 0.97 : 0.95, spare: fell ? 0.9 : 0.6 });
+    if (g === 4) { var c1 = middle(j.at(b + 1.5))[0] + 3.8 + REACH; add('hand', 'snow', 6, b - 0.6, when(j, b + 1.5, stop, function (c) { return c[0] > c1; }), 0.3, { land: true, mid: 0.45 }); }          // close, and slower: down with them and along beside them, until they are up again and riding
+    return L.sort(function (x, y) { return y.weight - x.weight; });
   }
+  /* The speed of a film: one, from its first picture to its last. As slow as lets the whole movement be seen in LONG seconds with a breath before and after it, never slower than SLOWEST and never faster than it was;
+     only a landing, whose run is long, may go by a tenth quicker (BRISK), so that all of it is seen. slow: how slow this one may go, if not SLOWEST.
+     come, gone: when the movement begins and is over, in the jump's own seconds */
+  var LONG = 4.6, SLOWEST = 0.75, BRISK = 1.1;
+  function steady(m, come, gone, more) { var p = m.rate = clamp((gone - come) / (LONG - BEFORE - AFTER), more && more.slow || SLOWEST, more && more.land ? BRISK : 1); m.from = come - BEFORE * p; m.to = gone + AFTER * p; m.long = (m.to - m.from) / p; return Object.assign(m, more); }
+  function settled(j) { return j.rest + 0.25; }        // seconds after the landing is shown when the run is over: round, still, in front of the judges, whatever the landing was. Until then nobody looks away
   function still(x, y, pose, psi) { var N = joints(pose), phi = -pose.lean * D, o = turn(phi, N.sole); return { x: x - o[0] * B, y: y - o[1] * B, phi: phi, psi: psi * D, tilt: 0, pose: pose, J: N, ground: at(DOWN, 'x', x), phase: 'out', v: 0, stands: true }; }       // somebody just standing there
-  root.AerialJump = { ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
+  root.AerialJump = { steady: steady, EYE: EYE, settled: settled, wait: 1.7, ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialJump;

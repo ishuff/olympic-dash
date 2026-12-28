@@ -34,9 +34,9 @@
   V.film = function (j) { this.jump = j; this.reel2 = null; this.held = null; };
   V.reveal = function () { this.reel2 = true; };
   /* Live, one camera and one shot. It holds the whole dive, quite still, until the hands are in; then it leans in slowly to the water, and stays there: for the crown, for the pause, for what the pool says to it, and for
-     the diver coming up, clear of the small print. */
+     the diver coming up. It is the very picture the judges give their mark in (V.stage), so whatever is shown in between, everybody comes back to where they were. */
   V.follow = function (on) {
-    var j = this.jump, a = this.VIEWS.live.eye(this), b = this.VIEWS.water.eye(this, j.touch, j), k = clamp((on.own - j.touch) / 1.7, 0, 1); if (this.reduced) k = on.out < 0 ? 0 : 1; k = ease(k); this.pr = this.home;
+    var j = this.jump, a = this.VIEWS.live.eye(this), b = this.stage(), k = clamp((on.own - j.slow) / 2.5, 0, 1); if (this.reduced) k = on.out < 0 ? 0 : 1; k = ease(k); this.pr = this.home;
     var s = a.s * Math.pow(b.s / a.s, k), y = lerp(0.76, 0.5 + b.y * b.s / this.H, k); return { x: lerp(a.x, b.x, k), y: (y - 0.5) * this.H / s, s: s };
   };
   V.spot = function (x, y) { return this.at3(x, y, 0); };        // where a point of the dive is in the picture
@@ -77,12 +77,12 @@
   // on: what a live landing adds, as in aerials-venue.js: { own, gone, out, felt }
   V.draw = function (t, who, view, eye, on) {
     this.wear();
-    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; if (!eye || !eye.stage) this.eye = this.follow(on); }
-    if (j) j.splashes(on ? on.gone === undefined || on.out < 0 ? -1 : this.held : undefined); var wet = on ? on.gone === undefined ? t : j.touch + on.gone : t;        // the water goes on through the wait, though the jump's own seconds stand still
-    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.own : t; this.sea(wet);
+    var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone > on.out ? on.gone - on.out : undefined; if (!eye || !eye.stage) this.eye = this.follow(on); }
+    if (j) j.splashes(on ? on.out < 0 ? null : this.held === null ? undefined : this.held : undefined); var wet = on ? on.gone === undefined ? t : j.touch + on.gone : t;        // the water goes on through the wait, though the jump's own seconds stand still
+    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.own : this.now || t; this.sea(wet);
     if (this.pr.near) { this.fromAbove(x, t, o, who); return o; } if (on) t = on.own;
     this.gy = this.at3(0, 0, 0)[1]; this.bz = Math.pow(this.eye.s / this.PX, 0.35) * lerp(1, this.u, 0.6); this.wallY = this.gy - (this.pr.k * (this.pr.id[0] === 'f' ? 12 : WALL) + LIP) * this.eye.s; this.hor = this.wallY - 1.1 * this.eye.s + 6;
-    this.sky(x); if (this.heights && o && !view && !eye) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.touch) / 0.28)); window.Aerials.heights(this, x); } this.ground(x); if (this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, on.felt, on.out, who.main); this.rings(x, wet); x.restore(); this.coping(x);
+    this.sky(x); if (this.heights && o && !view && !eye) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.slow) / 0.28)); window.Aerials.heights(this, x); } this.ground(x); if (this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, on.felt, on.out, who.main); this.rings(x, wet); x.restore(); this.coping(x);
     this.tower(x, false); if (!this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); if (o) { this.splash(x, wet, true); this.diver(x, o, who, false); if (o.cap) this.lostCap(x, o, who); this.splash(x, wet, false); } return o;
   };
   V.sky = function (x) {
@@ -301,7 +301,7 @@
       n = [0, 2, 5, 9, 14, 20][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = Math.sqrt(r()) * (half + [0, 0.5, 0.8, 1.1, 1.5, 2.1][g]); L.push({ t0: m + 0.12 + r() * 0.35, x: x + Math.cos(a) * d, z: Math.sin(a) * d, vx: Math.cos(a) * 0.16, vz: Math.sin(a) * 0.16, h: 0.55 + r() * 0.65, l: [0, 1.1, 1.5, 2.0, 2.6, 3.3][g] * (0.6 + 0.4 * r()), k: r() * 6, broken: true }); }
       n = [0, 1, 3, 6, 9, 14][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = half + (0.5 + r()) * [0, 0.4, 0.7, 1.1, 1.5, 2.3][g]; L.push({ t0: m + [0, 0.5, 0.7, 0.9, 1.2, 1.2][g] * (0.7 + 0.5 * r()), x: x + Math.cos(a) * d, z: Math.sin(a) * d, h: 0.30 + r() * 0.2, v: 0.62, r0: 0.05, l: 1.5, k: i }); }      // where the drops come down
     });
-    if (j.told && j.sprayKey !== 'wait') { up = j.touch + (j.sprayKey.slice(0, 5) === 'again' ? A.CLOSES : this.held); for (i = 0; i < 3; i++) L.push({ t0: up + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true }); }
+    if (j.told && j.sprayKey !== 'wait') { up = j.up_; for (i = 0; i < 3; i++) L.push({ t0: up + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true }); }
     return L;
   };
   V.sea = function (t) {             // the waves alive at this moment: where each has got to, and how high it still is
@@ -408,7 +408,7 @@
 
   /* ---------- the diver: the sculler's dark figure and cream cap, in a plain suit of the player's colour ---------- */
   V.diver = function (x, o, who, m) {
-    var s = this.eye.s, gy = this.gy; if (m && o.com && o.com[1] < -1.6) return; x.save(); x.beginPath(); if (m) x.rect(0, gy, this.W, this.H - gy); else x.rect(0, 0, this.W, gy + (o.floats ? 0.10 * s : 0)); x.clip(); if (m) x.globalAlpha = 0.62; this.athlete(x, o, who, m); x.restore();
+    var s = this.eye.s, gy = this.gy; if (m && o.com && o.com[1] < -1.6) return; x.save(); x.beginPath(); if (m) x.rect(0, gy, this.W, this.H - gy); else x.rect(0, 0, this.W, gy + (o.floats || 0) * 0.10 * s); x.clip(); if (m) x.globalAlpha = 0.62; this.athlete(x, o, who, m); x.restore();
   };
   V.athlete = function (x, o, who, m) {
     var self = this, pr = this.pr, J = o.J, b = A.basis(o), body = this.diverIn[m ? 1 : 0], main = who.main, t = this.reduced ? 0 : this.t, sink = this.sunk, s = this.eye.s, R_ = B * s * (pr.near ? 1 / (1 - clamp(o.y, -6, 20) / pr.near) : 1);
@@ -444,7 +444,7 @@
 
   /* ---------- straight down: the game's own view from above, where the rings are true circles ---------- */
   V.fromAbove = function (x, t, o, who) {
-    var W = this.W, H = this.H, P = this.P, s = this.eye.s, self = this, i, k, y, u, w, an, r, px, gl = this.reduced ? 0 : t, K = this.wood, j = this.jump, at = function (a, b, c) { return self.at3(a, b, c); };
+    var W = this.W, H = this.H, P = this.P, s = this.eye.s, self = this, i, k, y, u, w, an, r, px, gl = this.reduced ? 0 : this.t, K = this.wood, j = this.jump, at = function (a, b, c) { return self.at3(a, b, c); };
     var a = at(-2.2, 0, FAR), b = at(-2.2, 0, -FAR), shade = function (al) { x.fillStyle = 'rgba(' + P.shadow + ',' + al + ')'; DECKS.slice(0, 2).forEach(function (d) { poly(x, [[Math.max(d[0], -5), -d[3]], [d[1], -d[3]], [d[1], d[3]], [Math.max(d[0], -5), d[3]]].map(function (p) { return at(p[0] - 0.10 * d[2], 0, p[1] - 0.33 * d[2]); })); }); };
     x.fillStyle = K.tile; x.fillRect(0, 0, W, H); x.strokeStyle = rgba(P.near, 0.08); x.lineWidth = 1; x.beginPath(); for (i = -7; i < 8; i++) { px = at(i * 2.4 - 2.2, 0, 0)[0]; x.moveTo(px, 0); x.lineTo(px, H); y = at(0, 0, i * 2.4 + (i > 0 ? 1.8 : -1.8))[1]; x.moveTo(0, y); x.lineTo(W, y); } x.stroke(); shade(0.16);
     x.save(); x.beginPath(); x.rect(a[0], a[1], W - a[0] + 9, b[1] - a[1]); x.clip(); x.fillStyle = vgrad(x, a[1], b[1], [[0, mix(POOL[1], POOL[2], 0.6)], [0.45, POOL[2]], [1, POOL[3]]]); x.fillRect(0, a[1], W, b[1] - a[1]); x.lineWidth = 0.22 * s; for (k = -3; k < 4; k++) { x.strokeStyle = rgba(POOL[4], 0.22); x.beginPath(); for (px = a[0]; px < W + 9; px += 8) { var wx = this.eye.x + (px - W / 2) / s; x.lineTo(px, at(0, 0, k * 2.4)[1] + (j ? this.swell(wx, k * 2.4) * 2.4 * Math.sin(px * 0.2 - gl * 3) : 0) + Math.sin(px * 0.03 + gl * 0.6 + k) * 0.9); } x.stroke(); } shade(0.28); x.fillStyle = 'rgba(' + P.shadow + ',.26)'; x.fillRect(a[0], a[1], W, 0.35 * s);
