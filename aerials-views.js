@@ -39,7 +39,6 @@
   // what V.athlete asks for when it is seen from here (this.turned): the body's own three directions as this camera sees them, and where the hips are
   V.face = function (u, f, r, o) { var F = this.turned, m = function (v) { return [dot(v, F.r), dot(v, F.u), dot(v, F.d)]; }, h = F.hips || F.pin(o.x, o.y, 0); return [m(u), m(f), m(r), h[0], h[1]]; };
   function middle(o) { if (o.com) return [o.com[0], o.com[1]]; var q = A.turn(o.phi, o.J.com); return [o.x + q[0] * B, o.y + q[1] * B]; }
-  function how(j) { return j.quiet && !j.told ? 1 : j.grade(); }          // no word from their phone: the plain clean landing that everybody saw
   function bare(o) { return o.ski ? Object.assign({}, o, { ski: null }) : o; }
   V.skier = function (x, o, who) {
     var self = this, L = this.lens, c = middle(o), e = L.eye, d = unit([c[0] - e[0], c[1] - e[1], -e[2]]), r = unit(cross(L.u, d)), cam = this.cam, h = this.pin(o.x, o.y, 0), k = this.pin(c[0], c[1], 0)[2];
@@ -60,7 +59,7 @@
   /* ---------- what they leave on the snow ----------
      Two clean lines for a landing that was held; a ski in the air leaves only one, sitting back drags them apart, a hand draws a third, and a tumble a hollow and one broad furrow. */
   V.tracks = function (x, t) {
-    var j = this.jump, self = this, g = how(j), n, i, L = [], T = Math.min(t, j.touch + j.rest) - j.touch; if (T <= 0) return; n = Math.min(90, Math.ceil(T / 0.04)); for (i = 0; i <= n; i++) L.push([down(j.trail(T * i / n).s), T * i / n]);
+    var j = this.jump, self = this, g = j.grade(), n, i, L = [], T = Math.min(t, j.touch + j.rest) - j.touch; if (T <= 0) return; n = Math.min(90, Math.ceil(T / 0.04)); for (i = 0; i <= n; i++) L.push([down(j.trail(T * i / n).s), T * i / n]);
     var line = function (z, wide, col, from, to) { var on = false; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = col; x.beginPath(); L.forEach(function (q) { if (q[1] < (from || 0) || q[1] > (to === undefined ? 99 : to)) return; var p = self.pin(q[0], ground(q[0]) + 0.02, typeof z === 'function' ? z(q[1]) : z); if (on) x.lineTo(p[0], p[1]); else x.moveTo(p[0], p[1]); on = true; x.lineWidth = Math.max(1, wide * p[2]); }); if (on) x.stroke(); }, blue = P.track, deep = P.furrow;
     x.save(); if (this.lens.name !== 'over') { x.beginPath(); x.rect(0, this.pin(0.6, ground(0.6), 0)[1], this.W, this.H * 2); x.clip(); }          // nothing on the snow shows above its edge
     if (g === 5) { var gone = A.OVER, hx = down(j.trail(gone + 0.06).s).x + 0.4, h = self.pin(hx, ground(hx), 0), snake = function (u) { return Math.sin((u - gone) * 5) * 0.28 * Math.exp(-(u - gone)); }; [-1, 1].forEach(function (k) { line(function (u) { return k * (0.17 + 0.16 * smooth(u / 0.12) * (1 - smooth((u - 0.2) / 0.16)) + 0.2 * smooth((u - 0.42) / 0.18)); }, 0.10, deep, 0, gone + 0.05); }); x.fillStyle = blue; if (T > gone && this.lens.name === 'over') { x.beginPath(); x.ellipse(h[0], h[1], 0.95 * h[2], 1.35 * h[2], 0, 0, TAU); x.fill(); } line(snake, 0.95, blue, gone); line(function (u) { return snake(u) - 0.22; }, 0.34, deep, gone); x.restore(); return; }
@@ -163,7 +162,7 @@
 
   var PLACES = {
     front: function (m, w) { var T = path(this.jump, m, LOOK.front), y1 = most(T, 'top'), y0 = TABLE - 1.7; return still(w, 0, y0, y1 + 0.12 * (y1 - y0), 9.5, 'foot'); },
-    low: function (m, w) { var T = path(this.jump, m, LOOK.low), gone = this.jump.grade() < 5 || this.jump.quiet, y0 = (gone ? on(LOOK.low, down(this.jump.trail(2.3).s), ground(down(this.jump.trail(2.3).s)), 0)[1] : least(T, 'foot')) - 0.6, lip = on(LOOK.low, 0, 0, 0)[1]; return still(w, -0.4, y0, lip + 4.5, 10, 'foot'); },          // who stayed on their feet goes on past us; who did not comes to rest in the picture
+    low: function (m, w) { var T = path(this.jump, m, LOOK.low), gone = this.jump.grade() < 5, y0 = (gone ? on(LOOK.low, down(this.jump.trail(2.3).s), ground(down(this.jump.trail(2.3).s)), 0)[1] : least(T, 'foot')) - 0.6, lip = on(LOOK.low, 0, 0, 0)[1]; return still(w, -0.4, y0, lip + 4.5, 10, 'foot'); },          // who stayed on their feet goes on past us; who did not comes to rest in the picture
     gate: function (m, w) { var T = path(this.jump, m, LOOK.gate); return still(w, 0, -7.2, Math.max(12.4, most(T, 'top') + 0.4), 9.6, 'top'); },
     over: function (m, w) { var j = this.jump; return still(w, -1.4, -j.hit.x - 14, -j.hit.x + 3.4, 12.5, 'top'); },        // with room below the landing for the lines to stay when the skier has gone
     moon: function (m, w) { var j = this.jump, T = path(j, m), a = least(T, 'x', 0.2, 0.8) - BODY, b = most(T, 'x', 0.2, 0.8) + BODY, c = (a + b) / 2, y = most(T, 'y'), s = Math.min(w.w / Math.max(b - a, 6.8), w.h / 9.4); return { x: c, y: y + 2.2 - w.h * 0.30 / s, s: s, moon: 1.95, mx: c + 0.25, my: y - 0.1 }; },          // nobody in it at first, nor at the end
@@ -172,7 +171,7 @@
   };
   var draw = V.draw, DRAW = { front: 'fromBelow', low: 'fromBelow', gate: 'overEdge', over: 'above' };
   V.plate = function (m, u) {
-    var w = this.pane(), j = this.jump, key = [m.what, m.view, m.from, m.to, how(j), w.w, w.h].join(), c = this.set, x, y, i; if (!c || c.key !== key || c.j !== j) { c = this.set = PLACES[m.view].call(this, m, w); c.key = key; c.j = j; }
+    var w = this.pane(), j = this.jump, key = [m.what, m.view, m.from, m.to, j.grade(), w.w, w.h].join(), c = this.set, x, y, i; if (!c || c.key !== key || c.j !== j) { c = this.set = PLACES[m.view].call(this, m, w); c.key = key; c.j = j; }
     x = c.x; y = c.y; if (c.way) { i = Math.min(29.99, (u || 0) * 30); x = lerp(c.way[i | 0][0], c.way[(i | 0) + 1][0], i % 1); y = lerp(c.way[i | 0][1], c.way[(i | 0) + 1][1], i % 1); }
     return { view: m.view, angle: c.angle, x: x + w.left / c.s, y: y - w.up / c.s, s: c.s, moon: c.moon, mx: c.mx, my: c.my };
   };

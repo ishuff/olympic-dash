@@ -40,9 +40,9 @@
   // the highest so far in this round, before turn i: whose, and how high. Everybody who shares it is named
   function highest(S, i) { var L = S.slots.slice(0, i), top = Math.max.apply(null, L.map(function (q) { return q.right; })); L = L.filter(function (q) { return q.right === top; }); return L.length ? { right: top, high: L[0].jump.high, by: L.map(function (q) { return q.p; }) } : null; }
   function result(ev, r, p) { var n = ev.right[r][p.id] || 0, g = SPORT.grade(verdict(ev, r, p)); return { right: n, grade: g, off: cards(n, g), mark: mark(n, g), trick: trick(ev, r, p) }; }
-  // How the landing counts. No tap is a late landing: on one phone at once, between phones when their phone has said so (null). Between phones, no word at all counts as the plain
-  // clean landing everybody saw. What the scoreboard has written down always counts, however late it comes.
-  function verdict(ev, r, p) { var e = ev.tap[r][p.id]; return e === undefined ? ev.shared ? SPORT.QUIET : null : e; }
+  // How the landing counts. Whoever does not tap falls: always, alone and between phones. While word is still on its way nothing is said and nothing decided is shown (jump.quiet; see turn, in
+  // aerials.js), and if none has come when the postcard is due, that is no tap either. What the scoreboard has written down always counts, however late it comes, so a tap that was made is never lost.
+  function verdict(ev, r, p) { var e = ev.tap[r][p.id]; return e === undefined ? null : e; }
   // the totals after some of the jumps of round r (jumped: their ids; only: leave out the others). Equal totals share a place; nothing breaks a tie.
   function table(ev, r, jumped, only) {
     var L = ev.people.map(function (p) { var o = { p: p, marks: [], total: 0, jumped: jumped.indexOf(p.id) >= 0 }, i; for (i = 0; i < r; i++) o.marks.push(result(ev, i, p).mark); if (o.jumped) o.marks.push(result(ev, r, p).mark); o.marks.forEach(function (m) { o.total += m; }); return o; }).filter(function (o) { return only ? o.jumped : o.marks.length; });

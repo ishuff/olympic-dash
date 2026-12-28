@@ -103,10 +103,9 @@
   /* ---------- the camera: worked out for the whole jump beforehand, so it can look ahead ---------- */
   // It goes with them down the run and comes to rest, before they leave the ramp, in one wide picture that holds the lip, the highest flight and the longest one (V.frame), the same for everybody.
   V.frame = function () { var W = this.W, H = this.H, wide = W > H, top = wide ? 34 : 60, low = wide ? 24 : 142, s = Math.min(W / 23.2, (H - top - low) / 30.6); return { x: W / s > 34 ? 6 : W / s / 2 - 2.0, y: 13.2 - (H / 2 - top - (H - top - low - 30.6 * s) * 0.5) / s, s: s }; };
-  V.film = function (j) { this.jump = j; this.reel = this.track(j); this.reel2 = null; this.held = null; this.was = null; };
-  // The word is here (reveal), or came late and was other than it seemed (landed). There is no second camera and no cut: the same one goes on. Where the new way differs, it eases over to it
+  V.film = function (j) { this.jump = j; this.reel = this.track(j); this.reel2 = null; this.held = null; };
+  // The word is here. There is no second camera and no cut: the same one goes on
   V.reveal = function () { this.reel2 = true; };
-  V.landed = function (t) { this.was = { at: t - this.jump.touch, d: this.last ? this.last.slice() : null }; };
   /* Live, one camera and one shot. It stands quite still from the ramp to the snow, so that heights can be compared; then it goes with them, down the hill beside them,
      nearer, a little ahead. It follows a mean of where they are over a quarter of a second, so the blow of the landing is in their knees and not in the picture. */
   V.follow = function (on) {
@@ -116,7 +115,7 @@
     var x0 = 0, y0 = 0; for (i = -4; i <= 4; i++) { q = where(g + i * 0.035); w = (5 - Math.abs(i)) / 25; p[0] += q[0] * w; p[1] += q[1] * w; if (k < 1) { q = where(i * 0.035); x0 += q[0] * w; y0 += q[1] * w; } }          // x0, y0: where they were at the touch
     var an = hill_(j.hit.s).a || 0, lag = j.vOut * 0.10 * (1 - Math.exp(-g / 0.10)) * c.s, fx = 0.5 + ((x0 - c.x) * c.s + lag * Math.cos(an)) / W, fy = 0.5 - ((y0 - c.y) * c.s + lag * Math.sin(an)) / H;          // where in the picture they are: at first the camera only takes up their speed, in a tenth of a second or so
     var r = Math.max(0, on.out), home = smooth((r - 0.3) / 1.6), gap = END[0] - p[0], s = px * lerp(NEXT.z, 1.3, smooth((r - 0.5) / 2.2)); if (gap > 0) { var most = 0.24 * W / (px * 1.3) / gap; home = home * most / Math.pow(Math.pow(home, 4) + Math.pow(most, 4), 0.25); }
-    p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)]; if (this.was && this.was.d) { w = 1 - smooth((r - this.was.at) / 0.7); if (!this.was.off) this.was.off = [this.was.d[0] - p[0], this.was.d[1] - p[1]]; p = [p[0] + this.was.off[0] * w, p[1] + this.was.off[1] * w]; } this.last = p;
+    p = [lerp(p[0], END[0], home), lerp(p[1], END[1], home)];
     s = c.s * Math.pow(s / c.s, k); var in_ = smooth(g / 0.85); fx = lerp(fx, lerp(NEXT.x, 0.46, home), in_); fy = lerp(fy, NEXT.y, in_);          // and then it comes round to its own place beside them
     return { x: p[0] + (0.5 - fx) * W / s, y: p[1] + (fy - 0.5) * H / s, s: s };
   };
@@ -332,9 +331,9 @@
   function luck() { var N = 9000, t = new Float32Array(N * 9), i; for (i = 0; i < N * 9; i++) t[i] = chance(i / 9 | 0, i % 9 + 1); return t; }          // nine numbers for each grain, worked out once
   function floorAt(x) { if (!HILL) { HILL = new Float32Array(1200); for (var i = 0; i < 1200; i++) HILL[i] = groundY(i / 10 - 20); } var u = clamp((x + 20) * 10, 0, 1198), k = u | 0; return HILL[k] + (HILL[k + 1] - HILL[k]) * (u - k); }
   V.thrown = function (t, gone, out) {
-    var j = this.jump, live = gone !== undefined, g = live ? gone : j.time(t) - j.wait - j.runs - j.air, S = [[], []], H = [[], []], held = live && out >= 0 ? this.held : 0, late = live && out >= 0 ? gone - out : 0, told = !live || out >= 0, grade = told && !(j.quiet && !j.told) ? j.grade() : 1, i, k, B2; if (g <= 0) return null; LUCK = LUCK || luck();
+    var j = this.jump, live = gone !== undefined, g = live ? gone : j.time(t) - j.wait - j.runs - j.air, S = [[], []], H = [[], []], held = live && out >= 0 ? this.held : 0, late = live && out >= 0 ? gone - out : 0, told = !live || out >= 0, grade = told ? j.grade() : 1, i, k, B2; if (g <= 0) return null; LUCK = LUCK || luck();
     if (this.reduced && live) g = Math.min(g, 0.5);
-    var fell = grade === 5, end = j.rest, since = held + (live && j.heard > 0.1 ? j.heard : 0), down = since + 0.68, unsure = told && grade > 2;
+    var fell = grade === 5, end = j.rest, since = held, down = since + 0.68, unsure = told && grade > 2;
     function where(e) { var q = told ? e - held : -1; return live ? j.way(e, told ? Math.max(e >= held ? 0 : -1, e - late) : -1, held) : j.trail(e); }
     // one grain. e: when it was thrown; w: from where, and how fast the skis were; hard: how hard; n: its own number
     function grain(e, w, hard, n) {
@@ -351,7 +350,7 @@
       H[side].push([w.x + w.v * lerp(0.1, 0.45, r2) * k - 0.4, w.y + 0.15 + lerp(0.8, 9.0, r1 * r2) * hard * (side ? 0.6 : 1) * k - 0.16 * a * a, (side ? -1 : 1) * (0.2 + 2.5 * r3 * k), (0.26 + 0.95 * (1 - Math.exp(-a / 0.35))) * lerp(0.7, 1.1, r2) * hard, 0.60 * Math.min(1, a / 0.06) * Math.pow(1 - u, 1.3) * (side ? 0.7 : 1)]);
     }
     // where the skis were, e seconds after the touch: worked out once for each moment of a landing, and kept
-    var key = [live, told, held, grade, j.told && j.err, j.heard].join(), kept = this.kept; if (!kept || kept.j !== j || kept.key !== key) kept = this.kept = { j: j, key: key, at: new Map() };
+    var key = [live, told, held, grade, j.told && j.err].join(), kept = this.kept; if (!kept || kept.j !== j || kept.key !== key) kept = this.kept = { j: j, key: key, at: new Map() };
     function from(e) { var o = kept.at.get(e); if (o) return o; var w = where(e), p = near(hill.down, w.s); o = { x: p.x, y: p.y, v: w.v }; kept.at.set(e, o); return o; }
     var left = live ? this.cam.x - this.W / this.cam.s / 2 - 5 : -1e9;          // live, what was thrown well outside the picture is not worked out
     for (i = Math.max(0, Math.ceil((g - LAST) / EACH)); i * EACH <= g; i++) {

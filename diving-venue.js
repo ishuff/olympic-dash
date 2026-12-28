@@ -33,7 +33,6 @@
   /* ---------- the camera: it stands still, and leans in a little. Each view is a place to stand and a slow breath ---------- */
   V.film = function (j) { this.jump = j; this.reel2 = null; this.held = null; };
   V.reveal = function () { this.reel2 = true; };
-  V.landed = function () {};                          // nothing to re-plan: every view already holds the whole dive
   /* Live, one camera and one shot. It holds the whole dive, quite still, until the hands are in; then it leans in slowly to the water, and stays there: for the crown, for the pause, for what the pool says to it, and for
      the diver coming up, clear of the small print. */
   V.follow = function (on) {
@@ -302,7 +301,7 @@
       n = [0, 2, 5, 9, 14, 20][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = Math.sqrt(r()) * (half + [0, 0.5, 0.8, 1.1, 1.5, 2.1][g]); L.push({ t0: m + 0.12 + r() * 0.35, x: x + Math.cos(a) * d, z: Math.sin(a) * d, vx: Math.cos(a) * 0.16, vz: Math.sin(a) * 0.16, h: 0.55 + r() * 0.65, l: [0, 1.1, 1.5, 2.0, 2.6, 3.3][g] * (0.6 + 0.4 * r()), k: r() * 6, broken: true }); }
       n = [0, 1, 3, 6, 9, 14][g]; for (i = 0; i < n; i++) { a = r() * TAU; d = half + (0.5 + r()) * [0, 0.4, 0.7, 1.1, 1.5, 2.3][g]; L.push({ t0: m + [0, 0.5, 0.7, 0.9, 1.2, 1.2][g] * (0.7 + 0.5 * r()), x: x + Math.cos(a) * d, z: Math.sin(a) * d, h: 0.30 + r() * 0.2, v: 0.62, r0: 0.05, l: 1.5, k: i }); }      // where the drops come down
     });
-    if (j.told && j.sprayKey !== 'wait') { up = j.touch + (j.sprayKey.slice(0, 5) === 'again' ? 0 : this.held); for (i = 0; i < 3; i++) L.push({ t0: up + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true }); }
+    if (j.told && j.sprayKey !== 'wait') { up = j.touch + (j.sprayKey.slice(0, 5) === 'again' ? A.CLOSES : this.held); for (i = 0; i < 3; i++) L.push({ t0: up + 2.12 + i * 0.70, x: j.up()[0], z: 0, h: 0.62 * Math.pow(0.84, i), v: 1.0, r0: 0.34, l: 3.6, k: i * 1.7 + 4, main: true }); }
     return L;
   };
   V.sea = function (t) {             // the waves alive at this moment: where each has got to, and how high it still is

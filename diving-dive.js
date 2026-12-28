@@ -6,9 +6,9 @@
   'use strict';
   var G = 9.81, D = Math.PI / 180, TAU = Math.PI * 2, B = 2.05, TOP = 13;      // B: a body height, as in Aerials, a little larger than life so it reads on a phone
   /* The tap. Out of the spin the hands let go and the arms swing round towards the water. When they point straight down at it, that is the moment (aim): the tap
-     sends the legs up into line behind them. Every dive comes to it alike: the arms are out for the last SWING seconds and sweep at WMEET, and the water is
+     is what closes that line, and the water says how well: see one dive, below. Every dive comes to it alike: the arms are out for the last SWING seconds and sweep at WMEET, and the water is
      LINE seconds further on. So it is the same thing to see, and as hard, whether there were three somersaults before it or none. */
-  var LATE = 0.34, SOON = 0.66, QUIET = 0.1, LINE = 0.62, SWING = 0.28, WMEET = 190 * D, OVER = 76 * D, FLAT = 0.10;      // with no line: how far past upright they are at the first touch, and how soon after it they lie on the water
+  var LATE = 0.34, SOON = 0.66, LINE = 0.62, SWING = 0.28, WMEET = 190 * D, SHORT = 15 * D, STILL = 80 * D, CLOSES = 0.27, SLAP = 0.45;      // at the touch they are still SHORT of their line and turning at STILL a second. CLOSES: how long the water keeps its answer in a replay. SLAP: how long after it a flop lies on the water
   /* How high they go says how many they had right, and nothing else does: LEAST metres above the take-off for none, and STEP more for each, up to ten. One gravity for
      all. The clock is what floats, by one rule for everybody: it slows with the climb itself, from NEAR metres a second upwards, to a share SLOW of true speed at the
      top. So the last metres of any climb look the same, second for second, whoever it is and wherever the top will be: that is the wait to see if they reach the line.
@@ -33,6 +33,7 @@
     tuck: P(136, 142, 1.5, 21, 3, 84, 30, 40, 1), pike: P(141, 0, 0.5, 84, 4, 92, 22, 30, 1), toes: P(118, 0, 0.5, 122, 3, 4, 10, 24, 1),
     wrap: P(-3, 0, 0.3, 118, 4, 118, 4, -3, 1, { e0: 34, k0: 112 }), kick: P(26, 6, 0.6, 142, 30, 10, 6, 4, 1), line: P(-1, 0, 0.3, 179, -11, 0, 4, -3, 1),
     fold: P(126, 0, 0.5, 178, -2, 0, 24, 14, 0.55), hand: P(-1, 0, 0.3, 178, -1, 0, -16, -4, 1), push: P(6, 0, 0.3, 160, 6, 16, 6, 4, 1),
+    nearly: P(9, 15, 1.6, 176, -8, 2, 2, -5, 0.94, { hf0: 13, kf0: 22 }),        // the line, not closed yet
     loose: P(10, 14, 5, 160, 20, 14, -6, -8, 0.6), sprawl: P(22, 34, 13, 128, 48, 22, -20, -12, 0.3, { hf0: 2, kf1: 58, e0: 96 }), flop: P(-8, 20, 26, 128, 62, 14, -44, -20, 0.2, { kf0: 34 }), back: P(24, 26, 24, 74, 72, 16, 26, 8, 0.1),
     reach: P(48, 4, 0.5, 118, 2, 3, 4, 8, 1), over: P(34, 10, 0.6, 205, 3, 3, -30, -26, 1), dip: P(-3, 0, 0.5, 122, 2, 3, -4, -4, 1), arch: P(-6, 2, 0.5, 205, 3, 3, -30, -26, 1),
     tread: P(30, 40, 10, 66, 58, 22, -4, 0, 0.6), wave: P(30, 40, 10, 66, 58, 22, -8, 0, 0.6, { e1: 168, a1: 20, k1: 16 }), joy: P(26, 36, 10, 160, 26, 14, -12, -4, 0.6)
@@ -86,12 +87,11 @@
   var GRADES = [{ id: 'perfect', say: 'Perfect entry', in: 0.085 }, { id: 'clean', say: 'Clean entry', in: 0.16 }, { id: 'good', say: 'Good entry', in: 0.26 }, { id: 'deep', say: 'A little splash', in: 0.38 }, { id: 'hand', say: 'A big splash', in: 0.56 }, { id: 'fall', say: 'A glorious flop', in: 1e9 }];
   function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = even(err), i = 0; while (a > GRADES[i].in) i++; return i; }
   function even(err) { return err > 0.085 ? 0.085 + (err - 0.085) * 0.475 / (LATE - 0.085) : Math.abs(err); }         // late has less room than early, so it counts for more
-  function off(err) { return 68 * D * Math.max(0, even(err) - 0.055); }                 // how far from upright the body goes in
 
   function Dive(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), i, t, arm = k.from === 'hands';
     if (plan.right !== undefined && !arm) { t = Math.sqrt(2 * G * rise(plan.right)); k.vx *= lasts(k.vy) / lasts(t); k.vy = t; }        // higher, and down into the water at the same place
-    this.quiet = this.shut = false; this.heard = 0; this.plan = plan; this.code = typeof plan.trick === 'string' ? plan.trick : ''; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.arm = arm; this.psi0 = k.from === 'tower' ? Math.PI : 0;
+    this.quiet = this.shut = false; this.plan = plan; this.code = typeof plan.trick === 'string' ? plan.trick : ''; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.arm = arm; this.psi0 = k.from === 'tower' ? Math.PI : 0;
     // the start: a breath, the arms, and a push that ends at exactly the speed the flight begins with
     var A = joints(POSE.crouch), Z = joints(POSE.spring); this.h1 = Math.hypot(Z.com[0] - Z.toe[0], Z.com[1] - Z.toe[1]) * B;
     if (arm) { this.tip = 0.34; this.hs = Math.hypot(joints(POSE.hand).com[0] - joints(POSE.hand).hand[0], joints(POSE.hand).com[1] - joints(POSE.hand).hand[1]) * B; this.runs = 3.7; this.v0 = [1.30, 0.25]; }
@@ -140,11 +140,8 @@
     else { var h = this.h1 - this.trick.vy * (r - t) + this.trick.vy / this.tp * (r - t) * (r - t) / 2, lo = 0, hi = 1, m, N; for (var i = 0; i < 14; i++) { m = (lo + hi) / 2; N = joints(mix(POSE.crouch, POSE.spring, m)); if (Math.hypot(N.com[0] - N.toe[0], N.com[1] - N.toe[1]) * B < h) lo = m; else hi = m; } pose = mix(POSE.crouch, POSE.spring, m); }
     o = this.stood(pose, out); o.phase = 'run'; return o;
   };
-  // the turning if nobody taps: up to the moment as planned, and on at the same speed; and when it is too late to open, over onto their back or their front
-  J.turnAt = function (t) {
-    var k = this.trick, e = this.steady, i, j; if (t >= e) { var gone = this.airAim + LATE, T = this.air - gone, u = clamp((t - gone) / T, 0, 1); return this.phi0 + k.way * (this.turned[this.n] + WMEET * (t - e) + (OVER + this.rest_ - WMEET * LINE) * u * u); }
-    i = clamp(t / e, 0, 1) * this.n; j = Math.min(this.n - 1, Math.floor(i)); return this.phi0 + k.way * lerp(this.turned[j], this.turned[j + 1], i - j);
-  };
+  // the turning, up to the moment when the arms point at the water
+  J.turnAt = function (t) { var i = clamp(t / this.steady, 0, 1) * this.n, j = Math.min(this.n - 1, Math.floor(i)); return this.phi0 + this.trick.way * (t >= this.steady ? this.turned[this.n] + WMEET * (t - this.steady) : lerp(this.turned[j], this.turned[j + 1], i - j)); };
   function ramp(t) { var e = 0.22, k = 1 / (1 - e); t = clamp(t, 0, 1); return t < e ? k * t * t / (2 * e) : t > 1 - e ? 1 - k * (1 - t) * (1 - t) / (2 * e) : k * (t - e / 2); }
 
   // where everything is, `shown` seconds into the show
@@ -152,50 +149,40 @@
     var t = shown - this.wait, o, k = this.trick, g = this.grade();
     if (t < 0) { o = this.arm ? this.stood(POSE.fold, 0, 'hand') : this.stood(mix(POSE.stand, POSE.breath, 0.35 + 0.35 * Math.sin(shown * 1.7) + 0.3 * smooth((t + 0.5) / 0.5)), 0); o.phase = 'wait'; o.t = t; return o; }
     if (t < this.runs) { o = this.start(t); o.t = t; return o; }
-    t = this.time(shown) - this.lift; if (t < this.air) o = this.fly(t); else o = this.after(t - this.air); o.t = t; if (!o.grade) o.grade = g; return o;
+    t = this.time(shown) - this.lift; if (t < this.air) o = this.fly(t); else o = this.after(t - this.air); o.t = t; if (o.grade === undefined) o.grade = g; return o;
   };
   J.hang = function (c, phi, psi, tilt, pose) { var N = joints(pose), o = { x: 0, y: 0, phi: phi, psi: psi, tilt: tilt || 0, pose: pose, J: N }, q = this.world(o, N.com); o.x = c[0] - q[0]; o.y = c[1] - q[1]; o.com = [c[0], c[1]]; return o; };
-  // the same dive with and without the news of the tap. quiet: it is somebody else's, and no word has come; they open cleanly and plainly, which nearly any entry can still
-  // turn into. heard: when word did come, in seconds after the hands met the water (0: in time, as it nearly always is). shut: do not show yet how it went
-  J.body = function (t) {
-    var self = this, of = function (e) { return t < self.air ? self.fall(t, e) : self.wash(t - self.air, e); }, e = this.told ? this.err : null, h = this.heard, u, a, b, i;
-    if (this.shut || !this.told && this.quiet) return of(QUIET); if (!this.told || !h) return of(e); u = smooth((t - this.air - h) / 0.35); if (u >= 1) return of(e); a = of(QUIET); if (u <= 0) return a;
-    b = of(e); a.c = a.c.map(function (v, i) { return lerp(v, b.c[i], u); }); a.phi = lerp(a.phi, b.phi, u); a.pose = mix(a.pose, b.pose, u); a.floats = b.floats && u > 0.5; return a;
-  };
-  // in the air. err: the tap; null: none
-  J.fall = function (t, err) {
-    var k = this.trick, pose = keys(this.track, t), phi = this.turnAt(t), psi = this.psi0, tilt = 0, S = this.spin, ta = err === null ? 1e9 : this.airAim + err;
+  /* ---------- one dive ----------
+     What everybody watches is what is shown again, to the last joint. Word of a tap needs a moment to go round, so the flight cannot know how it will end: it is the same for all six entries, and it looks it.
+     The legs come up behind the arms, and at the touch the line is not closed yet: still SHORT of it, knees soft, and still turning. From there any of the six can follow, and none is promised.
+     So they go in, the water closes, and after a wait it answers: with a ring, with a splash, or, for whoever never closed the line, by giving them back. Live the wait lasts until the word is there; shown again, CLOSES. */
+  J.flight = function (t) {
+    var k = this.trick, pose = keys(this.track, t), phi = this.turnAt(t), psi = this.psi0, tilt = 0, S = this.spin, ta = this.airAim, T = this.air - ta;
     if (S) { psi += ramp((t - S[0]) / (S[1] - S[0])) * k.twist * Math.PI; tilt = 9 * D * smooth((t - S[0]) / 0.2) * smooth((S[1] - t) / 0.2); }
-    if (t > ta) { // opening: a long body turns slowly, so what is left of the turn runs out by itself, from the speed it had. The arms stay on the water while the legs come up behind them
-      var g = grade(err), from = this.turnAt(ta), to = this.phiT + k.way * (err < 0 ? -1 : 1) * (g === 5 ? 86 * D : off(err)), left = (to - from) * k.way, w = (this.turnAt(ta + 1e-3) - this.turnAt(ta - 1e-3)) / 2e-3 * k.way, T = this.air - ta, u = (t - ta) / T, s = w * T / left, f = s > 1 ? Math.pow(1 - u, s) : 1 - u * s - (1 - s) * u * u;
-      phi = to - k.way * left * f; var q = smooth((t - ta) / 0.24), was = pose, arm; pose = keys(this.track, Math.min(t, ta + 0.1)); arm = Math.abs(err) < 0.2 ? Math.max(1 - f, smooth((t - ta) / T)) : q; pose = mix(pose, this.shape(g, err), q); if (arm !== q) { var A = keys(this.track, ta), Z = this.shape(g, err); ['e', 'a', 'k'].forEach(function (n) { [0, 1].forEach(function (i) { pose[n + i] = lerp(A[n + i], Z[n + i], arm); }); }); }
+    if (t > ta) {        // a long body turns slowly: from the speed it had to the one it still has at the touch. The arms stay on the water while the legs come up
+      var u = clamp((t - ta) / T, 0, 1), from = this.turnAt(ta), to = this.phiT - k.way * SHORT, q = smooth(u / 0.62), was = pose; phi = ease(from, to, k.way * WMEET * T, k.way * STILL * T, u); pose = mix(was, POSE.nearly, q); ['e', 'a', 'k'].forEach(function (n) { [0, 1].forEach(function (i) { pose[n + i] = lerp(was[n + i], POSE.nearly[n + i], smooth(u)); }); });
     }
-    else if (t > this.airAim + LATE) pose = mix(pose, this.shape(5, 1), smooth((t - this.airAim - LATE) / (this.air - this.airAim - LATE)));      // too late now: arms and legs go looking for something to hold
     return { c: this.com(t), phi: phi, psi: psi, tilt: tilt, pose: pose };
   };
-  J.fly = function (t) { var q = this.body(t), o = this.hang(q.c, q.phi, q.psi, q.tilt, q.pose); o.phase = 'air'; o.p = t / this.air; o.v = Math.hypot(this.v0[0], this.v0[1] - G * t); return o; };
-  J.shape = function (g, err) { return g === 5 ? this.belly() > 0 === (err < 0) ? POSE.flop : POSE.back : g < 2 ? POSE.line : g === 2 ? mix(POSE.line, POSE.loose, 0.45) : g === 3 ? POSE.loose : POSE.sprawl; };
-  // going in. t: since the hands arrived
-  J.wash = function (t, e) {
-    var g = grade(e), k = this.trick, late = e === null || e > 0, psi = this.psi0 + (k.twist || 0) * Math.PI, vx = this.v0[0];
-    if (g < 5) return { c: [this.x1 + vx * 0.3 * (1 - Math.exp(-t * 3)), this.reach - this.vDown / 2.6 * (1 - Math.exp(-2.6 * t)), 0], phi: this.phiT + k.way * (late ? 1 : -1) * off(e) * (1 + 0.35 * smooth(t / 0.2)), psi: psi, tilt: 0, pose: this.shape(g, e) };
-    var T0 = FLAT, y = Math.max(0.02, this.reach - this.vDown * t), dn = smooth((t - 1.15) / 0.75), up = smooth((t - 2.0) / 0.6), at = this.turnAt(this.air);
-    var phi = late ? lerp(at, this.phiT + k.way * 92 * D, clamp(t / FLAT, 0, 1)) : this.phiT - k.way * lerp(86, 91, clamp(t / FLAT, 0, 1)) * D, bob = t > T0 ? Math.exp(-(t - T0) * 1.8) * Math.sin((t - T0) * 7) * -0.16 : 0;
-    if (t > 0.3) y = lerp(y, 0.0, smooth((t - 0.3) / 0.2)); var star = this.shape(5, late ? 1 : -1);
-    return t < 1.2 ? { c: [this.x1 + vx * Math.min(t, 0.3), y + bob, 0], phi: phi, psi: psi, tilt: 0, pose: star, floats: t > T0 } : { c: [this.x1 + 0.35, y + bob - 1.25 * dn * (1 - up), 0], phi: phi, psi: psi, tilt: 0, pose: star, floats: up === 0 && dn < 0.4 };
+  function ease(a, b, va, vb, u) { var w = 1 - u; return a * w * w * (1 + 2 * u) + b * u * u * (3 - 2 * u) + va * u * w * w - vb * u * u * w; }        // from a to b, setting out at va and arriving at vb
+  J.fly = function (t) { var q = this.flight(t), o = this.hang(q.c, q.phi, q.psi, q.tilt, q.pose); o.phase = 'air'; o.p = t / this.air; o.v = Math.hypot(this.v0[0], this.v0[1] - G * t); return o; };
+  // Going in, the same for all: t seconds since the hands arrived. The turn runs on under water, and nobody sees where it ends
+  J.under = function (t) { var k = this.trick; return { c: [this.x1 + this.v0[0] * 0.3 * (1 - Math.exp(-t * 3)), this.reach - this.vDown / 2.6 * (1 - Math.exp(-2.6 * t))], phi: this.phiT + k.way * (STILL * 0.45 * (1 - Math.exp(-t / 0.45)) - SHORT), psi: this.psi0 + (k.twist || 0) * Math.PI, tilt: 0, pose: POSE.nearly }; };
+  // Given back. Nobody closed the line, so the turn has carried them on (or, tapped far too soon, let them drop back the way they came), and the water, which has no use for that, hands them up again: out of it, legs and all, and down flat.
+  // out: seconds since the water answered; held: how long it had waited
+  J.flop = function (out, held) {
+    var a = this.under(held), k = this.trick, over = this.flat() === 'over', end = this.phiT + k.way * (over ? 92 : -91) * D, UP = 0.24, u = clamp(out / UP, 0, 1), v = clamp((out - UP) / (SLAP - UP), 0, 1), w = clamp(out / SLAP, 0, 1), t = out - SLAP, dn = smooth((out - 1.35) / 0.60), star = this.belly() > 0 === !over ? POSE.flop : POSE.back;
+    var y = u < 1 ? lerp(a.c[1], 0.50, 1 - (1 - u) * (1 - u)) : t < 0 ? 0.50 * (1 - v * v) : Math.exp(-t * 1.8) * Math.sin(t * 7) * -0.16, kick = Math.sin(clamp(out / (SLAP + 0.1), 0, 1) * Math.PI), pose = mix(POSE.nearly, star, smooth(w / 0.8)); pose.hf0 += 26 * kick; pose.kf1 += 34 * kick; pose.e0 += 24 * kick;
+    return { c: [lerp(a.c[0], this.x1 + 0.35, smooth(w)), y - 1.25 * dn], phi: lerp(a.phi, end, 1 - Math.pow(1 - w, 1.6)), psi: a.psi, tilt: 0, pose: pose, floats: t > 0 && dn < 0.4 };
   };
-  // The live entry: they go in as everybody saw, and stay under until the water has answered. A flop, and only a flop, the water throws back up at once, flat as a plate
-  J.live = function (gone, out) {
-    var self = this, h = this.heard, g = this.told || !this.quiet ? this.grade() : 1, t = out < 0 ? -1 : g === 5 && h > 0.1 ? out - h : out, o, f = FLAT + 0.02;
-    function under() { var was = self.shut, o; self.shut = true; o = self.at(self.touch + Math.min(gone, 1.9)); self.shut = was; o.cap = null; return o; }        // the cap stays out of it until then: it would tell
-    if (t < 0 || g < 5 && out < 2.05) return under(); this.heard = 0; o = this.at(this.touch + (g < 5 ? out : lerp(t + f, out, smooth((t - 1.2) / 0.6)))); this.heard = h;
-    if (g === 5 && t < 0.2) { t = 0.95 * (1 - smooth(t / 0.18)); o.y -= t; o.com = [o.com[0], o.com[1] - t]; o.cap = null; } return o;
+  // After the touch, live and shown again alike. held: how long the water waits. shut: it is still waiting
+  J.after = function (t, held) {
+    var g = this.grade(), out = t - (held === undefined ? CLOSES : held), flop = g === 5, q, o; if (this.shut || out < 0) { out = -1; flop = false; }
+    if (out > (flop ? 2.0 : 2.05)) o = this.float(out, g); else { q = flop ? this.flop(out, t - out) : this.under(Math.min(t, 1.9)); o = this.hang(q.c, q.phi, q.psi, q.tilt, q.pose); o.phase = 'out'; o.floats = flop && q.floats; if (out >= 0) o.grade = g; }
+    if (flop) { t = out - SLAP; o.lost = t > 0; if (o.lost) o.cap = [this.x1 + 0.75 + 0.55 * (1 - Math.exp(-t * 1.6)), Math.max(0, 1.25 * Math.sin(clamp(t / 0.62, 0, 1) * Math.PI)), -0.9 * (1 - Math.exp(-t * 2)), TAU * smooth(t / 0.72)]; } return o;
   };
-  J.after = function (t) {
-    var g = this.grade(), flop = g === 5 && !(this.quiet && !this.told), q, o, T0 = FLAT; if (this.quiet && !this.told) g = grade(QUIET);
-    if (t > (flop ? 2.0 : 2.05)) o = this.float(t, g); else { q = this.body(this.air + t); o = this.hang(q.c, q.phi, q.psi, q.tilt, q.pose); o.phase = 'out'; o.floats = flop && !!q.floats; o.grade = g; }
-    if (flop) { o.lost = t > T0; if (o.lost) o.cap = [this.x1 + 0.75 + 0.55 * (1 - Math.exp(-(t - T0) * 1.6)), Math.max(0, 1.25 * Math.sin(clamp((t - T0) / 0.62, 0, 1) * Math.PI)), -0.9 * (1 - Math.exp(-(t - T0) * 2)), TAU * smooth((t - T0) / 0.72)]; } return o;
-  };
+  // gone: seconds since the touch. out: since the word was here, or less than 0
+  J.live = function (gone, out) { var o = this.after(gone, out < 0 ? 1e9 : gone - out); o.t = this.air + gone; return o; };
   J.float = function (t, g) {                        // back up into the morning: head and shoulders, and a wave
     var u = t - (g === 5 ? 2.0 : 2.05), r = smooth(u / 0.55), hi = smooth((u - 0.45) / 0.5), pose = mix(POSE.tread, g < 2 ? POSE.joy : POSE.wave, hi), w = Math.sin(u * 5.2) * 13 * hi * (1 - 0.6 * smooth((u - 2.4) / 1)); pose.a1 += w; if (g < 2) pose.a0 -= w; pose.hf0 += Math.sin(u * 4) * 12; pose.hf1 -= Math.sin(u * 4) * 12;
     var o = this.hang([this.up()[0], lerp(-1.75, -0.40, r) + 0.045 * Math.sin(u * 2.1) * r], 0, (g === 5 ? 62 : 48) * D, 0, pose); o.phase = 'out'; o.up = true; o.grade = g; o.lost = g === 5; return o;
@@ -204,19 +191,17 @@
 
   /* ---------- the water: what goes up, and when ----------
      First a small crown where the hands go in. Then, as the hole closes behind them, the water's answer, and that is what the grades are told by. Live, the crown is the same for all six, and the answer waits until
-     word of the tap has gone round: held, seconds after the touch. Seen again, the two follow one another as they do in a pool, and a flop has no crown at all, only the slap.
+     word of the tap has gone round: held, seconds after the touch. Seen again it is the same water, and the two follow one another as they do in a pool. Whoever is given back breaks through it first, and then lies down on it.
      Each: t0 when (seconds of the show, the wait included), x, z where; H how high the sheet goes, r how wide it starts, go how fast it widens, lean how far it leans out, n points along its edge;
      jet, w: the tongue in the middle, how high and how thick; d: drops; k: its own chance; g: which grade it belongs to. */
   var ANSWER = [{ H: 0, r: 0.10, go: 0.2, lean: 0.2, n: 7, jet: 0.34, w: 0.07, d: 2 }, { H: 0.28, r: 0.16, go: 0.35, lean: 0.35, n: 7, jet: 0.62, w: 0.10, d: 6 }, { H: 0.62, r: 0.24, go: 0.5, lean: 0.40, n: 9, jet: 1.05, w: 0.14, d: 14 },
-    { H: 1.05, r: 0.36, go: 0.7, lean: 0.42, n: 11, jet: 1.65, w: 0.20, d: 30 }, { H: 1.55, r: 0.55, go: 0.95, lean: 0.46, n: 13, jet: 2.2, w: 0.28, d: 54 }, { H: 1.30, r: 1.05, go: 1.7, lean: 0.95, n: 15, jet: 0, w: 0, d: 90, flat: true }], CLOSES = 0.27;
+    { H: 1.05, r: 0.36, go: 0.7, lean: 0.42, n: 11, jet: 1.65, w: 0.20, d: 30 }, { H: 1.55, r: 0.55, go: 0.95, lean: 0.46, n: 13, jet: 2.2, w: 0.28, d: 54 }, { H: 1.30, r: 1.05, go: 1.7, lean: 0.95, n: 15, jet: 0, w: 0, d: 90, flat: true }];
   J.splashes = function (held) {        // held: undefined for a jump seen again; less than 0 while everybody waits
-    var g = this.told || !this.quiet ? this.grade() : 1, key = held === undefined ? 'again' + g : held < 0 ? 'wait' : [held, g, this.heard].join(), L, T = this.touch, x = this.x1 + 0.04, seed = this.seed * 131;
+    var g = this.grade(), key = held < 0 ? 'wait' : [held === undefined ? 'again' : held, g].join(), L, T = this.touch, x = this.x1 + 0.04, seed = this.seed * 131;
     if (this.sprayKey === key) return this.spray; this.sprayKey = key; L = this.spray = [];
     function add(t0, g, more) { var a = Object.assign({ t0: t0, x: x, z: 0, k: seed + L.length * 700, g: g }, ANSWER[g], more); a.crown = a.H > 0.05; L.push(a); }
-    function flop(t) { add(t, 5, { x: x + 0.25 }); add(t + 0.05, 5, { x: x + 0.25, H: 0.55, r: 1.5, go: 2.6, lean: 1.5, n: 17, d: 20 }); }
-    var small = { H: 0.62, r: 0.17, go: 0.62, lean: 0.55, n: 8, jet: 0, w: 0, d: 9, first: true };
-    if (held === undefined) { if (g < 5) { small.H *= [0.72, 0.86, 1, 1.3, 1.6][g]; small.r *= [0.9, 1, 1.1, 1.4, 1.8][g]; add(T, g, small); add(T + CLOSES, g); } else flop(T + FLAT); return L; }
-    add(T, 1, small); if (held < 0) return L; var late = this.heard > 0.1 ? this.heard : 0; if (late) add(T + held, 1); if (late && g < 2) return L; if (g === 5) flop(T + held + late); else add(T + held + late, g); return L;
+    add(T, 1, { H: 0.62, r: 0.17, go: 0.62, lean: 0.55, n: 8, jet: 0, w: 0, d: 9, first: true }); if (held < 0) return L; T += held === undefined ? CLOSES : held; if (g < 5) { add(T, g); return L; }
+    add(T + 0.11, 5, { x: x + 0.10, H: 0.62, r: 0.50, go: 0.8, lean: 0.6, n: 11, d: 16 }); T += SLAP; add(T, 5, { x: x + 0.25 }); add(T + 0.05, 5, { x: x + 0.25, H: 0.55, r: 1.5, go: 2.6, lean: 1.5, n: 17, d: 20 }); return L;
   };
   function ringAt(q, u) { return (q.r0 || 0) + q.c * u * (1 - 0.018 * u); }
   function fade(q, u) { return u < 0 || u > q.l ? 0 : smooth(u / 0.18) * Math.pow(1 - u / q.l, 1.25); }
@@ -238,6 +223,6 @@
   }
   // the pauses of the programme that are the pool's own: a diver is under for two seconds and more, and nobody should miss them coming up
   function pace(P) { P.live = 2.3; P.after += 0.5; return P; }
-  root.DiveJump = { TELL: 0.50, TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, QUIET: QUIET, LINE: LINE, FLAT: FLAT, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
+  root.DiveJump = { TELL: 0.50, TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, pace: pace, SOON: SOON, LINE: LINE, CLOSES: CLOSES, SLAP: SLAP, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.DiveJump;

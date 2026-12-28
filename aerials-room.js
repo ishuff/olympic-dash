@@ -61,8 +61,8 @@
     if (w.phase === 'table') { if (this.shown !== r) { this.shown = r; this.post({ r: r }).catch(function () { /* the held call will tell */ }); } if (!ev.next[r]) this.hold({ r: r, w: ['next'] }, t + HOLD); return; }        // until somebody starts the next round
     if (w.phase !== 'gather' && w.phase !== 'jump') return;
     for (k = 0; k < w.show.slots.length; k++) {
-      var q = w.show.slots[k], id = q.p.id, T = ev.go[r] + q.from * 1000, snow = T + q.aim * 1000, seen = T + q.shown * 1000, end = T + q.askBy * 1000;
-      if (id !== me && ev.at[r][id] === undefined && t > snow - 1500 && t < seen + 1300) { this.hold({ r: r, w: ['tap', id] }, seen + 1500); return; }
+      var q = w.show.slots[k], id = q.p.id, T = ev.go[r] + q.from * 1000, snow = T + q.aim * 1000, judged = T + q.markAt * 1000, end = T + q.askBy * 1000;
+      if (id !== me && ev.at[r][id] === undefined && t > snow - 1500 && t < judged - 300) { this.hold({ r: r, w: ['tap', id] }, judged); return; }        // no replay can be asked for before the judges are there, so until then the only news is the landing
       if (ev.again[r][id] === undefined && t > snow - 600 && t < end - 300) { this.hold({ r: r, w: ['ask', id] }, end); return; }
     }
   };

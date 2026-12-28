@@ -11,7 +11,7 @@
   function rng(seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
   /* ---------- the hill: two paths, up to the lip and from the table down to the finish ---------- */
-  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, QUIET = 0.1, LIP = 72 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 51, GATE = 4.2;
+  var SHOW = 1.6, EASE = [0, 0.3, 0.75, 1.3], LATE = 0.34, SOON = 0.8, LIP = 72 * D, KR = 7, TABLE = -KR * (1 - Math.cos(LIP)), FALL = 37 * D, STOPX = 51, GATE = 4.2;
   /* How high: by the right answers and nothing else. LOW metres over the lip for none, and STEP more for each: eleven even steps, so that two jumps can be compared by eye.
      How it moves: one throw under one gravity, and a clock that gathers and gives. The clock goes by how far there is still to climb, by the same rule for everybody, so that the pace tells
      nothing early: the run is the same for all, so is the start of the climb (CLIMB, metres a second as shown), and only over the last metres (NEARLY) does it slow, more and more, until at the
@@ -126,14 +126,14 @@
   function tiltAt(k, p) { var a = 0; (k.turns || []).forEach(function (q) { var len = (q[1] - q[0]) * Math.max(1, k.flips), lean = Math.asin(Math.min(0.62, q[2] / len / 5.7)) * (k.flips ? 1 : 0.4), u = (p - q[0]) / (q[1] - q[0]); a += lean * smooth(u / 0.20) * (1 - smooth((u - 0.80) / 0.22)); }); return a; }
 
   /* ---------- the landing ----------
-     err: the tap, in seconds early (minus) or late (plus). Early sinks too soon and sits back; late lands stiff and is thrown forward. */
+     err: the tap, in seconds early (minus) or late (plus). Early sits back; late lands stiff and is thrown forward. The flight is the same for all, live and shown again: what differs begins on the snow. */
   var GRADES = [{ id: 'perfect', say: 'Perfect landing', in: 0.085 }, { id: 'clean', say: 'Clean landing', in: 0.16 }, { id: 'good', say: 'Good landing', in: 0.26 }, { id: 'deep', say: 'Held on to it', in: 0.38 }, { id: 'hand', say: 'Hand down', in: 0.56 }, { id: 'fall', say: 'Down in the powder', in: 1e9 }];
   // there is less time after the snow than before it, so a late tap is judged on a shorter rule; dead on is the same width either way
   function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = err > 0.085 ? 0.085 + (err - 0.085) * 0.475 / (LATE - 0.085) : Math.abs(err), i = 0; while (a > GRADES[i].in) i++; return i; }
 
   function Jump(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), right = this.right = plan.right === undefined ? usual(plan.trick) : plan.right, v = Math.sqrt(2 * G * (LOW + STEP * right)) / Math.sin(LIP), i, n, h = 1 / 240, s, w, t;
-    k.track = null; this.plan = plan; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.quiet = false; this.heard = 0; this.shut = false; this.h = h; this.vLip = v;
+    k.track = null; this.plan = plan; this.wait = plan.wait === undefined ? 1.3 : plan.wait; this.seed = plan.seed || 1; this.err = null; this.told = false; this.quiet = false; this.shut = false; this.h = h; this.vLip = v;
     // the run: gathering pace all the way down, and up the ramp to the speed the climb begins with
     var S0 = GATE, S1 = SLOPE, S2 = hill.foot, leave = v * rate(LOW + STEP * right), full = Math.sqrt(START * START + 2 * GATHER * (S2 - S0));
     this.brakes = false; this.run = [{ t: 0, s: S0, v: 0 }]; s = S0; t = 0;
@@ -186,18 +186,17 @@
     } else if (t < this.runs + this.air) {
       t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time
       p = (lo + (w - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
-      var pose = poseAt(k, p), soon = this.told && !this.shut && this.err < 0 ? smooth((shown - this.touch - this.err) / 0.3) * clamp(-this.err * 2.2, 0, 0.8) : 0; if (soon) pose = mix(pose, POSE.sink, soon);
-      var c = this.com(t), N = joints(pose); o = { phi: lerp(this.phi0, this.phiT, p), psi: twistAt(k, p), tilt: tiltAt(k, p), pose: pose, J: N, phase: 'air', p: p, com: c, v: Math.hypot(this.v0[0], this.v0[1] - G * t) };
+      var pose = poseAt(k, p), c = this.com(t), N = joints(pose); o = { phi: lerp(this.phi0, this.phiT, p), psi: twistAt(k, p), tilt: tiltAt(k, p), pose: pose, J: N, phase: 'air', p: p, com: c, v: Math.hypot(this.v0[0], this.v0[1] - G * t) };
       var q = turn(o.phi, N.com); o.x = c[0] - q[0] * B; o.y = c[1] - q[1] * B;
     } else o = this.after(t - this.runs - this.air);
     o.t = t; return o;
   };
-  // shut: it is being shown live and the landing is still to come, so nothing about it may be seen yet, not even an early tap in the knees.
-  // quiet: no word of the landing had come when they rode out of the snow. They stand it up plainly, down and up and nothing more, which any landing but a fall can still turn into.
-  // heard: how far into the landing word did come (0: in time, as it nearly always is).
-  J.after = function (t) {
-    if (!this.told && this.quiet) return this.ride(t, QUIET, 1); if (this.told && this.heard > 0.1) { if (t < this.heard) return this.ride(t, QUIET, 1); if (t < this.heard + 0.35) return blend(this.ride(t, QUIET, 1), this.truth(t), smooth((t - this.heard) / 0.35)); }
-    return this.truth(t);
+  // shut: it is being shown live and the landing is still to come, so nothing about it may be seen yet.
+  J.after = function (t) { return this.meet(this.truth(t), t); };
+  // The flight is worked out for the steep of the hill. Whoever lands above it, on the knoll, meets a flatter slope: they give way to it in a sixth of a second, live and shown again
+  J.meet = function (o, t) {
+    if (t >= 0.16) return o; var f = this.gap, k = 1 - smooth(t / 0.16), c, q, g; if (!f) { c = this.com(this.air); q = turn(this.phiT, joints(POSE.meet).com); g = stood(DOWN, this.hit.s, POSE.meet, 0); f = this.phiT - g.phi; f = this.gap = [c[0] - q[0] * B - g.x, c[1] - q[1] * B - g.y, f - TAU * Math.round(f / TAU)]; }
+    o.x += f[0] * k; o.y += f[1] * k; o.phi += f[2] * k; return o;
   };
   /* ---------- the landing as it is shown live ----------
      The skis meet the snow on every phone at once, but word of the tap needs a moment to go round. Until it has, everybody sees the same thing, and it is a real one: they land low, deep in the
@@ -210,13 +209,12 @@
   };
   J.way = function (gone, out, held) {                // where along the hill, and how fast
     if (out < 0) { var d = this.drift(gone); return { s: this.hit.s + d.s, v: d.v }; }
-    var t = begun(out), r = row(this.out, t), u = this.told && this.grade() < 5 ? 0 : this.quiet && !this.told ? 0 : this.lostIt(out), s = (u ? this.slid(t, u) : r.s) + this.lead(out, held), e = 0.02; return { s: s, v: r.v * (u ? lerp(1, 0.8, smooth((u - OVER) / 1.7)) : 1) + (this.lead(out + e, held) - this.lead(out, held)) / e };
+    var t = begun(out), r = row(this.out, t), u = this.grade() < 5 ? 0 : Math.max(0, out), s = (u ? this.slid(t, u) : r.s) + this.lead(out, held), e = 0.02; return { s: s, v: r.v * (u ? lerp(1, 0.8, smooth((u - OVER) / 1.7)) : 1) + (this.lead(out + e, held) - this.lead(out, held)) / e };
   };
-  J.lostIt = function (out) { return Math.max(0, out - (this.heard > 0.1 ? this.heard : 0)); };        // seconds since it began to go wrong
   J.crouch = function (g) { var w = Math.sin(g * 5.1 + 0.4) * smooth(g / 0.5), q = 1 - 0.16 * smooth((g - 0.2) / 0.35) * (0.6 + 0.4 * Math.cos(g * 4.3)), p = mix(POSE.meet, POSE.low, Math.sin(clamp(g / 0.20, 0, 1) * Math.PI / 2) * q); p.a0 += 9 * w; p.a1 -= 9 * w; p.e0 += 10 * w; p.e1 += 14 * w; p.hd += 4 * w; return p; };
   J.live = function (gone, out, held) {
-    var way = this.way(gone, out, held), o = stood(DOWN, way.s, this.crouch(gone), 4.5 * D * Math.sin(gone * 3.7) * smooth(gone / 0.6)), q, k, t, g, u, d, c, S; o.phase = 'out'; o.v = way.v; o.s = way.s; if (out < 0) return o;
-    t = begun(out); g = this.grade(); k = smooth(out / (g > 2 && !(this.quiet && !this.told) ? 0.14 : 0.30)); u = this.lostIt(out); S = this.crouch(gone); if (this.quiet && !this.told) q = this.ride(t, QUIET, 1); else { q = g === 5 ? this.fall(t, u, this.told && this.err !== null && this.err < 0, S) : g > 2 ? this.stumble(t, u, this.err, g, S) : this.truth(t); if (this.heard > 0.1) { q = blend(this.ride(t, QUIET, 1), q, smooth((out - this.heard) / 0.30)); } }
+    var way = this.way(gone, out, held), o = stood(DOWN, way.s, this.crouch(gone), 4.5 * D * Math.sin(gone * 3.7) * smooth(gone / 0.6)), q, k, t, g, u, d, c, S; o.phase = 'out'; o.v = way.v; o.s = way.s; if (out < 0) return this.meet(o, gone);
+    t = begun(out); g = this.grade(); k = smooth(out / (g > 2 ? 0.14 : 0.30)); u = out; S = this.crouch(gone); q = g === 5 ? this.fall(t, u, this.told && this.err !== null && this.err < 0, S) : g > 2 ? this.stumble(t, u, this.err, g, S) : this.truth(t);
     S = q.s === undefined ? row(this.out, t).s : q.s; g = at(DOWN, 's', way.s); d = q.ground; c = turn(g.a - d.a, [q.x - d.x, q.y - d.y]); q.x = g.x + c[0]; q.y = g.y + c[1]; q.phi += g.a - d.a; q.ground = g; if (q.ski) { q.ski = this.stray(t, u, this.lead(out, held)); q.left = this.left(this.way(held + out - u + OFF, out - u + OFF, held).s, u, this.told && this.err !== null && this.err < 0); }
     if (k < 1) q = blend(o, q, k); q.v = way.v; q.s = way.s; return q;
   };
@@ -240,8 +238,8 @@
   // Held on to it: sitting back, the arms going round like a mill, one up while the other is down. Hand down: just that. full: how deep; hold: how long down there; up: how long to rise; tip: degrees off balance.
   var RIDE = [{ low: 'stuck', full: 1, hold: 0.16, up: 0.42, tip: 0 }, { low: 'sink', full: 0.78, hold: 0, up: 0.70, tip: 4 }, { low: 'sink', full: 0.62, hold: 0, up: 0.80, tip: 24 }, { low: 'sag', full: 1, hold: 0.60, up: 0.70, tip: 16 }, { low: 'dab', full: 1, hold: 0.62, up: 0.6, tip: 0 }];
   J.ride = function (T, err, g, late) {              // late: they had something to save first, and only then this
-    var t = Math.max(0, T - (late || 0)), back = err < 0, side = back ? -1 : 1, q = RIDE[g], r = row(this.out, T), from = back ? sunk(-err) : 0, plant = null, a, h;
-    var sink = t < 0.20 ? lerp(from, q.full, Math.sin(t / 0.20 * Math.PI / 2)) : q.full * (1 - smooth((t - 0.20 - q.hold) / q.up)), pose = mix(mix(POSE.meet, POSE.rise, smooth(t / 0.7)), mix(POSE.sink, POSE[q.low], smooth(t / 0.16)), clamp(sink, 0, 1)), tip = -side * q.tip * D * smooth(t / 0.18) * (1 - smooth((t - 0.30 - q.hold) / 0.6));
+    var t = Math.max(0, T - (late || 0)), back = err < 0, side = back ? -1 : 1, q = RIDE[g], r = row(this.out, T), plant = null, a, h;
+    var sink = t < 0.20 ? q.full * Math.sin(t / 0.20 * Math.PI / 2) : q.full * (1 - smooth((t - 0.20 - q.hold) / q.up)), pose = mix(mix(POSE.meet, POSE.rise, smooth(t / 0.7)), mix(POSE.sink, POSE[q.low], smooth(t / 0.16)), clamp(sink, 0, 1)), tip = -side * q.tip * D * smooth(t / 0.18) * (1 - smooth((t - 0.30 - q.hold) / 0.6));
     if (g === 0) { a = smooth((t - 0.24) / 0.30) * (1 - smooth((t - this.rest + 0.9) / 0.5)); pose = mix(pose, Object.assign({}, POSE.cheer, { e0: 146, e1: 214, a0: 16, a1: 16, k0: 4, k1: 4, hd: -10 }), a * (1 - 0.3 * clamp(sink, 0, 1))); }          // up tall at once, both arms wide: nobody has to ask
     if (g === 1) { a = smooth((t - 0.26) / 0.34) * (1 - smooth((t - this.rest + 0.9) / 0.5)); pose = mix(pose, Object.assign({}, POSE.cheer, { lean: 3, e0: 58, e1: -52, a0: 20, a1: 20, k0: 4, k1: 4, hd: -6 }), a * (1 - 0.3 * clamp(sink, 0, 1))); }
     if (g === 2) { h = smooth((t - 0.06) / 0.18) * (1 - smooth((t - 0.66) / 0.34)); pose = mix(pose, POSE.lift, h); tip += Math.sin(t * 9) * 7 * D * h; }
@@ -250,17 +248,14 @@
     t = T; var turnIn = smooth((t - this.rest + 0.75) / 0.7), joy = smooth((t - this.rest + 0.25) / 0.45), edge = Math.sin(turnIn * Math.PI) * 14; pose = mix(pose, g > 2 ? POSE.shrug : POSE.cheer, joy);
     if (joy && g < 3) { var b = Math.sin((t - this.rest) * 9) * 7 * joy; pose.e0 += b; pose.e1 -= b; } pose.hf0 += edge; pose.hf1 += edge; pose.kf0 += edge * 1.4; pose.kf1 += edge * 1.4;
     var o = stood(DOWN, r.s, pose, tip * (1 - joy), null, g === 2 ? [1, 1 - h] : [1, 1]); if (g === 2 && h > 0) { a = turn(o.phi, o.J.sole0); o.x = lerp(o.x, o.ground.x - a[0] * B, h); o.y = lerp(o.y, o.ground.y - a[1] * B, h); }       // standing on the far ski
-    o.psi = turnIn * 62 * D; o.phase = 'out'; o.v = r.v; o.grade = g; o.s = r.s; return this.settle(o, t, back);
+    o.psi = turnIn * 62 * D; o.phase = 'out'; o.v = r.v; o.grade = g; o.s = r.s; return o;
   };
-  function sunk(early) { return clamp(early * 2.2, 0, 0.8) * smooth(early / 0.3); }        // how far into the knees an early tap has got by the time the snow arrives
-  // sink too soon and the legs are short when the snow arrives: the last of the drop is made good in a tenth of a second
-  J.settle = function (o, t, back) { if (!back || t > 0.16) return o; var c = this.com(this.air), q = turn(this.phiT, joints(mix(POSE.meet, POSE.sink, sunk(-this.err))).com), k = 1 - smooth(t / 0.16), dx = this.vOut * t; o.x = lerp(o.x, c[0] - q[0] * B + dx * Math.cos(FALL), k); o.y = lerp(o.y, c[1] - q[1] * B - dx * Math.sin(FALL), k); o.phi = lerp(o.phi, -FALL - POSE.meet.lean * D, k); return o; };
   function blend(a, b, k) { if (k >= 1) return b; var o = Object.assign({}, b); o.x = lerp(a.x, b.x, k); o.y = lerp(a.y, b.y, k); o.phi = lerp(a.phi, b.phi, k); o.pose = mix(a.pose, b.pose, k); o.J = joints(o.pose); return o; }
   /* the fall. Forward: the ski bites a second time, and this time they go over it, once round over hand and shoulder in a cloud of powder. Back: the feet run away from under them, they sit down in the snow, go over on
      their back with their legs in the air, and rock up again. Either way they end sitting, sliding, and wave. One ski goes on without them, the other stays standing where they lost it.
      t: since the snow; u: since it began to go wrong; from: how they stood then, live */
   J.fall = function (t, u, back, from) {
-    var s = this.slid(t, u), g = at(DOWN, 's', s), start = back ? mix(POSE.meet, POSE.sink, sunk(-this.err)) : POSE.meet, w = clamp((u - OVER) / (back ? 0.78 : 0.74), 0, 1), K = back ? BACK : FWD, st = this.beat(s, Math.min(u, OVER), back, from || start), r = row(this.out, t), o; st.phase = 'out'; st.v = r.v; st.s = s; st.grade = 5; st.u = u; st.lost = false;
+    var s = this.slid(t, u), g = at(DOWN, 's', s), start = POSE.meet, w = clamp((u - OVER) / (back ? 0.78 : 0.74), 0, 1), K = back ? BACK : FWD, st = this.beat(s, Math.min(u, OVER), back, from || start), r = row(this.out, t), o; st.phase = 'out'; st.v = r.v; st.s = s; st.grade = 5; st.u = u; st.lost = false;
     if (u > OVER) {
       var sat = smooth((u - (back ? 1.10 : 1.12)) / 0.30), up = smooth((t - this.rest * 0.8) / 0.4), T0 = K.gone.lean, rock = 9 * Math.sin((u - 1.30) * 7) * Math.exp(-(u - 1.30) * 2.6) * smooth((u - 1.26) / 0.12), fl = Math.sin((u - OVER) * 15) * 30 * (1 - sat) * smooth((u - OVER) / 0.12), pose, phi, N, low = 9, h, z = smooth((u - OVER) / 0.14);
       if (back) { pose = mix(keys([[OVER, K.gone], [0.84, POSE.back], [1.02, POSE.back], [1.34, POSE.sit]], u), POSE.wave, up); phi = g.a - keyed([[OVER, T0], [0.82, -88], [1.00, -82], [1.34, 10]], u) * D; }
@@ -270,7 +265,7 @@
       h = (-low + (back ? 0 : Math.sin(clamp((u - 0.74) / 0.34, 0, 1) * Math.PI) * 0.09)) * B;
       o = { x: lerp(st.x, g.x - Math.sin(g.a) * h, z), y: lerp(st.y, g.y + Math.cos(g.a) * h, z), phi: phi, psi: sat * 24 * D, tilt: 0, pose: pose, J: N, ground: g, phase: 'out', v: r.v, s: s, grade: 5, u: u, lost: u > OFF, ski: u > OFF ? this.stray(t, u) : null, left: u > OFF ? this.left(this.slid(t - u + OFF, OFF), u, back) : null }; st = o;
     }
-    return this.settle(st, t, back);
+    return st;
   };
   function keyed(L, t) { for (var i = 1; i < L.length; i++) if (t < L[i][0]) return lerp(L[i - 1][1], L[i][1], smooth((t - L[i - 1][0]) / (L[i][0] - L[i - 1][0]))); return L[L.length - 1][1]; }
   J.trail = function (t) { var r = row(this.out, t), g = this.grade(), u = t; if (g === 5) { var s = this.slid(t, u); return { s: s, v: r.v * lerp(1, 0.8, smooth((u - OVER) / 1.7)) }; } return r; };
@@ -295,7 +290,7 @@
      from, to: seconds of the jump as it was shown; rate: how fast it is played; mid: the instant that must not be lost if it is trimmed (0 to 1). */
   function slid(j, lost) { var t = lost, n = (j.told && j.err < 0 ? [16, 13, 11, 9, 7, 6, 5, 4, 3, 2, 2, 1] : [12, 9, 7, 5, 3, 2, 2, 1])[j.right] || 0; while (n--) t += 0.1; return t - 0.15; }          // when somebody who fell is still 24 m from where they come to rest: tenths of a second, by right answers. The length of a turn hangs on it, so it is written down
   function moments(j) {
-    var g = j.quiet && !j.told ? grade(QUIET) : j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, air = b - a, turns = 0, T = k.turns || [], lost = j.told && j.err < 0 ? b : b + LATE;
+    var g = j.grade(), k = j.trick, L = [], a = j.lift, b = j.touch, air = b - a, turns = 0, T = k.turns || [], lost = j.told && j.err < 0 ? b : b + LATE;
     T.forEach(function (q) { turns += q[2]; });
     /* Each is a small film that begins before anybody is in it and ends after they have gone: the camera was there already, and stays a little. rate: how fast it runs. The flights a shade
        quicker than they were live, where the top is held back for the sake of the line in the sky. rare: at most once in a round. land: it is about the landing and not the flight.
@@ -311,6 +306,6 @@
     L.forEach(function (m) { m.long = (m.to - m.from) / m.rate; }); return L.sort(function (x, y) { return y.weight - x.weight; });
   }
   function still(x, y, pose, psi) { var N = joints(pose), phi = -pose.lean * D, o = turn(phi, N.sole); return { x: x - o[0] * B, y: y - o[1] * B, phi: phi, psi: psi * D, tilt: 0, pose: pose, J: N, ground: at(DOWN, 'x', x), phase: 'out', v: 0, stands: true }; }       // somebody just standing there
-  root.AerialJump = { ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, QUIET: QUIET, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
+  root.AerialJump = { ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialJump;
