@@ -43,7 +43,7 @@
   function P(hf, kf, lean, ab, e, a, k, hd, more) { var p = { hf0: hf, hf1: hf, kf0: kf, kf1: kf, lean: lean, ab: ab, e0: e, e1: e, a0: a, a1: a, k0: k, k1: k, hd: hd, sk: 0, w0: 0, w1: 0 }; for (var i in more) p[i] = more[i]; return p; }
   var POSE = {
     ready: P(26, 40, 12, 2, 32, 22, 40, 6), push: P(62, 58, 38, 2, -30, 16, 18, 6), tuck: P(106, 84, 56, 2, 74, 6, 74, -34), stand: P(52, 62, 22, 2, 52, 30, 30, -4), nerves: P(60, 74, 24, 2, 62, 58, 22, -2),
-    press: P(66, 66, 26, 2, 30, 14, 30, -8), reach: P(-5, 3, 1, 1, 168, 8, 8, -14), reachShy: P(18, 22, 30, 2, 118, 34, 20, -6),
+    tall: P(5, 8, 2, 1.5, 143, 5, 4, -4, { e0: 187, a0: 12, k0: 3 }), point: P(5, 8, 2, 1.5, 88, 5, 4, -2, { e0: 172, a0: 8, k0: 5 }), reach: P(-5, 3, 1, 1, 168, 8, 8, -14), reachShy: P(18, 22, 30, 2, 118, 34, 20, -6),
     lay: P(-20, 4, -4, 1, 128, 46, 3, -30), wrap: P(10, 14, 0, 0.5, 44, 4, 122, 6), show: P(-4, 2, 0, 2, 70, 80, 3, -8), knees: P(122, 128, 4, 3, 64, 10, 62, 16), pike: P(112, 5, 14, 1, 74, 6, 4, 22),
     cue0: P(2, 4, 0, 1, 172, 8, 4, 2, { e0: 26, a0: 30, k0: 84 }), cue1: P(2, 4, 0, 1, 26, 30, 84, 2, { e0: 172, a0: 8, k0: 4 }),        // one arm thrown down across the body, the other still high: that is what starts a twist
     open: P(6, 2, 4, 2, 128, 52, 6, 14), meet: P(24, 42, -8, 2.5, 70, 50, 16, 8),
@@ -168,6 +168,14 @@
   // a tap while they are still high in the air is nerves, not an answer, and costs nothing; and only the first answer counts
   J.tap = function (shown) { return this.told || shown < this.touch - SOON || shown > this.touch + LATE ? null : this.land(shown - this.touch); };
   J.grade = function () { return grade(this.told ? this.err : null); };
+  /* Coming to the kicker they rise out of the crouch and stand there: straight and tall, both arms up, or one up and one pointing at what is coming. Nothing moves then until the ramp throws them, and the arms go up into the take-off.
+     Which of the two, the jump's own number says, so it is the same on every phone and in every replay. The more turns, the likelier both; three turns, always. t: seconds of the run */
+  J.stands = function () { return (this.seed * 0.6180339887) % 1 < [0.3, 0.4, 0.6, 2][this.trick.flips] ? POSE.tall : POSE.point; };
+  J.running = function (t) {
+    var top = this.stands(), rise = this.t1 - 0.46, off = [[this.runs - 0.24, top], [this.runs, poseAt(this.trick, 0)]], p = keys([[0, mix(POSE.ready, POSE.stand, 0.5)], [0.28, POSE.push], [0.62, POSE.stand], [1.15, POSE.tuck], [rise, POSE.tuck], [rise + 0.46, top]].concat(off), t);
+    if (t > rise && t < rise + 0.6) { var q = keys([[rise + 0.08, POSE.tuck], [rise + 0.60, top]], t); p = mix(p, p, 0); ['e0', 'e1', 'a0', 'a1', 'k0', 'k1'].forEach(function (i) { p[i] = q[i]; }); }          // the legs first, the arms a little after
+    return p;
+  };
   function row(tab, t) { var i = clamp(t / (tab[1].t - tab[0].t), 0, tab.length - 1.001), j = Math.floor(i), a = tab[j], b = tab[j + 1]; return { s: lerp(a.s, b.s, i - j), v: lerp(a.v, b.v, i - j) }; }
   // standing on the snow at this place along a path. A ski that carries weight lies along the snow, however the body leans over it: the ankle gives, not the snow. down: how much each ski does so
   function stood(Q, s, pose, extra, plant, down) {
@@ -182,8 +190,7 @@
     var t = this.time(shown) - this.wait, k = this.trick, o, p, r;
     if (t < 0) { o = stood(UP, GATE, mix(POSE.ready, POSE.stand, 0.18 * (Math.sin(shown * 2.6) * 0.5 + 0.5) + 0.5 * smooth((t + 0.55) / 0.5))); o.phase = 'wait'; o.v = 0; }
     else if (t < this.runs) {
-      r = row(this.run, t); var easy = this.brakes ? POSE.stand : POSE.tuck, fall = POSE.press;
-      o = stood(UP, r.s, keys([[0, mix(POSE.ready, POSE.stand, 0.5)], [0.28, POSE.push], [0.62, POSE.stand], [1.15, easy], [this.t1 - 0.15, easy], [this.t1 + 0.12, this.brakes ? POSE.nerves : POSE.stand], [this.t2 + 0.05, fall], [this.runs - 0.20, fall], [this.runs, poseAt(k, 0)]], t)); o.phase = 'run'; o.v = r.v;
+      r = row(this.run, t); o = stood(UP, r.s, this.running(t)); o.phase = 'run'; o.v = r.v;
     } else if (t < this.runs + this.air) {
       t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = this.again ? t : clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time: live, that of the show; in a film (again), the jump's own
       p = (lo + (w - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);

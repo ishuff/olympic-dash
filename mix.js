@@ -57,12 +57,14 @@
       }
     }); return out;
   }
+  // In place of a question that was open when the cup was paused: one like it that nobody can have thought about meanwhile. had: what is not to come
+  function other(cup, pool, season, i, r, j, had) { var seed = 'cup' + cup.at + '|' + i; return choose({ lists: lists(pool), seed: seed + 'other', i: r * cup.sprint.asked + j, lv: SHORT[j % SHORT.length], r: hash(seed + '|' + r + 'lv' + j), had: had, topics: {}, answers: {}, season: season, part: part(cup, i) }); }
   // what this phone has been asked in the chases of the cup that began at this time, so that no chase of it repeats another
   function asked(at, clear) { var a = KIT.store.get('cupasked', null), had = {}; if (clear) KIT.store.set('cupasked', null); if (clear || !a || a.at !== at) return had; a.ids.forEach(function (id) { had[id] = 1; }); return had; }
   function remember(ids, at) { if (at) { var a = KIT.store.get('cupasked', null); KIT.store.set('cupasked', { at: at, ids: (a && a.at === at ? a.ids : []).concat(ids) }); } var g = {}; ids.forEach(function (id) { var q = find(id), s = own(kindOf(q)); (g[s.seen] = g[s.seen] || { s: s, ids: [] }).ids.push(id); }); Object.keys(g).forEach(function (k) { KIT.remember(g[k].ids, g[k].s); }); }
   function old() { var c = {}; KIT.subjects().map(KIT.subject).concat(SEEN).forEach(function (s) { Object.assign(c, KIT.stale(KIT.store.get(s.seen, []), s.all)); }); return c; }
   function find(id) { return by[id] || KIT.subjects().reduce(function (f, k) { return f || KIT.subject(k).all.filter(function (q) { return q.id === id; })[0]; }, null); }
   function drawing(q) { return q.pic && data ? Picture.show(q.pic, data.pictures[q.kind], q.alt) : null; }        // the picture a question is about, ready to be put above it
-  root.Mix = { kinds: kinds, load: load, ready: ready, count: count, lists: lists, kindOf: kindOf, turnOf: turnOf, turn: turn, choose: choose, part: part, sheet: sheet, remember: remember, asked: asked, old: old, find: find, drawing: drawing };
+  root.Mix = { kinds: kinds, load: load, ready: ready, count: count, lists: lists, kindOf: kindOf, turnOf: turnOf, turn: turn, choose: choose, part: part, sheet: sheet, other: other, remember: remember, asked: asked, old: old, find: find, drawing: drawing };
   KIT.ready.then(load, load);
 })(window);

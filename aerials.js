@@ -55,13 +55,13 @@
     /* ---------- the questions: the game's own, on the game's own answer buttons ---------- */
     function begin(r) {
       used = []; for (var k = 0, qs; k <= r; k++) { qs = o.deal ? o.deal(k) : R.deal(o.bank, ev.seed + '|' + k, used, kit, o.season, ev.asked); qs.forEach(function (q) { used.push(q.id); }); } var was = kit.store.get('aerials', null), hits = was && was.k === ev.seed + '|' + r ? was.hits : [];        // after a reload: on from the question they had reached
-      quiz = { r: r, i: hits.length, right: hits.filter(Boolean).length, hits: hits, qs: qs, t0: performance.now(), over: false }; if (kit.remember) kit.remember(qs.map(function (q) { return q.id; })); if (o.send) o.send('sofar', r, quiz.right); next();
+      quiz = { r: r, i: hits.length, right: hits.filter(Boolean).length, hits: hits, qs: qs, at: hits.map(function () { return 0; }), t0: performance.now(), over: false }; if (kit.remember) kit.remember(qs.map(function (q) { return q.id; })); if (o.send) o.send('sofar', r, quiz.right); next();
     }
     function next() {
-      if (!quiz || quiz.over) return; if (quiz.i >= quiz.qs.length) return finish(); var q = quiz.qs[quiz.i], opts = kit.deal(q), at = quiz.i; ask.textContent = '';
+      if (!quiz || quiz.over) return; if (quiz.i >= quiz.qs.length) return finish(); quiz.open = quiz.i; var q = quiz.qs[quiz.i], opts = kit.deal(q), at = quiz.i; ask.textContent = '';
       var top = el('div', 'prog'), h = el('h2', q.q.length > 84 ? 'long' : '', q.q), pic = o.deal && Mix.drawing(q), box = el('div', 'opts' + (pic || opts.every(function (a) { return a.t.length <= 13; }) ? ' two' : '')); for (var i = 0; i < ev.asked; i++) top.appendChild(el('i', i < quiz.hits.length ? quiz.hits[i] ? 'y' : 'n' : i === at ? 'on' : '')); var c = el('span', 'left'); top.appendChild(c); quiz.clock = c;
       opts.forEach(function (a) { var b = el('button', 'choice', a.t); b.onclick = function () {
-        if (quiz.over || quiz.i !== at) return; quiz.i++; quiz.hits.push(a.ok); if (a.ok) quiz.right++; kit.store.set('aerials', { k: ev.seed + '|' + quiz.r, hits: quiz.hits }); if (o.send) o.send('sofar', quiz.r, quiz.right); sound.wake(); sound.play(a.ok ? 'right' : 'wrong'); [].forEach.call(box.children, function (x, k) { x.disabled = true; x.classList.add(opts[k].ok ? 'right' : x === b ? 'wrong' : 'dim'); }); top.children[at].className = a.ok ? 'y' : 'n'; setTimeout(next, a.ok ? HOLD.right : HOLD.wrong); }; box.appendChild(b); });
+        if (quiz.over || quiz.i !== at || still()) return; quiz.i++; quiz.hits.push(a.ok); quiz.at.push(now()); if (a.ok) quiz.right++; kit.store.set('aerials', { k: ev.seed + '|' + quiz.r, hits: quiz.hits }); if (o.send) o.send('sofar', quiz.r, quiz.right); sound.wake(); sound.play(a.ok ? 'right' : 'wrong'); [].forEach.call(box.children, function (x, k) { x.disabled = true; x.classList.add(opts[k].ok ? 'right' : x === b ? 'wrong' : 'dim'); }); top.children[at].className = a.ok ? 'y' : 'n'; var then = now() + (a.ok ? HOLD.right : HOLD.wrong), mine = quiz, n = quiz.undone; (function due() { var w = then - now(); if (!alive || quiz !== mine || quiz.undone !== n) return; if (w <= 0 && !still()) next(); else setTimeout(due, Math.max(20, Math.min(200, w))); })(); }; box.appendChild(b); });
       ask.appendChild(top); if (pic) ask.appendChild(pic); ask.classList.toggle('seen', !!pic); ask.appendChild(h); ask.appendChild(box); put(ask, true); ask.classList.remove('in'); void ask.offsetWidth; ask.classList.add('in');
     }
     function finish() { if (quiz.over) return; quiz.over = true; if (!shared()) ev.right[quiz.r][me] = quiz.right; put(ask, false); if (o.send) o.send('right', quiz.r, quiz.right); }
@@ -69,9 +69,11 @@
     /* ---------- what a person can do while watching ---------- */
     function where() { return R.where(ev, now()); }
     root.addEventListener('pointerdown', function (e) {
-      sound.wake(); if (e.target.closest('button, .sheet, .ask')) return; var held = performance.now() - e.timeStamp; if (!(held > 0 && held < 30000)) held = 0; if (tapped(R.where(ev, now() - held))) return; if (own) { own = null; return; } var w = where(); if (!w || w.phase !== 'jump' && w.phase !== 'again') return;
+      eaten = false; if (still()) return; sound.wake(); var bar = e.target.closest('header button'), held = performance.now() - e.timeStamp; if (!(held > 0 && held < 30000)) held = 0; if (bar) { eaten = tapped(R.where(ev, now() - held)); return; } if (e.target.closest('button, .sheet, .ask')) return; if (tapped(R.where(ev, now() - held))) return; if (own) { own = null; return; } var w = where(); if (!w || w.phase !== 'jump' && w.phase !== 'again') return;
       if (w.asked || w.phase === 'again') { skip = w.phase + w.r + w.slot.i; return; }             // back to the scores, on this phone only: the others are still watching
     });
+    // while this person's own landing is open a tap anywhere is the landing, on the signs at the top too; and then it is nothing else
+    var eaten = false; root.addEventListener('click', function (e) { if (!eaten) return; eaten = false; e.stopPropagation(); e.preventDefault(); }, true);
     // w: what was on when the finger came down. A page that stood still hears of it later, perhaps when the turn is over: it counts as made then
     function tapped(w) {
       if (!w || w.phase !== 'jump' || w.slot.p.id !== me || w.replay || ev.tap[w.r][me] !== undefined) return false; var err = Math.round((w.own - w.slot.aim) * 1000) / 1000; if (err < -A.SOON || err > A.LATE) return false;       // nerves, high in the air, cost nothing
@@ -121,7 +123,7 @@
 
     /* ---------- one frame ---------- */
     function frame() {
-      if (!alive) return; raf = requestAnimationFrame(frame); var tick = performance.now(); if (tick - beat > 120) stood = tick + 120; beat = tick;        /* the page has stood still: a tap may be waiting that was made in time */ pace(); V.resize(); if (o.tick) o.tick(); untapped(); var w = where(), t = performance.now() / 1000; if (!w) return; var key = w.phase + w.r + (w.slot ? w.slot.i : ''); if (key !== last.key) { last.key = key; fired = {}; last.words = null; root.dataset.phase = w.phase; } title = w.phase === 'medals' ? '' : ev.rounds > 1 ? 'Round ' + (w.r + 1) + ' of ' + ev.rounds : S.name;
+      if (!alive) return; raf = requestAnimationFrame(frame); if (!still()) rest = 0; else if (rest++ > 2) return; var tick = performance.now(); if (tick - beat > 120) stood = tick + 120; beat = tick;        /* the page has stood still: a tap may be waiting that was made in time */ pace(); V.resize(); if (o.tick) o.tick(); untapped(); var w = where(), t = performance.now() / 1000; if (!w) return; var key = w.phase + w.r + (w.slot ? w.slot.i : ''); if (key !== last.key) { last.key = key; fired = {}; last.words = null; root.dataset.phase = w.phase; } title = w.phase === 'medals' ? '' : ev.rounds > 1 ? 'Round ' + (w.r + 1) + ' of ' + ev.rounds : S.name;
       if (own && (w.phase === 'table' ? w.left !== null : w.phase !== 'medals')) own = null;        // the next round has been called: back to the group
       if (own) { var c = R.cut(own.L, performance.now() / 1000 - own.t0 / 1000); if (c) { on('own' + own.t0 + c.i); root.classList.add('alone'); head('Tap to go back'); plate(own.q, c); return; } own = null; } root.classList.remove('alone'); if (w.phase !== 'jump' && w.phase !== 'again') { head(title); on(w.phase === 'table' ? 'table' : w.phase + w.r); } if (w.phase !== 'sprint') countIn(w);
       if (w.phase !== 'jump') { root.classList.remove('bye'); if (w.phase !== 'again') paper(false); put(again, false); put(tally, false); V.heights = null; slotOn = null; } if (w.phase !== 'table') { put(reel, false); last.reel = null; V.free = null; root.classList.remove('stay', 'pale'); } if (w.phase !== 'table' && w.phase !== 'medals') { put(sheet, false); last.sheet = null; } if (w.phase !== 'medals' && V.party) V.podium(null); V.marks = null;
@@ -146,7 +148,7 @@
         b.classList.toggle('up', w.open || w.left !== null); if (b.disabled !== off) b.disabled = off; if (b.textContent !== says) b.textContent = says; return;
       }
       if (w.phase === 'medals' && o.cup) { put(sheet, false); say('over'); V.party = null; V.draw(t, null, V.empty('end'), true); return; }        // in a cup the podium comes at the end of it, and what this sport was worth is said by the cup
-      if (w.phase === 'medals') { cue('m', w.t, 0, 'medals'); if (!V.party) V.podium(R.table(ev, w.r, R.ids(ev)).filter(function (x) { return S.everyone || x.place < 4; }).slice(0, S.everyone ? 8 : 5).map(function (x) { return Object.assign(suit(x.p), { place: x.place }); }), 0); V.party = w.t; V.draw(t, null, V.empty('end', V.W > V.H ? 0.62 : Math.min(0.46, (V.H - sheet.offsetHeight) / V.H * 0.86)), true); say('medals'); if (last.sheet !== 'end') { last.sheet = 'end'; standings(w.r, true); put(sheet, true); } }
+      if (w.phase === 'medals') { cue('m', w.t, 0, 'medals'); if (!V.party) V.podium(R.table(ev, w.r, R.ids(ev)).slice(0, 8).map(function (x) { return Object.assign(suit(x.p), { place: x.place }); }), 0); V.party = w.t; V.draw(t, null, V.empty('end', V.W > V.H ? 0.62 : Math.min(0.46, (V.H - sheet.offsetHeight) / V.H * 0.86)), true); say('medals'); if (last.sheet !== 'end') { last.sheet = 'end'; standings(w.r, true); put(sheet, true); } }
     }
 
     /* ---------- one athlete's turn ---------- */
@@ -191,8 +193,24 @@
       else if (w.own > j.lift + 0.5) say('air' + q.i, function (e) { e.appendChild(el('h1', '', q.p.n)); e.appendChild(el('p', 'big', j.trick.say)); });
       else say('up' + q.i, function (e) { e.appendChild(el('h1', '', mine ? 'Your turn' : q.p.n)); e.appendChild(el('p', 'big', mine ? S.tap : w.r ? nth(R.table(ev, w.r - 1, R.ids(ev)).filter(function (x) { return x.p.id === q.p.id; })[0].place) + ' so far' : '')); });
     }
+    /* ---------- a cup is paused (hold.js): the last picture stays and nothing moves ----------
+       v: it stands still, or goes on. A question that was open is taken back, and another comes in its place (o.other): a pause is no time to think */
+    // what this phone did after t did not happen: a pause had begun there, and it had not heard (back_ in together.js). Questions that were answered are not asked again
+    function undo(t) {
+      for (var r = 0, q; r < ev.rounds; r++) { var x = ev.tap[r][me]; if (x === undefined || ev.at[r][me] !== undefined || !ev.go[r]) continue; q = R.round(ev, r).slots.filter(function (s) { return s.p.id === me; })[0]; if (q && ev.go[r] + (q.from + q.aim + (x === null ? A.LATE : x)) * 1000 > t) { delete ev.tap[r][me]; felt = null; } }
+      if (!quiz || w_sprint() !== quiz.r) return; var n = quiz.at.filter(function (x) { return x <= t; }).length, was = quiz.hits.length, k; if (n === was && !quiz.over && quiz.open < n) return;
+      for (k = n + 1; k <= Math.min(quiz.open, quiz.qs.length - 1); k++) quiz.qs[k] = o.other && o.other(quiz.r, k) || quiz.qs[k];
+      quiz.at.length = n; quiz.hits = quiz.hits.slice(0, n); quiz.i = n; quiz.right = quiz.hits.filter(Boolean).length; quiz.undone = (quiz.undone || 0) + 1; if (n < quiz.qs.length) { quiz.over = false; quiz.open = quiz.back = n; } kit.store.set('aerials', { k: ev.seed + '|' + quiz.r, hits: quiz.hits }); if (o.send) o.send(quiz.over ? 'right' : 'sofar', quiz.r, quiz.right);
+    }
+    function w_sprint() { var w = where(); return w && w.phase === 'sprint' ? w.r : -1; }        // the questions that are on by the clock as it is now
+    function still() { return !!o.still && o.still(); } var rest = 0;
+    function held(v) {
+      var b = sound.band, no = function () { /* closed meanwhile */ }; if (b && alive) { b.out.gain.setTargetAtTime(v ? 0 : 0.8, b.c.currentTime, 0.1); if (!sound.lent) { if (v) setTimeout(function () { if (alive && still()) b.c.suspend().catch(no); }, 400); else if (sound.on) b.c.resume().catch(no); } }
+      if (v) { if (quiz && !quiz.over && quiz.open === quiz.i) quiz.back = quiz.i; return; } if (b) b.hush(); fired.count = 0;
+      if (quiz && !quiz.over && quiz.back === quiz.i) { quiz.qs[quiz.i] = o.other && o.other(quiz.r, quiz.i) || quiz.qs[quiz.i]; next(); } if (quiz) quiz.back = -1;
+    }
     function close() { if (!alive) return; alive = false; cancelAnimationFrame(raf); root.remove(); if (sound.band) { if (sound.lent) { sound.band.hush(); sound.band.out.disconnect(); } else sound.band.c.close(); } }
-    frame(); return { close: close, where: where, ev: ev, quiz: function () { return quiz; }, watch: watch, venue: V };
+    frame(); return { held: held, undo: undo, close: close, where: where, ev: ev, quiz: function () { return quiz; }, watch: watch, venue: V };
   }
   /* ---------- how high ----------
      Painted in the sky, behind everything that moves, by a call from the venue's own draw. V.heights: from sky(), above. V.spot(x, y): where a point of the flight is in the picture. */

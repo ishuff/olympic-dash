@@ -107,19 +107,21 @@
     if (still.paused) { var p = still.play(); if (p) p.catch(function () { /* the next tap tries again */ }); }
   }
   function wake() {
-    if (!on || document.hidden) return; if (!band) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; voice(true); band = new Band(new C()); } else voice(true);
+    if (!on || held || document.hidden) return; if (!band) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; voice(true); band = new Band(new C()); } else voice(true);
     if (band.c.state !== 'running') { var p = band.c.resume(); if (p) p.catch(function () { /* the next tap tries again */ }); }
   }
+  // a cup is paused (hold.js), or goes on. The band's own time stops with it, so the piece goes on in the middle of the bar. The start's three tones are counted anew, by the race's clock
+  var held = false; function hold(v) { held = v; if (!band) return; if (v) { if (playing) fade(0, 0.35); setTimeout(function () { if (held) band.c.suspend(); }, 400); return; } band.hush(); counted = 0; wake(); if (playing) fade(0.8, 0.8); }
   function fade(v, s) { var g = band.out.gain, t = band.c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(v, t + s); }
   function tick() {
-    var g = now(); b.hidden = !g; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
+    var g = now(); b.hidden = !g; if (held) return; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
     var t = band.c.currentTime; if (playing !== g.world) { if (playing) { fade(0, 0.5); playing = null; quiet = t + 0.6; return; } if (t < quiet) return; playing = g.world; bar = 0; next = t + 0.12; seen = g.n; fade(0.8, 0.8); }
     if (g.start && counted !== g.start.id && g.start.s > 0.05 && g.start.s < 3.7) { counted = g.start.id; band.count(g.start.s); }
     if (!g.start && counted) { counted = 0; band.hush(); }
     if (g.n !== seen) { if (g.n > seen) band.move(g.kind, g.world, t + 0.02); seen = g.n; } if (next < t) next = t + 0.05; while (next < t + 0.55) next += band.bar(g.world, bar++, next, g.e);
   }
   function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
-  window.__music = { running: function () { return on && band && band.c.state === 'running' ? band.c : null; }, Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
+  window.__music = { running: function () { return on && band && band.c.state === 'running' ? band.c : null; }, Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, hold: hold, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
   if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);

@@ -11,7 +11,7 @@
   'use strict';
   function Room(R) {                                  // R: the rules of the sport
   var BEAT = 15000, HERE = 11000, HOLD = 12000, HEDGE = 1500, SOON = 600;
-  // o: { url, group, me, id, startAt, people, seed, fetch, clock, hidden, ready, out }
+  // o: { url, group, me, id, startAt, people, seed, fetch, clock, hidden, ready, out }   In a cup also hold: { time, stopped, hear } (hold.js). The cup's clock stands still while it is paused, and then nothing is asked here
   function Wire(o) {
     this.o = o; this.lo = -Infinity; this.hi = Infinity; this.off = null; this.last = 0; this.calls = []; this.holding = false; this.told = {}; this.mine = {}; this.first = 0; this.ended = false; this.off_ = false; this.beat = 0; this.failed = 0;
     this.ev = R.begin({ id: o.id, seed: o.seed || o.id + '|' + o.startAt, startAt: o.startAt, people: o.people, rounds: o.rounds || R.ROUNDS, asked: o.asked, secs: o.secs, shared: true, me: o.me }); this.ev.wait = null;
@@ -20,16 +20,17 @@
   var W = Wire.prototype;
   W.clock = function () { return this.o.clock ? this.o.clock() : Date.now(); };
   W.aim = function () { return this.lo > -Infinity && this.hi < Infinity ? (this.lo + this.hi) / 2 : 0; };
-  W.now = function () { var c = this.clock(), a = this.aim(), d; if (this.off === null || !this.ev.go[0] || Math.abs(a - this.off) > 1500) this.off = a; else { d = Math.max(0, c - this.last) * 0.04; this.off += Math.max(-d, Math.min(d, a - this.off)); } this.last = c; return c + this.off; };
+  W.now = function () { var c = this.clock(), a = this.aim(), d; if (this.off === null || !this.ev.go[0] || Math.abs(a - this.off) > 1500) this.off = a; else { d = Math.max(0, c - this.last) * 0.04; this.off += Math.max(-d, Math.min(d, a - this.off)); } this.last = c; return this.o.hold ? this.o.hold.time(c + this.off) : c + this.off; };
   W.close = function () { this.off_ = true; clearInterval(this.timer); if (root.document) { root.document.removeEventListener('visibilitychange', this.bye); root.removeEventListener('pagehide', this.bye); } };
   // the phone is being put away in the middle of the questions: what they have right so far goes at once, in case it does not come back in time
   W.leaving = function () {
     if (this.off_ || root.document.visibilityState !== 'hidden' || !this.first) return; var w = R.where(this.ev, this.now(), null), m = w && w.phase === 'sprint' && this.mine[w.r]; if (!m || this.sent === w.r + '|' + m[0]) return; this.sent = w.r + '|' + m[0];
-    var b = { room: 'air', id: this.o.me, race: this.o.id, r: w.r, right: m[0], all: m[1] }; if (this.o.group) b.g = this.o.group; try { (this.o.fetch || root.fetch.bind(root))(this.o.url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).catch(function () { /* the last regular report stands */ }); } catch (e) { /* as above */ }
+    var b = { room: 'air', id: this.o.me, race: this.o.id, r: w.r, right: m[0], all: m[1] }; if (this.o.hold) b.v = this.o.hold.see().v; if (this.o.group) b.g = this.o.group; try { (this.o.fetch || root.fetch.bind(root))(this.o.url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).catch(function () { /* the last regular report stands */ }); } catch (e) { /* as above */ }
   };
 
   W.post = function (body, wait) {
-    var self = this, o = this.o, ctl = root.AbortController ? new AbortController() : null, t1 = this.clock(), t = setTimeout(function () { if (ctl) ctl.abort(); }, (wait || 0) + 9000); body = Object.assign({ room: 'air', id: o.me, race: o.id }, body); if (o.group) body.g = o.group;
+    var self = this, o = this.o, ctl = root.AbortController ? new AbortController() : null, t1 = this.clock(), t = setTimeout(function () { if (ctl) ctl.abort(); }, (wait || 0) + 9000); body = Object.assign({ room: 'air', id: o.me, race: o.id }, o.hold ? { v: o.hold.see().v } : null, body);        // v: the last this phone has heard of pauses
+    if (o.group) body.g = o.group;
     this.beat = t1; this.calls.push(body.w ? 'hold ' + body.w[0] : body.tap !== undefined ? 'tap' : body.ask ? 'ask' : body.sum ? 'end' : body.right !== undefined ? 'so far' : 'look'); var opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }; if (body.tap !== undefined) opt.keepalive = true; if (ctl) opt.signal = ctl.signal;
     return (o.fetch || root.fetch.bind(root))(o.url, opt).then(function (r) { if (!r.ok) throw new Error('reply'); return r.json(); }).then(function (d) {
       clearTimeout(t); if (!d.ok || !d.now) throw new Error(d.error || 'reply'); var t2 = self.clock(), lo = d.now - t2, hi = d.in - t1; self.lo = Math.max(self.lo, lo); self.hi = Math.min(self.hi, hi); if (self.lo > self.hi) { self.lo = lo; self.hi = hi; }        // one of the clocks was moved: begin again from this one
@@ -37,13 +38,13 @@
     }).catch(function (e) { clearTimeout(t); self.failed++; throw e; });
   };
   W.take = function (d) {
-    var ev = this.ev; if (d.out) { this.close(); if (this.o.out) this.o.out(d); return; } ev.veil = d.veil; ev.wait = d.wait;
+    var ev = this.ev; if (d.out) { this.close(); if (this.o.out) this.o.out(d); return; } if (this.o.hold && d.hold) this.o.hold.hear(d.hold); ev.veil = d.veil; ev.wait = d.wait;
     d.go.forEach(function (g, k) { if (d.next && d.next[k]) ev.next[k] = d.next[k]; ev.go[k] = g[0]; ev.right[k] = g[1]; Object.keys(d.tap[k]).forEach(function (id) { ev.tap[k][id] = d.tap[k][id][0]; ev.at[k][id] = d.tap[k][id][1]; }); Object.keys(d.ask[k]).forEach(function (id) { ev.again[k][id] = d.ask[k][id]; }); });
     var me = this.o.me; if (!this.telling) ev.tap.forEach(function (T, k) { if (T[me] !== undefined && ev.at[k][me] === undefined) this.tell({ r: k, tap: T[me] }); }, this);        // the scoreboard answers again, and does not have their landing: once more
     if (!this.first++ && this.o.ready) this.o.ready(this);
   };
-  // something that must arrive: said again if no answer comes soon, without waiting for the first to fail
-  W.tell = function (body) { var self = this, done = false, n = 0, tap = body.tap !== undefined; if (tap) this.telling = true; (function go() { if (done || self.off_ || n >= 6) { if (tap) self.telling = false; return; } n++; self.post(body).then(function () { done = true; }, function () { /* the next copy is on its way */ }); setTimeout(go, n === 1 && (tap || body.ask) ? SOON : HEDGE * (n < 3 ? 1 : 2)); })(); };        // a landing has only as long as the snow hides it, and a request for a replay only until the turn is over, so their second copy goes at once
+  // something that must arrive: said again if no answer comes soon, without waiting for the first to fail. Every copy says what this phone knew of pauses when it happened, not what it has heard since
+  W.tell = function (body) { var self = this, done = false, n = 0, tap = body.tap !== undefined; if (this.o.hold) body.v = this.o.hold.see().v; if (tap) this.telling = true; (function go() { if (done || self.off_ || n >= 6) { if (tap) self.telling = false; return; } n++; self.post(body).then(function () { done = true; }, function () { /* the next copy is on its way */ }); setTimeout(go, n === 1 && (tap || body.ask) ? SOON : HEDGE * (n < 3 ? 1 : 2)); })(); };        // a landing has only as long as the snow hides it, and a request for a replay only until the turn is over, so their second copy goes at once
   W.hold = function (body, till) { var self = this, t = this.now(); this.holding = true; this.post(Object.assign(body, { till: Math.round(till) }), Math.max(0, till - t)).then(function () { self.holding = false; self.step(); }, function () { setTimeout(function () { self.holding = false; }, 600); }); };
 
   // what this phone's person did
@@ -52,7 +53,7 @@
   W.step = function () {
     if (this.off_) return; if (this.o.hidden && this.o.hidden()) { this.slept = true; return; } if (this.slept) { this.slept = false; this.post({ r: 0 }).catch(function () { /* the next call will tell */ }); } var self = this, ev = this.ev, me = this.o.me, c = this.clock();
     if (this.first < 3 && this.calls.length < 3) { if (!this.calls.length || this.first >= this.calls.length || c - this.beat > 2500) this.post({ r: 0 }).catch(function () { /* again soon */ }); return; } if (!this.first) { if (c - this.beat > 2500) this.post({ r: 0 }).catch(function () { }); return; }
-    var t = this.now(), w = R.where(ev, t, null), r, k; if (!w || this.holding) return; r = w.r;
+    var t = this.now(), w = R.where(ev, t, null), r, k; if (!w || this.holding) return; if (this.o.hold && this.o.hold.stopped()) { if (c - this.beat > 60000) this.post({ r: w.r }).catch(function () { /* again in a minute */ }); return; } r = w.r;        // paused: a word now and then, so that the scoreboard knows somebody is still about
     if (w.phase === 'sprint') {
       var m = this.mine[r] || [0, 0], secs = ev.secs || R.SECS, cap = Math.round(w.t0 + secs * 1000); if (m[1] || w.t > secs + 0.4) { this.hold({ r: r, right: m[0], all: 1, w: ['go'], cap: cap }, t + HOLD); return; }
       if (c - this.beat > BEAT) this.post({ r: r, right: m[0] }).catch(function () { self.beat -= BEAT - 2000; }); return;
