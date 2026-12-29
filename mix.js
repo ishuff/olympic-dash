@@ -1,7 +1,7 @@
-/* The Trivia Cup's questions. A cup does not ask about one subject: it asks about all it can, in turn: the game's own subjects and every pack in mix.json. With five kinds, every five questions hold one of each, in an order that changes, so each kind is an equal
-   part of every round and of every cup, and never two of a kind in a row. The level stays each person's own. Single events know nothing of this file.
+/* The Trivia Cup's questions. A cup does not ask about one subject: it asks about all it can, in turn: the game's own subjects and every pack in mix.json. With up to five kinds, every five questions hold one of each, in an order that changes. With more, a sprint
+   keeps to one order from its first question to its last, so that the five of a round are of five kinds and each kind still has an equal part. Never two of a kind in a row. The level stays each person's own. Single events know nothing of this file.
    The packs come in one file (tools/mix.py), with the pictures that some of their questions are about. No pack is named here: what is in the file is in the cups. A picture (picture.js) is shown above a question in
-   a sprint, never in a chase, where such a question has other words (w) or is left out.
+   a sprint, never in a chase, where such a question has other words (w) or is left out; a kind that has nothing but pictures has no turn there.
    Everything a sprint asks follows from the cup, its place in it, the level and the part of the lists that every phone has (pool, from Room.js): so all phones come to the same without a word between them. */
 (function (root) {
   'use strict';
@@ -28,7 +28,7 @@
   function kindOf(q) { return q.kind || KIT.subjects().filter(function (k) { return KIT.subject(k).all.indexOf(q) >= 0; })[0]; }
   // which kind question i is about, best first: its own turn, and then the others, should its list be used up
   function turn(seed, i, kinds) {
-    var n = kinds.length, bag = function (b) { return kinds.slice().sort(function (x, y) { return hash(seed + 'bag' + b + x) - hash(seed + 'bag' + b + y); }); }, b = Math.floor(i / n), now = bag(b), at = i % n;
+    var n = kinds.length, bag = function (b) { return kinds.slice().sort(function (x, y) { return hash(seed + 'bag' + b + x) - hash(seed + 'bag' + b + y); }); }, b = n > 5 ? 0 : Math.floor(i / n), now = bag(b), at = i % n;        // more kinds than a round has questions: the same order again, or a kind could come twice in a round
     if (b && n > 2 && now[0] === bag(b - 1)[n - 1]) now.unshift(now.splice(1, 1)[0]);
     return now.slice(at).concat(now.slice(0, at));
   }
@@ -36,7 +36,7 @@
      drawn: in a subject that has a pack in it, whether this one should have a picture;
      part: which eighth of each list has its turn. A group's cups go through the eighths one after the other, so an evening does not meet the same lake twice; old: what this phone has seen, where phones need not agree */
   function choose(o) {
-    var order = turn(o.seed, o.i, Object.keys(o.lists).filter(function (k) { return o.lists[k].length; })), best = null, mixed = {}; (data ? data.packs : []).forEach(function (p) { if (p.in) mixed[p.in] = true; });
+    var order = turn(o.seed, o.i, Object.keys(o.lists).filter(function (k) { return o.lists[k].some(function (q) { return !o.words || !q.pic || q.w; }); })), best = null, mixed = {}; (data ? data.packs : []).forEach(function (p) { if (p.in) mixed[p.in] = true; });
     for (var n = 0; n < order.length && !best; n++) {
       var k = order[n], want = KIT.tune(o.lv, o.r, k), bc = Infinity; o.lists[k].forEach(function (q) {
         if (o.had[q.id] || o.words && q.pic && !q.w) return;

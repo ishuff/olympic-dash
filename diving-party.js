@@ -19,16 +19,16 @@
 
   /* ---------- the card ----------
      One for the three of them. The one in the middle lifts it from behind the table; for a perfect entry the other two put their arms up. */
+  function raised(v) { var M = v.marks; return !M ? 0 : v.reduced ? M.up >= 0 ? 1 : 0 : smooth(M.up / 0.5); }
+  function joyful(v) { var M = v.marks; return !M || !M.glad ? 0 : v.reduced ? raised(v) : smooth((M.up - 0.35) / 0.45); }
   function card(v, x, m) {             // m: in the water, where it is only a pale shape
-    var M = v.marks, s = v.eye.s, i, k, up = v.reduced ? M.up >= 0 ? 1 : 0 : smooth(M.up / 0.5), joy = M.glad ? v.reduced ? up : smooth((M.up - 0.35) / 0.45) : 0, p = v.at3(4.55, m ? -LIP : LIP, 10.4), px = 1.70 * s, w = 2.7 * s, h = 1.75 * s, y = lerp(-0.1, -2.62, up) * s, bend = function (k) { return v.reduced ? 0 : Math.sin(k * 0.8 + v.t * 1.6) * 0.03 * s; };
+    var M = v.marks, s = v.eye.s, k, up = raised(v), p = v.at3(4.55, m ? -LIP : LIP, 10.4), px = 1.70 * s, w = 2.7 * s, h = 1.75 * s, y = lerp(-0.1, -2.62, up) * s, bend = function (k) { return v.reduced ? 0 : Math.sin(k * 0.8 + v.t * 1.6) * 0.03 * s; };
     x.save(); x.translate(p[0], p[1]); x.lineCap = 'round'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.strokeStyle = CREAM;
     if (m) { x.globalAlpha = 0.20 * (v.reduced ? 1 : smooth(M.on)); x.fillStyle = v.P.tree; x.fillRect(0, 0, 3.4 * s, 0.84 * s); if (up) { x.globalAlpha = 0.30 * up; x.fillStyle = CREAM; x.beginPath(); for (k = 0; k <= 14; k++) x.lineTo(px + w / 2 + bend(k), -y - h / 2 + h * k / 14); for (k = 14; k >= 0; k--) x.lineTo(px - w / 2 + bend(k), -y - h / 2 + h * k / 14); x.fill(); } x.restore(); return; }
     x.beginPath(); x.rect(-2 * s, -9 * s, 9 * s, 8.1 * s); x.clip();        // everything comes up from behind the table
-    if (joy) for (i = 0; i < 3; i += 2) { var q = (0.60 + i * 1.10) * s, wave = v.reduced ? 0 : Math.sin(v.t * 6 + i) * 0.04 * joy; x.lineWidth = 0.14 * s; [-1, 1].forEach(function (k) { var hx = q + k * (0.42 + wave) * s, hy = lerp(-1.0, -2.16, joy) * s; x.beginPath(); x.moveTo(q + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(q + k * 0.46 * s, lerp(-1.0, -1.45, joy) * s, hx, hy); x.stroke(); x.fillStyle = HAND[i]; x.beginPath(); x.arc(hx, hy, 0.085 * s, 0, TAU); x.fill(); }); }
     if (up) {
-      x.lineWidth = 0.13 * s; [-1, 1].forEach(function (k) { x.beginPath(); x.moveTo(px + k * 0.19 * s, -1.08 * s); x.quadraticCurveTo(px + k * 0.44 * s, lerp(-1.0, -1.35, up) * s, px + k * 0.55 * s, y + h / 2); x.stroke(); });
       x.fillStyle = '#fffdf9'; x.fillRect(px - w / 2, y - h / 2, w, h); x.fillStyle = mix('#fffdf9', v.P.far[0], 0.32); x.fillRect(px - w / 2, y + h / 2 - 0.05 * s, w, 0.05 * s);
-      x.fillStyle = INK; x.font = '600 ' + (1.42 * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.say, px, y + 0.09 * s); x.fillStyle = HAND[1]; [-1, 1].forEach(function (k) { x.beginPath(); x.ellipse(px + k * 0.55 * s, y + h / 2 - 0.02 * s, 0.085 * s, 0.07 * s, 0, 0, TAU); x.fill(); });
+      x.fillStyle = INK; x.font = '600 ' + (1.42 * s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(M.say, px, y + 0.09 * s); x.fillStyle = HAND[1]; [-1, 1].forEach(function (k) { x.beginPath(); x.ellipse(px + k * 0.41 * s, y + h / 2 - 0.015 * s, 0.055 * s, 0.050 * s, 0, 0, TAU); x.fill(); });
     } x.restore();
   }
   var EVENING = { sunrise: '#1d3f63', noon: '#154a75' };       // the deeper sky behind the sum (V.deepen, from the snow), and the city and the crowd stand in it too; the judges do not
@@ -96,7 +96,7 @@
     var t = v.reduced ? 9 : now(v), P = A.POSE, pose = A.mix(P.stand, P.stand, 0), k = rise(t, 1.0 + i * 0.13, 1.6 + i * 0.13, 4.2 + i * 0.2, 5.0 + i * 0.2), clap = v.reduced ? 0 : 0.5 + 0.5 * Math.sin(t * 9 + i * 1.7), sway = v.reduced ? 0 : Math.sin(t * 0.9 + i * 2);
     pose.hf0 = 80; pose.hf1 = 84; pose.kf0 = 78 + sway * 6; pose.kf1 = 88 - sway * 6; pose.ab = 5; pose.toe = 0.7; pose.bow = 6; pose.hd = -6; pose.e0 = pose.e1 = lerp(-6, 42, k); pose.a0 = pose.a1 = lerp(24, lerp(2, 14, clap), k); pose.k0 = pose.k1 = lerp(4, 74, k); return body(v, q.x, LIP, ZS, pose, q.r ? 118 : 62);
   }
-  V.judges = function (x) { if (this.guests) { if (there(this)) this.guests(x); return; } if (this.eye.stage) { Venue.prototype.deepen.call(this, x, EVENING[this.P.id] || this.P.sky[0], this.eye.sky, this.gy - LIP * this.eye.s); if (this.P.id === 'noon' && this.H > this.W) { x.fillStyle = this.P.sun; x.beginPath(); x.arc(this.sx, this.sy, 17, 0, TAU); x.fill(); } } judges.call(this, x); if (this.marks && there(this)) card(this, x); };      // for the medals the judges have left their table, and it has been carried off
+  V.judges = function (x) { if (this.guests) { if (there(this)) this.guests(x); return; } if (this.eye.stage) { Venue.prototype.deepen.call(this, x, EVENING[this.P.id] || this.P.sky[0], this.eye.sky, this.gy - LIP * this.eye.s); if (this.P.id === 'noon' && this.H > this.W) { x.fillStyle = this.P.sun; x.beginPath(); x.arc(this.sx, this.sy, 17, 0, TAU); x.fill(); } } this.lift = [joyful(this), raised(this), joyful(this)]; this.sway = this.reduced ? 0 : Math.sin(this.t * 6) * 0.03; judges.call(this, x); if (this.marks && there(this)) card(this, x); };      // for the medals the judges have left their table, and it has been carried off
   V.shades = function (x, L) { shades.call(this, x, this.guests ? L.filter(function (q) { return q[4] !== 10.4; }) : L); };
   V.shine = function (x, t) {
     shine.call(this, x, t); var self = this, L = this.guests && this.guests.plan; if (!there(this)) return; if (!L) { if (this.marks) card(this, x, true); return; }
