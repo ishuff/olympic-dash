@@ -49,17 +49,16 @@
       });
     }
     function done() { if (last >= 0) at(1e9); else rows.forEach(function (R) { R.sum.textContent = R.at.textContent = ''; }); }
-    // late: how many seconds of it have passed already. sound: where the notes go. then: when it stands still
-    box.play = function (late, sound, then) {
+    // late: how many seconds of it have passed already. sound: where the notes go. then: when it stands still. clock: seconds by a clock of the caller's own, which may be paused
+    box.play = function (late, sound, then, clock) {
       then = then || function () {}; if (last < 0 || KIT.reduced || late > box.ends) { done(); then(); return; } var t0 = performance.now() - late * 1000; cues = cues.filter(function (c) { return c[0] >= late; }).sort(function (a, b) { return a[0] - b[0]; }); at(late);
-      (function frame() { if (!box.isConnected) return; var t = (performance.now() - t0) / 1000; at(t); while (cues.length && cues[0][0] <= t) { var c = cues.shift(); if (sound) sound.play(c[1], c[2]); } if (t < box.ends) requestAnimationFrame(frame); else { done(); then(); } })();
+      (function frame() { if (!box.isConnected) return; var t = clock ? clock() : (performance.now() - t0) / 1000; at(t); while (cues.length && cues[0][0] <= t) { var c = cues.shift(); if (sound) sound.play(c[1], c[2]); } if (t < box.ends) requestAnimationFrame(frame); else { done(); then(); } })();
     };
     done(); return box;
   }
 
   /* ---------- the podium ----------
-     On the hill, at night, under the northern lights: Aerials' own picture and steps. The steps are empty until the last points are in and the lines have changed places; then third, second, and the winner, and only with the winner the words. The colours are the ones everybody has in Aerials and Diving, by the order in which they came into the cup */
-  var UP = { 1: 0, 2: -2 * BEAT, 3: -4 * BEAT };        // when each step is taken, in seconds from the winner's
+     On the hill, at night, under the northern lights: Aerials' own picture and steps. Everybody waits beside the steps until the last points are in and the lines have changed places; then third, second and the winner run and bound up (dance.js), and only with the winner the words. The colours are the ones everybody has in Aerials and Diving, by the order in which they came into the cup */
   function podium(o) {
     var q = o.cup, root = el('section', 'aerials h2 cupend'), c = el('canvas'), sheet = el('div', 'sheet final'), alive = true, t0 = performance.now(), place = {}, TRIM = { '#e8623f': '#cfe3f7' }, A = Aerials.COLOURS; q.table.forEach(function (x) { place[x[0]] = x[3]; });
     var own = {}; q.who.forEach(function (id, i) { own[id] = A[i % A.length]; }); function dot(id) { var d = el('i', id === o.me ? 'dot own' : 'dot'); d.style.background = own[id]; return d; }
@@ -68,9 +67,9 @@
     if (q.tie) sheet.append(el('p', 'tie', 'Level on points. ' + (you ? 'You' : names[0]) + (q.tie === 'firsts' ? ' won more sports.' : ' did better in the last sport.')));
     var T = table(q, o.me, dot, ''); if (q.table.length > 5) T.classList.add('many'); sheet.append(T); var go = el('button', 'primary', q.next ? 'On to the ' + q.next.n : q.n + ' again'), foot = el('div', 'foot two'), out = el('button', 'link', 'Waiting room'), again = q.next && el('button', 'link', q.n + ' again'); if (again) foot.append(again); else foot.classList.remove('two'); foot.append(out); sheet.append(go, foot);
     [go, again, out].forEach(function (b) { if (b) b.type = 'button'; }); function start(k, b) { b.onclick = function () { [go, again].forEach(function (x) { if (x) x.disabled = true; }); b.textContent = 'Starting'; o.start(k); }; } start(q.next ? q.next.k : q.k, go); if (again) start(q.k, again); out.onclick = o.out;
-    var bar = el('header'), x = el('button', 'out', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = function () { x.disabled = true; o.leave(); }; bar.append(el('span', 'rnd'), x); root.append(c, bar, sheet); sheet.classList.add('still'); o.root.append(root); var V = new Venue(c, { reduced: KIT.reduced, angle: 10, hour: 2 }); V.podium(q.table.filter(function (x) { return x[3] < 4; }).slice(0, 5).map(function (x) { return { main: own[x[0]], trim: TRIM[own[x[0]]], place: x[3], at: UP[x[3]] }; }), 0); V.hushed = true;
-    // gold: when the winner steps up, once the table stands still
-    var sound = new Aerials.Sound(KIT), gold = 1e9, told = false; sound.wake(); T.play(0, sound, function () { gold = (performance.now() - t0) / 1000 + (KIT.reduced ? 0 : 6 * BEAT); });
+    var bar = el('header'), x = el('button', 'out', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = function () { x.disabled = true; o.leave(); }; bar.append(el('span', 'rnd'), x); root.append(c, bar, sheet); sheet.classList.add('still'); o.root.append(root); var V = new Venue(c, { reduced: KIT.reduced, angle: 10, hour: 2 }); var all = q.table.map(function (x) { return { main: own[x[0]], trim: TRIM[own[x[0]]], place: x[3], n: q.who.indexOf(x[0]) }; }); all.gold = 0; V.podium(all); V.hushed = true;
+    // gold: when the winner lands on the top step, a heartbeat counted from the beginning of all this: the waiting, the bounding up and the dancing are one rhythm
+    var sound = new Aerials.Sound(KIT), HEART = Dance.HEART, gold = KIT.reduced ? 0.1 : Math.ceil((T.ends + 1.5 * HEART) / HEART - 0.01) * HEART, told = false; sound.wake(); T.play(0, sound);
     function tell() { told = true; V.hushed = false; h2.textContent = says; sheet.classList.remove('still'); sheet.classList.add('told'); sound.play('medals'); }
     (function frame() { if (!alive) return; requestAnimationFrame(frame); V.resize(); var t = (performance.now() - t0) / 1000; if (t >= gold && !told) tell(); V.party = t - gold || 0.001; V.draw(t, null, V.empty('end', V.W > V.H ? 0.62 : Math.min(0.46, (V.H - sheet.offsetHeight) / V.H * 0.86)), true); })();
     return { note: function (s) { go.disabled = false; go.textContent = q.next ? 'On to the ' + q.next.n : q.n + ' again'; if (again) { again.disabled = false; again.textContent = q.n + ' again'; } var p = sheet.querySelector('.note') || el('p', 'note'); p.textContent = s; sheet.insertBefore(p, go); }, close: function () { alive = false; root.remove(); if (sound.band) { if (sound.lent) { sound.band.hush(); sound.band.out.disconnect(); } else sound.band.c.close(); } } };

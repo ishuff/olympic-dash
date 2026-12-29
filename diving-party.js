@@ -60,23 +60,23 @@
     var wide = this.W > this.H, room = this.W * (wide ? 0.58 : 1), span = L.x1 - L.x0 + 0.7, s = Math.min(this.PX * (wide ? 3 : 2.2), room / Math.max(span, 7.0), this.H * u * (wide ? 0.98 : 0.80) / 3.7), k = this.home.k, half = room / s / 2, c = span > 2 * half ? (L.x0 + L.x1) / 2 : clamp(L.mid, L.x1 + 0.35 - half, L.x0 - 0.35 + half);
     return { view: 'live', x: c + ZF * 0.32 * k + (wide ? 0.21 * this.W / s : 0), y: LIP + ZF * k + (u * (wide ? 0.98 : 0.80) - 0.5) * this.H / s, s: s };
   };
-  V.cheering = function (t) { if (!this.party) return cheering.call(this, t); var p = now(this); return this.reduced ? 0 : 0.8 * smooth((p - 0.7) / 0.8) * (1 - smooth((p - 4.2) / 2.6)); };      // the stand is glad for a while, and then it is a quiet evening again
+  V.cheering = function (t) { if (!this.party) return cheering.call(this, t); var p = now(this); return this.reduced ? 0 : 0.8 * smooth((p - 0.7) / 0.8) * (1 - smooth((p - 7.5) / 2.6)); };      // the stand is glad for a while, and then it is a quiet evening again
 
   function now(v) { return v.party === true ? 0 : v.party; }
   function rise(t, a, b, c, d) { return smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c))); }
   // where a person is, for the diver's own drawing, which knows nothing of depth: moved along and up by what the depth is worth in the picture
   function body(v, wx, wy, z, pose, deg) { var N = A.joints(pose), foot = pose.hf0 < 40 ? -Math.min(N.toe0[1], N.toe1[1], N.ank0[1], N.ank1[1]) * B + 0.05 : 0.13; return { x: wx + z * v.pr.r[2], y: wy + z * v.pr.u[2] + foot, z: z, phi: 0, psi: deg * D, tilt: 0, pose: pose, J: N, phase: 'wait' }; }
-  function person(v, L, q, i) {         // on the steps: at rest, and quietly pleased about it
-    var t = v.reduced ? 3 : now(v), P = A.POSE, pose = A.mix(P.stand, P.stand, 0), wx = (q.a + q.b) / 2 + (i - (q.who.length - 1) / 2) * APART, breath = v.reduced ? 0 : Math.sin(t * 1.5 + wx * 2), side = wx < L.mid - 0.2 ? 1 : wx > L.mid + 0.2 ? -1 : 0, k, hand, late = i * 0.25 + (q.pl === 3 ? 0.5 : 0);
-    pose.a0 = pose.a1 = 13 + breath * 0.8; pose.k0 = pose.k1 = 12; pose.ab = 3; pose.bow = -5 - breath; pose.hd = -2;
-    if (q.pl === 1) { k = rise(t, 0.9 + late, 2.1 + late, 5.0, 6.8); hand = i % 2 ? 0 : 1; pose['e' + hand] = lerp(5, 158, k); pose['a' + hand] = lerp(13, 24, k); pose['k' + hand] = 12 + (v.reduced ? 0 : Math.sin(t * 2.6) * 7 * k); pose.hd = lerp(-2, -10, k); }
-    else { k = rise(t, 1.5 + late, 2.5 + late, 5.6, 7.0); hand = side > 0 ? 0 : 1; pose['e' + hand] = lerp(5, 30, k); pose['a' + hand] = lerp(13, 3, k); pose['k' + hand] = lerp(12, 116, k); pose.hd = lerp(-2, 20, k); }      // a hand to the medal, and a look at it
-    return body(v, wx, LIP + q.h, ZF + DEPTH * 0.5, pose, 90 - (side ? side * 16 : 6));
+  // Beside the steps, up in two strides and a bound, and then for joy: all of it is in dance.js, on the beat of the oars. The winner lands a stroke and a little after the medals begin; whoever is second or first comes from the left, whoever is third from the right
+  function person(v, L, q, i) {
+    var z = ZF + DEPTH * 0.5, dx = z * v.pr.r[2], dy = z * v.pr.u[2] - 0.05, west = q.pl < 3, S = L.st, k = q.pl === 1 && S[0].pl === 2 ? S[0].who.length : 0, x0 = west ? S[0].a - 0.62 - (k + i) * 0.5 : S[S.length - 1].b + 0.95 + i * 0.85, t = v.party === true ? 0 : v.party - Scene.STROKE - 0.3;
+    var o = Dance.medal({ t: t, place: q.pl, kind: [0, 1, 4, 2][q.pl] + i * 2, still: v.reduced, from: [x0 + dx, LIP + dy, west ? 62 : 118], to: [(q.a + q.b) / 2 + (i - (q.who.length - 1) / 2) * APART + dx, LIP + q.h + dy, 90 - (q.pl === 2 ? 16 : q.pl === 3 ? -16 : 6)], big: B });
+    o.z = z; o.phase = 'wait'; o.lost = false; o.tin = t / Dance.HEART >= [0, 0, -0.5, -1][q.pl] ? q.pl : 0; o.since = t; return o;
   }
-  function medal(v, x, o, pl, i) {
-    var s = v.eye.s, b = A.basis(o), J = o.J, at = function (f, u, r) { var w = A.put(b, [f, u, r]); return v.at3(o.x + w[0] * B, o.y + w[1] * B, w[2] * B); }, sh = J.sho, c = at(0.085, lerp(J.mid[1], sh[1], 0.34), 0), a = at(sh[0] + 0.045, sh[1] + 0.036, -0.045), d = at(sh[0] + 0.045, sh[1] + 0.036, 0.045), r = 0.135 * s, t = v.reduced ? 9 : now(v), g = rise(t, 1.1 + i * 0.35, 1.5 + i * 0.35, 1.6 + i * 0.35, 2.4 + i * 0.35);
+  function medal(v, x, o, face) {      // on the chest: it narrows as the chest turns away, and an arm in front of it is in front of it
+    var s = v.eye.s, b = A.basis(o), J = o.J, at = function (f, u, r) { var w = A.put(b, [f, u, r]); return v.at3(o.x + w[0] * B, o.y + w[1] * B, w[2] * B); }, sh = J.sho, c = at(0.085, lerp(J.mid[1], sh[1], 0.34), 0), a = at(sh[0] + 0.045, sh[1] + 0.036, -0.045), d = at(sh[0] + 0.045, sh[1] + 0.036, 0.045), n = at(0.085, sh[1], 0);
+    var r = 0.135 * s, pl = o.tin, thin = Math.max(0.18, Math.sqrt(face)), lean = Math.atan2(n[0] - c[0], c[1] - n[1]), g = v.reduced ? 0 : smooth((o.since - 0.5 - pl * 0.35) / 0.25) * (1 - smooth((o.since - 0.9 - pl * 0.35) / 0.5));
     x.strokeStyle = DEEP; x.lineWidth = 0.055 * s; x.lineCap = 'butt'; x.lineJoin = 'miter'; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(c[0], c[1] - r * 0.7); x.lineTo(d[0], d[1]); x.stroke();
-    x.fillStyle = TIN[pl][0]; x.beginPath(); x.arc(c[0], c[1], r, 0, TAU); x.fill(); x.fillStyle = TIN[pl][1]; x.beginPath(); x.arc(c[0], c[1], r, -1.9, 0.75); x.quadraticCurveTo(c[0] + r * 0.45, c[1] - r * 0.45, c[0] + Math.cos(-1.9) * r, c[1] + Math.sin(-1.9) * r); x.fill();
+    x.save(); x.translate(c[0], c[1]); x.rotate(lean); x.scale(thin, 1); x.fillStyle = TIN[pl][0]; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); x.fillStyle = TIN[pl][1]; x.beginPath(); x.arc(0, 0, r, -1.9, 0.75); x.quadraticCurveTo(r * 0.45, -r * 0.45, Math.cos(-1.9) * r, Math.sin(-1.9) * r); x.fill(); x.restore();
     if (g > 0.01) { var R = r * 2.6 * g, k, e; x.fillStyle = 'rgba(255,248,226,' + (0.9 * g).toFixed(3) + ')'; x.beginPath(); for (k = 0; k < 8; k++) { e = k % 2 ? 0.16 : 1; x.lineTo(c[0] + r * 0.4 + Math.sin(k * TAU / 8) * R * e, c[1] - r * 0.4 - Math.cos(k * TAU / 8) * R * e); } x.fill(); }      // the low sun finds each of them once
   }
   function block(v, x, L, m) {          // one piece of concrete. The ends come up from the deck in a curve, as the tower's pier does
@@ -88,7 +88,8 @@
     x.fillStyle = m ? K.under : mix(K.cool, P.far[0], 0.52); x.beginPath(); p = at(a.a - R, 0, ZF); x.moveTo(p[0], p[1]); c = at(a.a, 0, ZF); p = at(a.a, a.h, ZF); x.quadraticCurveTo(c[0], c[1], p[0], p[1]); S.forEach(function (q) { p = at(q.a, q.h, ZF); x.lineTo(p[0], p[1]); p = at(q.b, q.h, ZF); x.lineTo(p[0], p[1]); }); c = at(b.b, 0, ZF); p = at(b.b + R, 0, ZF); x.quadraticCurveTo(c[0], c[1], p[0], p[1]); x.closePath(); x.fill(); if (m) return;
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = mix(K.end, P.far[0], 0.05); S.forEach(function (q) { p = at((q.a + q.b) / 2, q.h / 2, ZF); x.font = '600 ' + (Math.min(0.62, q.h * 0.86) * v.eye.s).toFixed(1) + 'px Jost, sans-serif'; x.fillText(q.pl, p[0], p[1] + 0.03 * v.eye.s); });
   }
-  function steps(v, x, L) { if (!L.st.length) return; block(v, x, L); var n = 0; L.st.forEach(function (q) { q.who.forEach(function (p, i) { var o = person(v, L, q, i); v.athlete(x, o, p); medal(v, x, o, q.pl, n++); }); }); }
+  function steps(v, x, L) { if (!L.st.length) return; block(v, x, L); L.st.slice().sort(function (a, b) { return b.pl - a.pl; }).forEach(function (q) { q.who.forEach(function (p, i) { v.athlete(x, person(v, L, q, i), p); }); }); }
+  V.medal = function (x, o, face) { medal(this, x, o, face); };
   function mirrored(v, x, o, who) { x.save(); x.translate(0, -2 * o.z * v.pr.u[2] * v.eye.s); v.athlete(x, o, who, true); x.restore(); }
 
   // the rest of the group, on the edge with their feet in the water

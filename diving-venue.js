@@ -277,7 +277,7 @@
   V.stand = function (x, t) {
     if (this.pr.id[0] === 'f') return; var s = this.eye.s, up = this.nobody ? 0 : this.cheering(t), n, row, self = this;
     if (this.pr.k > 0.01) { x.fillStyle = 'rgba(' + this.P.shadow + ',.20)'; for (n = 0; n <= BAYS; n++) { var a = PIER + n * BAY - 0.1 - TIERS * RUN * SUN[0] / SUN[1], g = (BZ - FAR) * SUN[0] / SUN[1]; poly(x, [[a, BZ], [a + WIDE, BZ], [a + WIDE - g, FAR], [a - 0.18 - g, FAR]].map(function (p) { return self.at3(p[0], LIP, p[1]); })); } } this.place(x, this.standTile());
-    if (up > 0.02) { x.lineCap = 'round'; x.lineWidth = 0.085 * s; SKIN.forEach(function (c, k) { x.strokeStyle = mix(c, self.P.haze, 0.2); x.beginPath(); for (row = 0; row < TIERS; row++) for (n = 0; n < BAYS * 4; n++) { if (!self.taken(row, n) || hash(row * 31 + n) > 0.42 || Math.floor(hash(row * 7 + n * 11) * 3) !== k) continue; var p = self.seat(row, n), q = self.at3(p[0], p[1], p[2]), h = up * (0.75 + 0.25 * Math.sin(t * 6 + n + row)); if (q[0] > self.W + 9) continue; [-1, 1].forEach(function (d) { x.moveTo(q[0] + d * 0.12 * s, q[1] - 0.55 * s); x.lineTo(q[0] + d * 0.25 * s, q[1] - (0.55 + 0.42 * h) * s); }); } x.stroke(); }); }
+    if (up > 0.02) { x.lineCap = x.lineJoin = 'round'; x.lineWidth = 0.075 * s; SKIN.forEach(function (c, k) { x.strokeStyle = mix(c, self.P.haze, 0.2); x.beginPath(); for (row = 0; row < TIERS; row++) for (n = 0; n < BAYS * 4; n++) { if (!self.taken(row, n) || hash(row * 31 + n) > 0.42 || Math.floor(hash(row * 7 + n * 11) * 3) !== k) continue; var p = self.seat(row, n), q = self.at3(p[0], p[1], p[2]), h = up * (0.75 + 0.25 * Math.sin(t * 6 + n + row)); if (q[0] > self.W + 9) continue; [-1, 1].forEach(function (d) { x.moveTo(q[0] + d * 0.12 * s, q[1] - 0.55 * s); x.lineTo(q[0] + d * (0.25 + 0.03 * h) * s, q[1] - (0.42 + 0.24 * h) * s); x.lineTo(q[0] + d * 0.20 * s, q[1] - (0.55 + 0.48 * h) * s); }); } x.stroke(); }); }
     this.judges(x);
   };
   V.judges = function (x) {
@@ -418,7 +418,7 @@
     [0, 1].forEach(function (i) {
       var k = i ? 1 : -1, hip = pt([0, -0.005, k * 0.040]), kn = pt(J['knee' + i]), an = pt(J['ank' + i]), to = pt(J['toe' + i]), sh = pt(J['sh' + i]), el = pt(J['elb' + i]), ha = pt(J['hand' + i]);
       add((kn[2] + an[2]) / 2, function () { col(body); limb(x, an, 0.034 * R_, to, 0.020 * R_); limb(x, kn, 0.052 * R_, an, 0.034 * R_); limb(x, hip, 0.076 * R_, kn, 0.054 * R_); });
-      add((hip[2] * 2 + kn[2]) / 3 - 0.004, function () { col(main); limb(x, hip, 0.081 * R_, mid(hip, kn, 0.34), 0.072 * R_); });      // the leg of the suit
+      add(Math.min((hip[2] * 2 + kn[2]) / 3 - 0.004, (kn[2] + an[2]) / 2 - 0.001), function () { col(main); limb(x, hip, 0.081 * R_, mid(hip, kn, 0.34), 0.072 * R_); });      // the leg of the suit
       add((sh[2] + ha[2]) / 2 + (ha[2] < 0 ? -0.05 : 0.05), function () { col(body); limb(x, sh, 0.050 * R_, el, 0.038 * R_); limb(x, el, 0.037 * R_, ha, 0.027 * R_); x.beginPath(); x.arc(ha[0], ha[1], 0.033 * R_, 0, TAU); x.fill(); });
     });
     add(0, function () { // the trunk, in two pieces so that it can curl and arch. In front the suit comes up to the collar with a cream band; behind it is cut low, with one strap
@@ -427,6 +427,7 @@
       if (face > -0.30) { hull(w0, w1, 0.073, mid(w0, c0, 0.80), mid(w1, c1, 0.80), 0.078); var a = mid(w0, c0, 0.30), d = mid(w1, c1, 0.30), dx = c0[0] - w0[0], dy = c0[1] - w0[1], l = Math.hypot(dx, dy) || 1, e = 0.075 * R_ + Math.hypot(a[0] - d[0], a[1] - d[1]) / 2; dx /= l; dy /= l; x.strokeStyle = CREAM; x.lineCap = 'butt'; x.lineWidth = 0.036 * R_; x.beginPath(); x.moveTo((a[0] + d[0]) / 2 - dy * e, (a[1] + d[1]) / 2 + dx * e); x.lineTo((a[0] + d[0]) / 2 + dy * e, (a[1] + d[1]) / 2 - dx * e); x.stroke(); }
       else { var n = pt([J.sho[0] - 0.05, J.sho[1] + 0.01, 0]), q = pt([-0.05, J.mid[1] + 0.02, 0]); x.lineCap = 'round'; x.lineWidth = 0.034 * R_; x.beginPath(); x.moveTo(q[0], q[1]); x.lineTo(n[0], n[1]); x.stroke(); }
     });
+    if (o.tin && !m && !sink && face > 0.04) add(-0.03, function () { if (!self.rim) self.medal(x, o, face); });      // after the chest and before an arm that is in front of it
     var hd = pt(J.head), T = J.tip, top = pt([J.head[0] + Math.sin(T) * 0.1, J.head[1] + Math.cos(T) * 0.1, 0]), fc = pt([J.head[0] + Math.cos(T) * 0.040 - Math.sin(T) * 0.026, J.head[1] - Math.sin(T) * 0.040 - Math.cos(T) * 0.026, 0]), look = -(fc[2] - hd[2]) / 0.045;
     add(hd[2] * 0.5 - 0.013, function () { // head and cap: cream all over from behind, a dark face when it turns to us
       var nk = pt([J.sho[0], J.sho[1], 0]), R = 0.074 * R_, an = Math.hypot(top[1] - hd[1], top[0] - hd[0]) < 0.02 * R_ ? 0 : Math.atan2(top[1] - hd[1], top[0] - hd[0]) + Math.PI / 2; col(body); limb(x, nk, 0.040 * R_, hd, 0.040 * R_); x.save(); x.translate(hd[0], hd[1]); x.rotate(an); x.beginPath(); x.ellipse(0, 0, R * 0.93, R * 1.08, 0, 0, TAU); x.fill(); if (self.rim || sink || o.lost) { x.restore(); return; }
