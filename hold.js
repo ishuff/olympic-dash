@@ -3,7 +3,7 @@
    which is everything in a cup, stands still by itself and goes on where it was. So a pause changes no place, no time and no point, and a phone that slept through it needs nothing but the list of pauses to be right again.
    A phone may hear late of a pause: it slept, or had no connection. Until then it runs on, just as if there were no pauses in the world, so a cup without one is never touched by any of this. Whatever it did after the beginning of that
    pause is not taken at the scoreboard (cupCap_, cupBlind_), which knows from v what the phone had heard; and when it hears, it takes that back itself (o.back).
-   Hold.time(t) is that clock. Outside a cup there are no pauses, and it is the time of day.
+   Hold.time(t) is that clock, and Hold.at(t) what it showed or will show at another time. Outside a cup there are no pauses, and it is the time of day.
    together.js says who is here and what may not be interrupted (Hold.open); the rest is below: the sign, the cover, and the one question that is always waiting at the scoreboard, "has anything changed?" */
 (function () {
   'use strict';
@@ -71,11 +71,11 @@
   }
   function step() {
     if (!o || !cup) return; time(o.real()); var t = o.real(), s = stops(t), done = L.filter(function (h) { return h[1] && h[1] <= t; }).length, h = L[L.length - 1];
-    if (s && !held) enter(); if (!s && held) leave(); if (over < 0 || done < over) over = done; if (early && v >= early && !s && h && h[1] && t >= h[1]) early = 0; if (done > over) { over = done; o.go(); } show();        // done: also for a phone that has missed the whole of it; and fewer than before when a pause was taken up again before it was over. early: this phone's own pause, over before it has seen any of it
+    if (s && !held) enter(); var off_ = !s && held && h && !h[1]; if (!s && held) leave(); if (off_) o.go(); if (over < 0 || done < over) over = done; if (early && v >= early && !s && h && h[1] && t >= h[1]) early = 0; if (done > over) { over = done; o.go(); } show();        // done: also for a phone that has missed the whole of it; and fewer than before when a pause was taken up again before it was over. off_: somebody had just started a jump, and it waits for them after all (cupUp_). early: this phone's own pause, over before it has seen any of it
   }
   window.Hold = {
     // o: post, me, real (the scoreboard's time of day), on (there is something to pause), no(now) (when it must not begin: [from, to, what is said meanwhile, it is this phone's own]), facts (what no() went by), told, name, home (where the sign goes), stop, go, leave, cover, back(t) (what was done after t did not happen)
-    open: function (x) { o = x; setInterval(step, 30); }, hear: function (q) { var was = cup; hear(q); if (cup && cup !== was) wait(60); }, time: time, stopped: stopped, clear: clear, show: function () { if (o) show(); },
+    open: function (x) { o = x; setInterval(step, 30); }, hear: function (q) { var was = cup; hear(q); if (cup && cup !== was) wait(60); }, time: time, at: map, stopped: stopped, clear: clear, show: function () { if (o) show(); },
     word: function () { return cup ? { at: cup, can: true, v: v, holds: L } : null; },
     see: function () { return { cup: cup, v: v, holds: L, held: held, early: early, tried: !!tried }; } };
 })();

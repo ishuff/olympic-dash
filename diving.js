@@ -5,6 +5,7 @@
   var D = DiveJump, rules = AerialRules.For(D);
   /* The sounds, by the game's own band. A pool holds its breath: feet on the platform, air, water. b: the band, t: when, k: how long, or which entry (0 to 5) */
   var SOUNDS = {
+    step: function (b, t) { b.drum(t + 0.16, 0.05, 92); b.hiss(t + 0.15, 0.10, 0.016, 'lowpass', 900, 400, 0.4, 0.01); },                          // a bare foot on the platform
     hush: function (b, t) { b.hiss(t, 3.0, 0.016, 'lowpass', 520, 340, 0.5, 1.2); },                  // water moving against the side
     push: function (b, t, k) {                                                                         // the weight going down, and leaving. An armstand only lets go
       if (k > 3) { b.hiss(t + k - 0.5, 0.5, 0.020, 'bandpass', 900, 500, 0.3, 0.3); return; }

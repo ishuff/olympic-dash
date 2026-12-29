@@ -27,7 +27,8 @@
     H0 = v.H;
   }
   function rest() { v = null; at = ''; folk = []; sheet = glass = null; if (c) { c.width = c.height = 1; c.style.display = 'none'; } }
-  W_.rest = rest; W_.skin = function (world, hour) { return SKIN[world] ? SKIN[world][(hour || 0) % 3] : null; };
+  W_.rest = rest; W_.venue = function (world, hour) { return v && at === world && sky === hour ? v : null; };          // the place as it is painted now, for the event that opens over it
+  W_.skin = function (world, hour) { return SKIN[world] ? SKIN[world][(hour || 0) % 3] : null; };
 
   /* ---------- who is here ---------- */
   function gather(st, dt) {        // somebody new appears in a breath, and the others make room

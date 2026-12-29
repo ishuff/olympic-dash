@@ -42,7 +42,7 @@
   var KEYS = ['hf0', 'hf1', 'kf0', 'kf1', 'lean', 'ab', 'e0', 'e1', 'a0', 'a1', 'k0', 'k1', 'hd', 'sk', 'w0', 'w1'];
   function P(hf, kf, lean, ab, e, a, k, hd, more) { var p = { hf0: hf, hf1: hf, kf0: kf, kf1: kf, lean: lean, ab: ab, e0: e, e1: e, a0: a, a1: a, k0: k, k1: k, hd: hd, sk: 0, w0: 0, w1: 0 }; for (var i in more) p[i] = more[i]; return p; }
   var POSE = {
-    ready: P(26, 40, 12, 2, 32, 22, 40, 6), push: P(62, 58, 38, 2, -30, 16, 18, 6), tuck: P(106, 84, 56, 2, 74, 6, 74, -34), stand: P(52, 62, 22, 2, 52, 30, 30, -4), nerves: P(60, 74, 24, 2, 62, 58, 22, -2),
+    ready: P(26, 40, 12, 2, 32, 22, 40, 6), coil: P(78, 88, 44, 2, -24, 14, 34, -14), drive: P(62, 70, 58, 3, -62, 16, 26, -34, { e1: 96, k1: 58 }), gather: P(62, 78, 50, 3, 14, 14, 50, -26, { e1: 40, k1: 60 }), skate: P(60, 66, 56, 4, 98, 14, 56, -32, { e1: -64, k1: 24 }), tuck: P(106, 84, 56, 2, 74, 6, 74, -34), stand: P(52, 62, 22, 2, 52, 30, 30, -4), nerves: P(60, 74, 24, 2, 62, 58, 22, -2),
     tall: P(5, 8, 2, 1.5, 143, 5, 4, -4, { e0: 187, a0: 12, k0: 3 }), point: P(5, 8, 2, 1.5, 88, 5, 4, -2, { e0: 172, a0: 8, k0: 5 }), reach: P(-5, 3, 1, 1, 168, 8, 8, -14), reachShy: P(18, 22, 30, 2, 118, 34, 20, -6),
     lay: P(-20, 4, -4, 1, 128, 46, 3, -30), wrap: P(10, 14, 0, 0.5, 44, 4, 122, 6), show: P(-4, 2, 0, 2, 70, 80, 3, -8), knees: P(122, 128, 4, 3, 64, 10, 62, 16), pike: P(112, 5, 14, 1, 74, 6, 4, 22),
     cue0: P(2, 4, 0, 1, 172, 8, 4, 2, { e0: 26, a0: 30, k0: 84 }), cue1: P(2, 4, 0, 1, 26, 30, 84, 2, { e0: 172, a0: 8, k0: 4 }),        // one arm thrown down across the body, the other still high: that is what starts a twist
@@ -84,6 +84,8 @@
     parts.forEach(function (m) { var x = m[0][0] - J.com[0], y = m[0][1] - J.com[1]; I += m[1] * (x * x + y * y + (m[2] || 0)); }); J.I = I / M;
     J.sole = [(J.sole0[0] + J.sole1[0]) / 2, (J.sole0[1] + J.sole1[1]) / 2, 0]; return J;
   }
+  // a leg from the hip to where its ankle has to be (f forward, u up, in body heights): how far the hip and the knee are bent, in degrees
+  function leg(f, u, th, sh) { var d = clamp(Math.hypot(f, u), 0.05, (th + sh) * 0.9999), a = Math.acos(clamp((th * th + d * d - sh * sh) / (2 * th * d), -1, 1)), b = Math.acos(clamp((sh * sh + d * d - th * th) / (2 * sh * d), -1, 1)); return [(Math.atan2(f, -u) + a) / D, (a + b) / D]; }
   function turn(phi, v) { var c = Math.cos(phi), s = Math.sin(phi); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; }        // from the body's axes to the hill's, no twist
 
   /* ---------- the jumps ----------
@@ -156,7 +158,7 @@
     var c = this.com(this.air), hit = this.hit = at(DOWN, 'x', c[0] + g[0] * B), vy = this.v0[1] - G * this.air, stopS = at(DOWN, 'x', STOPX).s, br = null;
     this.vDown = -vy; w = this.vOut = this.v0[0] * Math.cos(FALL) - vy * Math.sin(FALL); s = hit.s; t = 0; this.out = [{ t: 0, s: s, v: w }];
     while (t < 12 && w > 0) { var q = at(DOWN, 's', s); if (q.a < -0.30) w += G * Math.sin(-q.a) * 0.5 * h; else { if (br === null) br = w * w / 2 / Math.max(6, stopS - s); w = Math.max(0, w - br * h); } s += w * h; t += h; this.out.push({ t: t, s: s, v: w }); }
-    this.rest = t; this.touch = this.show(T0 + this.air); this.lift = this.show(T0); this.over = this.touch + this.rest + 1.8; this.snow = null;
+    this.rest = t; this.touch = this.show(T0 + this.air); this.lift = this.show(T0); this.calm = this.wait + this.t1; this.over = this.touch + this.rest + 1.8; this.snow = null;
   }
   function usual(code) { for (var i = 0; i < TIERS.length; i++) if (TIERS[i][1].indexOf(code) >= 0) return Math.min(10, i ? i + 1 : 0); return 6; }        // a jump named without a number of answers, on a drawing board or in a test: as high as such a jump usually goes
   var J = Jump.prototype;
@@ -172,7 +174,7 @@
      Which of the two, the jump's own number says, so it is the same on every phone and in every replay. The more turns, the likelier both; three turns, always. t: seconds of the run */
   J.stands = function () { return (this.seed * 0.6180339887) % 1 < [0.3, 0.4, 0.6, 2][this.trick.flips] ? POSE.tall : POSE.point; };
   J.running = function (t) {
-    var top = this.stands(), rise = this.t1 - 0.46, off = [[this.runs - 0.24, top], [this.runs, poseAt(this.trick, 0)]], p = keys([[0, mix(POSE.ready, POSE.stand, 0.5)], [0.28, POSE.push], [0.62, POSE.stand], [1.15, POSE.tuck], [rise, POSE.tuck], [rise + 0.46, top]].concat(off), t);
+    var top = this.stands(), rise = this.t1 - 0.46, off = [[this.runs - 0.24, top], [this.runs, poseAt(this.trick, 0)]], p = t < OVER_ ? away(t + GO * BEAT) : keys([[rise, POSE.tuck], [rise + 0.46, top]].concat(off), t);
     if (t > rise && t < rise + 0.6) { var q = keys([[rise + 0.08, POSE.tuck], [rise + 0.60, top]], t); p = mix(p, p, 0); ['e0', 'e1', 'a0', 'a1', 'k0', 'k1'].forEach(function (i) { p[i] = q[i]; }); }          // the legs first, the arms a little after
     return p;
   };
@@ -185,12 +187,31 @@
     return { x: g.x - o[0] * B, y: g.y - o[1] * B, phi: phi, psi: 0, tilt: 0, pose: pose, J: N, ground: g };
   }
 
+  /* ---------- ready, and gone: one push, one skate ----------
+     They stand a little behind the gate until they start. Then the near ski drives them off, the body low, and on the next beat the far one skates, and by the go (wait) they have the speed the hill takes over from: START.
+     Two movements and no more, and the first answers the finger at once. T: seconds since the start, whatever comes before the go (GO beats). set: 0 to 1, the knees after the first of two taps, on their own phone only.
+     air: seconds since the turn began, so that the breathing knows nothing of the start */
+  var BEAT = 1 / 0.36 / 5, GO = 2, FIRST = 2.3, OFF_ = 0.34, SKATE = 0.36, OVER_ = 0.46;        // FIRST: the speed after the push. How long the push lasts, and the skate. OVER_: this long after the go both skis are together again, and they are in the crouch
+  function out(u) { u = clamp(u, 0, 1); return 1 - (1 - u) * (1 - u); }          // at once, and then easing off: how a push goes
+  function gone(T) { var U = function (u) { return u < 0 ? 0 : u < 1 ? u * u - u * u * u / 3 : u - 1 / 3; }; return FIRST * OFF_ * U(T / OFF_) + (START - FIRST) * SKATE * U((T - BEAT) / SKATE); }          // how far that has taken them
+  function away(T) { return T < 0.30 ? mix(POSE.coil, POSE.drive, out(T / 0.30)) : keys([[0.30, POSE.drive], [BEAT, POSE.gather], [BEAT + 0.32, POSE.skate], [GO * BEAT, POSE.skate], [GO * BEAT + OVER_, POSE.tuck]], T); }
+  // the skis, each on its own way. o: standing on both of them, in this pose. The one that pushes stays where it was in the snow, leaves it behind them, and swings through to the front. No leg is ever quite straight: the last of a push comes out of the ankle
+  function strides(o, s, T) {
+    if (T <= 0 || T >= GO * BEAT + OVER_) return o; var back = [BEAT + 0.31, 0.28], long = [0.50, 0.36], pose = mix(o.pose, o.pose, 0), at_ = [], up = [], i, g, d, q, w;
+    at_[1] = T < back[1] ? -gone(T) : lerp(lerp(-gone(back[1]), 0.16, smooth((T - back[1]) / long[1])), 0, smooth((T - GO * BEAT) / OVER_)); at_[0] = lerp(lerp(lerp(0, 0.20, out(T / 0.30)), -0.53, smooth((T - BEAT + 0.06) / 0.40)), 0, smooth((T - back[0]) / long[0]));
+    for (i = 0; i < 2; i++) { w = clamp((T - back[i]) / long[i], 0, 1); up[i] = Math.sin(Math.PI * Math.pow(w, 0.7)) * (1 - w * 0.4); g = at(UP, 's', s + at_[i]); d = turn(-o.phi, [(g.x - o.x) / B - Math.sin(g.a) * (SOLE + 0.095 * up[i]), (g.y - o.y) / B + Math.cos(g.a) * (SOLE + 0.095 * up[i])]); w = Math.hypot(d[0], d[1]) / (THIGH + SHIN); if (w > 0.94) { w = (0.94 + 0.05 * (1 - Math.exp((0.94 - w) / 0.05))) / w; d = [d[0] * w, d[1] * w]; } q = leg(d[0], d[1], THIGH, SHIN); pose['hf' + i] = q[0]; pose['kf' + i] = q[1]; at_[i] = g.a - 0.19 * up[i]; }
+    q = joints(pose); for (i = 0; i < 2; i++) pose['w' + i] += (at_[i] - o.phi - q['pitch' + i]) / D; o.pose = pose; o.J = joints(pose); return o;
+  }
+  J.ready = function (shown) {
+    var T = shown - this.wait + GO * BEAT, breath = this.air === undefined ? shown : this.air, set = T > 0 ? Math.max(this.set || 0, smooth(T / 0.14)) : this.set || 0, pose = mix(POSE.ready, POSE.stand, 0.18 * (Math.sin(breath * 2.6) * 0.5 + 0.5)), s = GATE - gone(GO * BEAT) + (T > 0 ? gone(T) : 0), o;
+    if (set) pose = mix(pose, T > 0 ? away(T) : POSE.coil, set); o = strides(stood(UP, s, pose), s, T); o.phase = 'wait'; o.v = 0; return o;
+  };
   // where everything is, `shown` seconds into the show
   J.at = function (shown) {
     var t = this.time(shown) - this.wait, k = this.trick, o, p, r;
-    if (t < 0) { o = stood(UP, GATE, mix(POSE.ready, POSE.stand, 0.18 * (Math.sin(shown * 2.6) * 0.5 + 0.5) + 0.5 * smooth((t + 0.55) / 0.5))); o.phase = 'wait'; o.v = 0; }
+    if (t < 0) o = this.ready(shown);
     else if (t < this.runs) {
-      r = row(this.run, t); o = stood(UP, r.s, this.running(t)); o.phase = 'run'; o.v = r.v;
+      r = row(this.run, t); o = strides(stood(UP, r.s, this.running(t)), r.s, t + GO * BEAT); o.phase = 'run'; o.v = r.v;
     } else if (t < this.runs + this.air) {
       t -= this.runs; var T = this.turned, lo = 0, hi = T.length - 1, m, w = this.again ? t : clamp((shown - this.lift) / (this.touch - this.lift), 0, 1) * this.air; while (hi - lo > 1) { m = (lo + hi) >> 1; if (T[m] > w) hi = m; else lo = m; }        // the turning keeps its own even time: live, that of the show; in a film (again), the jump's own
       p = (lo + (w - T[lo]) / (T[hi] - T[lo])) / (T.length - 1);
@@ -287,6 +308,7 @@
     if (this.snow) return this.snow; var r = rng(this.seed * 7919 + 13), L = this.snow = [], i, T0 = this.wait, t, q, p;
     var add = function (t0, x, y, vx, vy, life, size, soft, z) { L.push({ t0: t0, x: x, y: y, vx: vx, vy: vy, l: life, r: size, soft: soft, z: z }); };
     for (t = 0.5; t < this.runs; t += 0.022) { q = row(this.run, t); p = at(UP, 's', q.s); var d = q.v / 16, hard = this.brakes && t > this.t1 && t < this.t2 ? 2.4 : 1; if (r() < d * hard) add(T0 + t, p.x - 0.6, p.y + 0.05, q.v * Math.cos(p.a) * 0.45 + r() * 1.4, q.v * Math.sin(p.a) * 0.45 + r() * 1.7 * d * hard, 0.35 + r() * 0.4, 0.03 + r() * 0.06, false, (r() - 0.5) * 1.6); }
+    [[0.02, 0.26, 0], [BEAT, 0.30, 1]].forEach(function (k) { for (i = 0; i < 16; i++) { q = r(); p = at(UP, 's', GATE - gone(GO * BEAT) + (k[2] ? gone(k[0] + q * k[1]) - 0.35 : 0)); add(T0 - GO * BEAT + k[0] + q * k[1], p.x - 0.1 - r() * 0.3, p.y + 0.04, -0.6 - r() * 2.2, 0.7 + r() * 1.5, 0.30 + r() * 0.30, 0.03 + r() * 0.05, false, (r() - 0.5) * 0.8); } });        // what the push and the skate throw back
     for (i = 0; i < 26; i++) add(T0 + this.runs + r() * 0.05, -0.2 - r() * 0.8, -0.1 - r() * 0.9, 1.5 + r() * 4, 3 + r() * 5.5, 0.5 + r() * 0.6, 0.03 + r() * 0.06, false, (r() - 0.5) * 2);
     return L;
   };
@@ -325,6 +347,6 @@
   function steady(m, come, gone, more) { var p = m.rate = clamp((gone - come) / (LONG - BEFORE - AFTER), more && more.slow || SLOWEST, more && more.land ? BRISK : 1); m.from = come - BEFORE * p; m.to = gone + AFTER * p; m.long = (m.to - m.from) / p; return Object.assign(m, more); }
   function settled(j) { return j.rest + 0.25; }        // seconds after the landing is shown when the run is over: round, still, in front of the judges, whatever the landing was. Until then nobody looks away
   function still(x, y, pose, psi) { var N = joints(pose), phi = -pose.lean * D, o = turn(phi, N.sole); return { x: x - o[0] * B, y: y - o[1] * B, phi: phi, psi: psi * D, tilt: 0, pose: pose, J: N, ground: at(DOWN, 'x', x), phase: 'out', v: 0, stands: true }; }       // somebody just standing there
-  root.AerialJump = { steady: steady, EYE: EYE, settled: settled, wait: 1.7, ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
+  root.AerialJump = { leg: leg, BEATS: GO, steady: steady, EYE: EYE, settled: settled, wait: 1.7, ALMOST: ALMOST, OVER: OVER, TELL: 0.70, TIERS: TIERS, SOON: SOON, moments: moments, still: still, LATE: LATE, Jump: Jump, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, hill: hill, joints: joints, mix: mix, turn: turn, B: B, G: G, grade: grade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.AerialJump;

@@ -257,6 +257,11 @@
     if (this.world && rebuild) this.build();
   };
   S.setWorld = function (world, skyIndex, seed) { this.world = world; this.pal = SKIES[world][skyIndex % SKIES[world].length]; this.seed = seed || 7; this.reset(); this.build(); };
+  S.shining = function () { var P = this.pal;
+    this.sun = makeTile(420, 420, 1, function (x) {
+      var g = x.createRadialGradient(210, 210, 0, 210, 210, 210); g.addColorStop(0, 'rgba(' + P.glow + ',.95)'); g.addColorStop(0.12, 'rgba(' + P.glow + ',.55)'); g.addColorStop(0.42, 'rgba(' + P.glow + ',.18)'); g.addColorStop(1, 'rgba(' + P.glow + ',0)'); x.fillStyle = g; x.fillRect(0, 0, 420, 420);
+    });
+  };
   S.build = function () {
     var P = this.pal, d = this.dpr, r = rng(this.seed * 977 + 5), win = this.world === 'winter', self = this, FW = 1500, NW = 2100, i;
     this.L = {};
@@ -271,9 +276,7 @@
       if (win) cabin(x, NW * 0.72, f(NW * 0.72 + 12) + 6, P.tree, P.snowOn, '#ffd27a'); else cabin(x, NW * 0.46, f(NW * 0.46) + 24, P.tree, null, '#ffd27a');
       mist(x, NW, 170, win ? 70 : 96, 168, P.haze, win ? 0.55 : 0.30);
     });
-    this.sun = makeTile(420, 420, 1, function (x) {
-      var g = x.createRadialGradient(210, 210, 0, 210, 210, 210); g.addColorStop(0, 'rgba(' + P.glow + ',.95)'); g.addColorStop(0.12, 'rgba(' + P.glow + ',.55)'); g.addColorStop(0.42, 'rgba(' + P.glow + ',.18)'); g.addColorStop(1, 'rgba(' + P.glow + ',0)'); x.fillStyle = g; x.fillRect(0, 0, 420, 420);
-    });
+    this.shining();
     this.trees = []; this.treeShade = [];
     [0, 1, 2, 3, 4].forEach(function (i) {
       var h = lerp(74, 128, hash(i + 40 + self.seed)), w = h * lerp(0.36, 0.46, hash(i + 60));

@@ -21,12 +21,21 @@
   var hz = function (n) { return 440 * Math.pow(2, (n - 69) / 12); };
 
   /* ---------- the band ---------- */
+  // A page has one way out for its sound, opened once, by a tap and by nothing else. While the machine is starting its sound, opening one holds the page up until that is done: four seconds, measured on Windows in a cup that
+  // had been paused, in the middle of the change to the next sport. And one that no tap has opened may not play anyway
+  function context() { var C = window.AudioContext || window.webkitAudioContext, u = navigator.userActivation; if (!band && C && !(u && !u.hasBeenActive)) { band = new Band(new C()); setTimeout(ready, 700); setTimeout(ready, 1100); } return band && band.c; }
+  // An event, a table of points and a podium each play on a band of their own. To set one up takes long enough to be seen (its echo), so two are made ready soon after the first tap, and go round: whoever is done gives theirs back,
+  // and the one that has rested longest goes out next, so that nothing of what it last played is still in it
+  var spare = [];
+  function ready() { var b = new Band(band.c); b.out.disconnect(); spare.push(b); }
+  function lend() { if (!band) return null; if (!spare.length) ready(); var b = spare.shift(), g = b.out.gain; g.cancelScheduledValues(0); g.setValueAtTime(0.8, b.c.currentTime); b.out.connect(b.c.destination); return b; }
+  function back(b) { b.hush(); b.out.disconnect(); spare.push(b); }
   function Band(ctx) {
-    var c = this.c = ctx, press = c.createDynamicsCompressor(), room = c.createConvolver(), n = Math.floor(c.sampleRate * 2.6), ir = c.createBuffer(2, n, c.sampleRate), i, k, d;
-    for (k = 0; k < 2; k++) { d = ir.getChannelData(k); for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
+    var c = this.c = ctx, press = c.createDynamicsCompressor(), room = c.createConvolver(), n = Math.floor(c.sampleRate * 2.6), old = c.kept, ir = old ? old.ir : c.createBuffer(2, n, c.sampleRate), i, k, d;        // the echo and the hiss are worked out once
+    if (!old) for (k = 0; k < 2; k++) { d = ir.getChannelData(k); for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
     room.buffer = ir; this.out = c.createGain(); this.dry = c.createGain(); this.wet = c.createGain(); this.wet.gain.value = 0.30; this.dry.connect(press); this.wet.connect(room); room.connect(press);
     press.threshold.value = -16; press.ratio.value = 5; this.low = c.createGain(); press.connect(this.low); this.low.connect(this.out); this.out.connect(c.destination); this.tones = []; this.out.gain.value = 0;
-    this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate); d = this.noise.getChannelData(0); for (i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = old ? old.noise : c.createBuffer(1, c.sampleRate, c.sampleRate); if (old) return; d = this.noise.getChannelData(0); for (i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; c.kept = { ir: ir, noise: this.noise };
   }
   Band.prototype.to = function (g, send, pan) { var x = g; if (pan && this.c.createStereoPanner) { x = this.c.createStereoPanner(); x.pan.value = pan; g.connect(x); } x.connect(this.dry); if (send) { var s = this.c.createGain(); s.gain.value = send; x.connect(s); s.connect(this.wet); } };
   Band.prototype.env = function (t, a, peak, hold, rel) { var g = this.c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, t + Math.max(a, hold)); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(a, hold) + rel); return g; };
@@ -107,7 +116,7 @@
     if (still.paused) { var p = still.play(); if (p) p.catch(function () { /* the next tap tries again */ }); }
   }
   function wake() {
-    if (!on || held || document.hidden) return; if (!band) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return; voice(true); band = new Band(new C()); } else voice(true);
+    if (!on || held || document.hidden) return; if (!context()) return; voice(true);
     if (band.c.state !== 'running') { var p = band.c.resume(); if (p) p.catch(function () { /* the next tap tries again */ }); }
   }
   // a cup is paused (hold.js), or goes on. The band's own time stops with it, so the piece goes on in the middle of the bar. The start's three tones are counted anew, by the race's clock
@@ -121,7 +130,7 @@
     if (g.n !== seen) { if (g.n > seen) band.move(g.kind, g.world, t + 0.02); seen = g.n; } if (next < t) next = t + 0.05; while (next < t + 0.55) next += band.bar(g.world, bar++, next, g.e);
   }
   function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
-  window.__music = { running: function () { return on && band && band.c.state === 'running' ? band.c : null; }, Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, hold: hold, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
+  window.__music = { open: context, lend: lend, back: back, running: function () { return on && band && band.c.state === 'running' ? band.c : null; }, Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, hold: hold, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
   if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);

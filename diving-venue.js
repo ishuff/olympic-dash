@@ -13,7 +13,7 @@
   function vgrad(x, y0, y1, stops) { var g = x.createLinearGradient(0, y0, 0, y1); stops.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
 
   function Venue(canvas, opts) {
-    opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.world = 'summer'; this.seed = 7; this.cam = 0; this.t = 0; this.flakes = []; for (var i = 0; i < 16; i++) this.flakes.push([hash(i + 1), hash(i + 101), lerp(0.4, 1, hash(i + 201))]); this.light(opts.hour !== undefined ? opts.hour : opts.like ? opts.like.hour : 0); this.view(opts.angle === undefined ? 10 : opts.angle); this.resize();
+    opts = opts || {}; this.c = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.cap = 2; this.reduced = !!opts.reduced; this.like = opts.like; this.world = 'summer'; this.seed = 7; this.cam = 0; this.t = 0; this.flakes = []; for (var i = 0; i < 16; i++) this.flakes.push([hash(i + 1), hash(i + 101), lerp(0.4, 1, hash(i + 201))]); this.light(opts.hour !== undefined ? opts.hour : opts.like ? opts.like.hour : 0); this.view(opts.angle === undefined ? 10 : opts.angle); this.resize();
   }
   var V = Venue.prototype;
   var DIVER = { sunrise: ['#463447', '#2a1f2b'], noon: ['#463447', '#2a1f2b'], dusk: ['#4e2344', '#331b3c'] };        // evening aubergine, the stadium's own shadow; and a deeper one for the reflection, so that the hands are never lost in the pool. Under the dusk sky the athlete is the rowers' dark
@@ -28,7 +28,10 @@
     var b = this.c.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, this.cap); if (!b.width || !b.height || (this.W === b.width && this.H === b.height && this.dpr === dpr)) return;
     this.W = b.width; this.H = b.height; this.dpr = dpr; this.c.width = Math.round(b.width * dpr); this.c.height = Math.round(b.height * dpr); this.u = clamp(Math.min(this.W / 390, this.H / 700), 0.5, 1.8); this.PX = 22 * this.u; this.wide = this.W > this.H; this.build(); if (this.jump) this.film(this.jump);
   };
-  V.build = function () { S.build.call(this); this.tiles = {}; this.towns = null; this.puff = tile(64, 64, 1, function (x) { var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,238,.80)'); g.addColorStop(0.55, 'rgba(255,250,238,.36)'); g.addColorStop(1, 'rgba(255,250,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }); };
+  V.build = function () {
+    var like = this.like, self = this; if (like && like.tiles && like.dpr === this.dpr && like.PX === this.PX && like.hour === this.hour) { ['sun', 'tiles', 'towns', 'puff'].forEach(function (k) { self[k] = like[k]; }); return; }        // another picture of the same place, as large as this one: its paintings will do
+    S.shining.call(this); this.tiles = {}; this.towns = null; this.puff = tile(64, 64, 1, function (x) { var g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,250,238,.80)'); g.addColorStop(0.55, 'rgba(255,250,238,.36)'); g.addColorStop(1, 'rgba(255,250,238,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); });
+  };
 
   /* ---------- the camera: it stands still, and leans in a little. Each view is a place to stand and a slow breath ---------- */
   V.film = function (j) { this.jump = j; this.reel2 = null; this.held = null; };
@@ -79,7 +82,7 @@
     this.wear();
     var x = this.x, W = this.W, H = this.H, none = eye === true, j = none ? null : this.jump, o; if (view && view.view) { if (view.s) eye = view; view = view.view; } if (eye === true) eye = null; who = who || { main: RED }; this.t = t; this.eye = this.shot(t, view, none); if (eye) this.eye = eye; if (on && j) { if (on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone > on.out ? on.gone - on.out : undefined; if (!eye || !eye.stage) this.eye = this.follow(on); }
     if (j) j.splashes(on ? on.out < 0 ? null : this.held === null ? undefined : this.held : undefined); var wet = on ? on.gone === undefined ? t : j.touch + on.gone : t;        // the water goes on through the wait, though the jump's own seconds stand still
-    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.own : this.now || t; this.sea(wet);
+    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); o = j ? on && on.gone !== undefined ? j.live(on.gone, on.out) : j.at(t) : null; this.t = on ? on.air === undefined ? on.own : on.air : this.now || t; this.sea(wet);
     if (this.pr.near) { this.fromAbove(x, t, o, who); return o; } if (on) t = on.own;
     this.gy = this.at3(0, 0, 0)[1]; this.bz = Math.pow(this.eye.s / this.PX, 0.35) * lerp(1, this.u, 0.6); this.wallY = this.gy - (this.pr.k * (this.pr.id[0] === 'f' ? 12 : WALL) + LIP) * this.eye.s; this.hor = this.wallY - 1.1 * this.eye.s + 6;
     this.sky(x); if (this.heights && o && !view && !eye) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.slow) / 0.28)); window.Aerials.heights(this, x); } this.ground(x); if (this.guests && this.P.id !== 'noon') S.air.call(this, x, W, H, this.gy, this.t, this.P, false); this.stand(x, t); this.water(x); x.save(); this.inPool(x); this.shine(x, t); this.tower(x, true); if (o) this.diver(x, o, who, true); if (on && on.felt >= 0 && on.out < 0.5) this.felt(x, on.felt, on.out, who.main); this.rings(x, wet); x.restore(); this.coping(x);

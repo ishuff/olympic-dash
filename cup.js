@@ -72,7 +72,7 @@
     var sound = new Aerials.Sound(KIT), HEART = Dance.HEART, gold = KIT.reduced ? 0.1 : Math.ceil((T.ends + 1.5 * HEART) / HEART - 0.01) * HEART, told = false; sound.wake(); T.play(0, sound);
     function tell() { told = true; V.hushed = false; h2.textContent = says; sheet.classList.remove('still'); sheet.classList.add('told'); sound.play('medals'); }
     (function frame() { if (!alive) return; requestAnimationFrame(frame); V.resize(); var t = (performance.now() - t0) / 1000; if (t >= gold && !told) tell(); V.party = t - gold || 0.001; V.draw(t, null, V.empty('end', V.W > V.H ? 0.62 : Math.min(0.46, (V.H - sheet.offsetHeight) / V.H * 0.86)), true); })();
-    return { note: function (s) { go.disabled = false; go.textContent = q.next ? 'On to the ' + q.next.n : q.n + ' again'; if (again) { again.disabled = false; again.textContent = q.n + ' again'; } var p = sheet.querySelector('.note') || el('p', 'note'); p.textContent = s; sheet.insertBefore(p, go); }, close: function () { alive = false; root.remove(); if (sound.band) { if (sound.lent) { sound.band.hush(); sound.band.out.disconnect(); } else sound.band.c.close(); } } };
+    return { note: function (s) { go.disabled = false; go.textContent = q.next ? 'On to the ' + q.next.n : q.n + ' again'; if (again) { again.disabled = false; again.textContent = q.n + ' again'; } var p = sheet.querySelector('.note') || el('p', 'note'); p.textContent = s; sheet.insertBefore(p, go); }, close: function () { alive = false; root.remove(); sound.rest(); } };
   }
   window.Cup = { hour: hour, course: course, words: words, table: table, podium: podium, NAME: NAME, LEVELS: LEVELS };
 })();

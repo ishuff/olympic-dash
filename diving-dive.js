@@ -160,10 +160,25 @@
   J.turnAt = function (t) { var i = clamp(t / this.steady, 0, 1) * this.n, j = Math.min(this.n - 1, Math.floor(i)); return this.phi0 + this.trick.way * (t >= this.steady ? this.turned[this.n] + WMEET * (t - this.steady) : lerp(this.turned[j], this.turned[j + 1], i - j)); };
   function ramp(t) { var e = 0.22, k = 1 / (1 - e); t = clamp(t, 0, 1); return t < e ? k * t * t / (2 * e) : t > 1 - e ? 1 - k * (1 - t) * (1 - t) / (2 * e) : k * (t - e / 2); }
 
+  /* ---------- ready, and step, step, go ----------
+     As on the snow (aerials-jump.js: ready, set, air). Forward dives: a step up to the edge, and the other foot beside it. Whoever has their back to the water takes the same two backwards, and shorter, until their heels are over it. An armstand has no feet to step with: it breathes twice */
+  // the first step answers the finger, the second comes on the next beat; and then they stand at the edge, quite still, until the go. That is where word of the start has time to go round
+  var BEAT = 1 / 0.36 / 5, BEATS = 4, GLIDE = 0.42; function step(T) { return clamp(T / GLIDE, 0, 1); }
+  J.ready = function (shown) {
+    var t = shown - this.wait, near = smooth((t + 0.5) / 0.5), breath = this.air === undefined ? shown : this.air, set = Math.max(this.set || 0, smooth(shown / 0.2)), T = t + BEATS * BEAT, u = [step(T), step(T - BEAT)], w = [smooth(u[0]), smooth(u[1])], half = (w[0] + w[1]) / 2, far = this.psi0 ? 0.42 : 0.74, i, o, pose, hip, an, off, q, dip = 0, push = 0, b;
+    if (this.arm) { o = this.stood(mix(POSE.fold, POSE.hand, 0.04 * (Math.sin(u[0] * Math.PI) + Math.sin(u[1] * Math.PI))), 0, 'hand'); o.phase = 'wait'; o.t = t; return o; }
+    pose = mix(POSE.stand, POSE.breath, lerp(0.35 + 0.35 * Math.sin(breath * 1.7), 1, near)); if (set) pose = mix(pose, POSE.crouch, 0.24 * set * (1 - w[0])); o = this.stood(pose, 0); o.phase = 'wait'; o.t = t; hip = [o.x - far * (1 - half), o.y];
+    if (half > 0 && half < 1) {
+      b = basis(o); for (i = 0; i < 2; i++) { an = this.world(o, o.J['ank' + i]); q = Math.hypot(an[0] - o.x, an[1] - o.y); off = Math.abs(far * (w[i] - half) + an[0] - o.x); dip = Math.max(dip, Math.sqrt(Math.max(0, q * q - (an[0] - o.x) * (an[0] - o.x))) - Math.sqrt(Math.max(0, q * q - off * off))); push += Math.sin(u[i] * Math.PI) * (i ? -1 : 1); } hip[1] -= dip; pose = mix(pose, pose, 0);
+      for (i = 0; i < 2; i++) { an = this.world(o, o.J['ank' + i]); off = [(an[0] - far * (1 - w[i]) - hip[0]) / B, (an[1] + 0.11 * Math.sin(u[i] * Math.PI) - hip[1]) / B]; q = AerialJump.leg(off[0] * b.f[0] + off[1] * b.f[1], off[0] * b.u[0] + off[1] * b.u[1], THIGH, SHIN); pose['hf' + i] = q[0]; pose['kf' + i] = q[1]; }
+      q = this.psi0 ? 15 : 26; pose.e0 -= q * push; pose.e1 += q * push; o.pose = pose; o.J = joints(pose);
+    }
+    o.x = hip[0]; o.y = hip[1]; return o;
+  };
   // where everything is, `shown` seconds into the show
   J.at = function (shown) {
     var t = shown - this.wait, o, k = this.trick, g = this.grade();
-    if (t < 0) { o = this.arm ? this.stood(POSE.fold, 0, 'hand') : this.stood(mix(POSE.stand, POSE.breath, 0.35 + 0.35 * Math.sin(shown * 1.7) + 0.3 * smooth((t + 0.5) / 0.5)), 0); o.phase = 'wait'; o.t = t; return o; }
+    if (t < 0) return this.ready(shown);
     if (t < this.runs) { o = this.start(t); o.t = t; return o; }
     t = this.time(shown) - this.lift; if (!this.shut && shown > this.tells) o = this.ends(shown - this.tells); else o = shown < this.touch ? this.fly(t) : this.after(shown - this.touch, -1); o.t = t; if (o.grade === undefined) o.grade = g; return o;
   };
@@ -259,6 +274,6 @@
     return L.sort(function (x, y) { return y.weight - x.weight; });
   }
   function settled() { return 3.05; }        // seconds after the water has answered when it is over: they are up, they have their breath back, and one arm is in the air. The same for every entry
-  root.DiveJump = { TELL: 0.50, TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, settled: settled, wait: 2.3, SOON: SOON, LINE: LINE, DROP: DROP, SLAP: SLAP, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
+  root.DiveJump = { BEATS: BEATS, TELL: 0.50, TIERS: TIERS, rise: rise, CEIL: TOP + 1.25 + rise(10) + 0.95, settled: settled, wait: 2.3, SOON: SOON, LINE: LINE, DROP: DROP, SLAP: SLAP, even: even, moments: moments, LATE: LATE, Jump: Dive, TRICKS: TRICKS, GRADES: GRADES, POSE: POSE, joints: joints, mix: mix, basis: basis, put: put, B: B, G: G, TOP: TOP, grade: grade, ringAt: ringAt, fade: fade };
 })(typeof window !== 'undefined' ? window : globalThis);
 if (typeof module !== 'undefined') module.exports = globalThis.DiveJump;

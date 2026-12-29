@@ -125,7 +125,8 @@
   V.track = function (j) {            // down the run and up the ramp: one glide, slow to begin and slow to end, and then it stands
     var h = 1 / 60, n = Math.ceil((j.lift + 0.2) / h), T = [], H = this.H, W = this.W, F = this.frame(), z = this.PX * 1.18, i, t, o, p, k, u, x, y, s, K = [], far;
     for (i = 0; i <= n; i++) {
-      t = Math.min(i * h, j.lift); o = j.at(t); p = o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; k = clamp((i * h - j.wait + 0.35) / (j.lift - j.wait + 0.25), 0, 1); k = k * k * k * (k * (k * 6 - 15) + 10);
+      t = Math.min(i * h, j.lift); o = j.at(Math.max(t, j.wait));        // until the go it stands still, and they step up to the gate
+      p = o.com ? [o.com[0], o.com[1]] : [o.ground.x, o.ground.y + 1.1]; k = clamp((i * h - j.wait + 0.35) / (j.lift - j.wait + 0.25), 0, 1); k = k * k * k * (k * (k * 6 - 15) + 10);
       x = p[0] + (0.5 - 0.34) * W / z; y = p[1] + (0.47 - 0.5) * H / z; s = z * Math.pow(F.s / z, k); u = p[0] + (0.5 - 0.12) * W / s; x = lerp(x, F.x, k); T.push([Math.min(F.x, u - soft(u - x)), lerp(y, F.y, k), s]); K.push(k);        // never so far ahead that they are left behind
     }
     o = j.at(j.touch - 0.02); far = (o.com ? o.com[0] : o.ground.x) + 2.5 + 0.03 * W / F.s - (T[n][0] + W / F.s / 2); if (far > 0) T.forEach(function (q, i) { q[0] += far * K[i]; });          // the longest jumps: the still view stands a little further down the hill from the beginning, so that the skis never leave the picture. Its height and size stay the same for everybody
@@ -154,10 +155,10 @@
   V.Y = function (y, z) { return this.H / 2 - (y + this.ky * z - this.cam.y) * this.cam.s; };
 
   /* ---------- one frame ---------- */
-  // on: what a live landing adds. { own: seconds since the turn began, which go on while the jump's own stand still; gone: since the touch, or undefined; out: since they came out, or -1; felt: since the tap, or -1 }
+  // on: what a live landing adds. { own: seconds since they started, which go on while the jump's own stand still; air: since the turn began, for whatever moves by itself; gone: since the touch, or undefined; out: since they came out, or -1; felt: since the tap, or -1 }
   // who: { main: the athlete's colour }. cam: a camera of your own; with an angle of its own, if it has one. empty: nobody on the hill
   V.draw = function (t, who, cam, empty, on) {
-    this.wear(); var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; if (on && j && on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.cam = cam || (on ? this.follow(on) : this.shot(t)); this.jt = t; this.t = on ? on.own : this.now || t; if (cam && cam.angle !== undefined) this.view(cam.angle);
+    this.wear(); var x = this.x, W = this.W, H = this.H, j = empty ? null : this.jump, self = this, was = this.angle; this.none = !!empty; if (on && j && on.gone !== undefined && on.out >= 0 && this.held === null) this.held = on.gone - on.out; this.cam = cam || (on ? this.follow(on) : this.shot(t)); this.jt = t; this.t = on ? on.air === undefined ? on.own : on.air : this.now || t; if (cam && cam.angle !== undefined) this.view(cam.angle);
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this.sky(x); this.distance(x); this.woodsBehind(x); if (this.heights && !empty && !cam) { if (on) this.heights.come = Math.min(this.heights.come, 1 - smooth((on.own - j.touch) / 0.28)); window.Aerials.heights(this, x); } this.lights(x, false); this.stand(x); this.snowTop(x); this.judges(x);
     var gone = on ? on.gone : undefined, o = j ? gone !== undefined ? j.live(gone, on.out, this.held) : j.at(t) : null; if (o && cam && cam.stage && o.x > 46.7) { var to = hill.on(46.7); o.y += to.y - o.ground.y; o.x = 46.7; o.ground = to; }        // whoever rode out past the table has come back to it for the mark
     var snow = o && this.thrown(t, gone, on && on.out); if (o) this.shade(x, o); this.ramp(x, o);
