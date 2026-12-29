@@ -12,6 +12,7 @@ body { font-family: Jost, "Avenir Next", "Segoe UI", sans-serif; font-size: 18px
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #fade { position: absolute; inset: 0; background: #22395c; opacity: 0; pointer-events: none; transition: opacity .28s; }
 #fade.on { opacity: 1; }
+#fade > * { display: none; } #fade.held { pointer-events: auto; } #fade.held > * { display: block; position: absolute; color: #fff; animation: soon .5s 1.2s ease-out both; } #finding { left: 24px; right: 24px; top: 42%; text-align: center; font-size: 17px; font-weight: 500; } #findback { left: max(6px, calc(50% - 274px)); bottom: calc(var(--bot) + 6px); min-width: 44px; min-height: 44px; padding: 0 10px; } @keyframes soon { from { opacity: 0; visibility: hidden; } }        /* only when it takes long enough to be wondered at */
 button, input { font: inherit; color: inherit; touch-action: manipulation; }
 button { cursor: pointer; border: 0; background: none; }
 button:focus-visible, input:focus-visible { outline: 3px solid #f0bd4a; outline-offset: 2px; }

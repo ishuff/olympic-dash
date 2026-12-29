@@ -221,7 +221,16 @@
     scene.setWorld(world, i, 1 + Math.floor(Math.random() * 900)); stage.classList.toggle('light', scene.pal.ink === 'light');
     document.querySelector('meta[name=theme-color]').content = scene.pal.sky[0]; document.body.style.background = scene.pal.sky[0]; $('fade').style.background = scene.pal.near;
   }
-  function fadeThrough(fn) { var f = $('fade'); f.classList.add('on'); setTimeout(function () { fn(); requestAnimationFrame(function () { requestAnimationFrame(function () { f.classList.remove('on'); }); }); }, 290); }
+  // From one picture to another, by way of the game's plain colour. dark(): it comes down, and what is given back lifts it again, unless it has come down a second time since: only the last one may show a picture
+  function dark() { var f = $('fade'), n = dark.n = (dark.n || 0) + 1; f.classList.remove('held'); f.classList.add('on'); return function () { if (n === dark.n) f.classList.remove('on', 'held'); }; }
+  function drawn(fn) { requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
+  // held: as long as it says so there is nothing true to show yet, and the plain colour stays, with a line of words and the way back on it. now: at once, without a fade, for a page that is only just opening
+  function fadeThrough(fn, held, now) {
+    var f = $('fade'), lift; if (now) f.style.transition = 'none'; lift = dark(); var mine = dark.n; setTimeout(function () {
+      fn(); f.style.transition = ''; if (held && held() && mine === dark.n) f.classList.add('held');
+      (function see() { if (held && held() && mine === dark.n) { requestAnimationFrame(see); return; } if (mine === dark.n) f.classList.remove('held'); drawn(lift); })();
+    }, now ? 0 : 290);
+  }
   function opened(on) { $('asking').hidden = !on; $('door').setAttribute('aria-expanded', on); drawAsked(true); layout(); }        // the slot and the levels, on the start screen
   function drawPlayer() { var on = !!player; opened(false); $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
   function takeName() { if (player) return true; var n = clean($('name').value); if (!n) { $('who').classList.add('missing'); $('nudge').hidden = false; $('name').focus(); layout(); return false; } player = n; store.set('name', n); drawLeads(); return true; }
@@ -378,7 +387,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, dark: dark, drawn: drawn, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

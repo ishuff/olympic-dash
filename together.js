@@ -67,7 +67,7 @@
   function pull() {
     if (busy) return; clearTimeout(timer); var body = want(); if (!body) return; var hope = wish[body.of]; if (body.room === 'level') { body.lv = old(hope); body.c = hope.k; body.l = hope.lv; body.v = (man(body.of) || {}).v || 0; } busy = true; var was = mode;
     post(body).then(function (d) { lost = 0; if (mode !== 'off') take(d, body, hope); }, function () { lost++; if (/^(start|cup|plan|world|same|level)$/.test(body.room)) queue.unshift(body); if (mode !== 'off') paint(); })
-      .then(function () { busy = false; if (mode === 'off' && !queue.length) return; timer = after((queue.length || mode === 'joining' && body.room !== 'join') && !lost ? 0 : lost ? 2500 : mode !== was ? 200 : Hold.stopped() ? 20000 : mode === 'race' && T() < 0 && !race.cup || mode === 'lobby' && (still || crew.some(function (p) { return !plain(p.id); })) ? 1100 : mode === 'race' || mode === 'done' || mode === 'cup' || mode === 'wait' ? 3000 : mode === 'full' ? 4000 : 2000, pull); });
+      .then(function () { busy = false; if (mode === 'off' && !queue.length) return; timer = after((queue.length || mode === 'joining' && body.room !== 'join') && !lost ? 0 : lost ? 2500 : mode !== was ? 200 : past.wait ? (past.wait = false, 500) : Hold.stopped() ? 20000 : mode === 'race' && T() < 0 && !race.cup || mode === 'lobby' && (still || crew.some(function (p) { return !plain(p.id); })) ? 1100 : mode === 'race' || mode === 'done' || mode === 'cup' || mode === 'wait' ? 3000 : mode === 'full' ? 4000 : 2000, pull); });
   }
   function take(d, body, hope) {
     if (mode === 'air' && !(air && air.out) || body.room === 'leave') return;
@@ -79,8 +79,9 @@
     if (d.players.some(function (p) { return p.id === me; }) && !(body.room === 'row' && body.race && !race)) crewed(d, body, hope); if (cupped(d)) return; if (!race || !race.cup) { if (Hold.see().cup) Hold.clear(); cup.d = null; }        // no cup is on: its clock and all that was said of it end here
     if (mode === 'race' || mode === 'done') { if (d.phase === 'race' && d.id === race.id && !d.out) news(d); else if (!race.cut) { race.cut = true; keep(); settle(); if (race.done) pay(); } if (d.told) race.told = true; paint(); return; }
     if (body.room === 'row' && body.race) return;                                             // a late reply about the race just left
+    if (d.phase === 'race' && past.id === d.id && clock() - past.at < 9000) { past.wait = true; return; }        // this phone has seen the end of that event and has said so, and the word is still on its way: not in again
     if (d.phase === 'race' && !d.wait && !d.out && d.players.some(function (p) { return p.id === me; })) { land(); if (mode === 'podium') open(); begin(d); return; }
-    world = d.world; same = !!d.same; sky = (d.phase === 'race' ? d.id : d.id + 1) % 3;                        // the same sky on every phone, from the waiting room to the finish
+    if (will && (will.body === body || d.phase === 'race')) will = null; world = will ? will.world : d.world; same = !!d.same; sky = (d.phase === 'race' ? d.id : d.id + 1) % 3;                        // the same sky on every phone, from the waiting room to the finish
     if (d.wait) { mode = 'wait'; overAt = 0; }
     if (mode === 'wait') {                                                                    // give the finishers a moment with their podium, then go in
       room = d.players; var over = d.phase === 'lobby' || d.players.every(function (p) { return p.done || d.now - p.seen > AWAY; }) || d.now > d.startAt + (SHOWS[d.world] ? 40 * 60000 : d.limit || LIMIT);
@@ -88,7 +89,7 @@
       else if (!overAt) overAt = clock(); if (over && (d.phase === 'lobby' || clock() - overAt > 6000)) mode = 'joining'; paint(); return;
     }
     if (d.out) { mode = 'joining'; return; }
-    mode = 'lobby'; room = d.players; keep(); var was = still; plan = d.plan || ''; still = !!d.pick && !chosen; if (was && !still) fold(paint); else paint();
+    mode = 'lobby'; room = d.players; keep(); var was = still; plan = will ? will.plan : d.plan || ''; still = !!d.pick && !chosen; if (was && !still) fold(paint); else paint();
   }
 
   /* ---------- what everybody is asked: a subject, which is each person's own, and a level, which anyone may change until the gun. The room settles close taps (Room.js).
@@ -150,20 +151,20 @@
     if (d.stale) { var s = d.stale.map(function (n) { return n === KIT.player() ? 'you' : n; }), say = 'For a cup, ' + s.join(' and ') + (s.length > 1 || s[0] === 'you' ? ' need' : ' needs') + ' to refresh the page.'; if (cup.end) cup.end.note(say); else KIT.toast(say); $('tgstart').disabled = chosen = false; return mode === 'podium'; }
     if (mode === 'podium') { cup.out = !here && !d.wait; if (!q && d.phase === 'lobby') return true; if (d.wait || !here) return true; }        // the podium stays for as long as somebody wants to look at it
     if (!q || !here || d.wait || d.out) {
-      if (race && race.cup || mode === 'cup' || mode === 'air') { if (cup.gone) return true; cup.gone = true; KIT.fade(function () { land(); Hold.clear(); race = null; ask = null; room = []; mode = 'joining'; open(); keep(); paint(); pull(); }); return true; }        // it has gone on without this phone, or it is over: in again by the door
+      if (race && race.cup || mode === 'cup' || mode === 'air') { if (cup.gone) return true; cup.gone = true; KIT.fade(function () { land(); Hold.clear(); race = null; ask = null; room = []; mode = 'joining'; open(); keep(); paint(); pull(); }, joining); return true; }        // it has gone on without this phone, or it is over: in again by the door
       return false;
     }
     cup.gone = false; if (q.over && (cup.past === d.id || !q.who.some(function (id) { return id === me; }))) return false;        // back in the waiting room, or somebody who was not in this cup
     if (mode !== 'podium') Hold.hear(q);
     if (race && race.cup && race.id === d.id) { race.cup = q; race.shut = q.shut; return false; } if (cup.id === d.id) { cup.d = d; if (mode === 'cup') room = d.players; return true; } cup.id = d.id; cup.d = d; if (air) air.out = true;
-    if (mode === 'joining' || mode === 'wait' || mode === 'lobby') { turn(d); return true; } when(q.show - 290 * K, function () { if (cup.id === d.id && mode !== 'off') KIT.fade(function () { if (cup.id === d.id && mode !== 'off') turn(cup.d); }); }); return true;
+    if (mode === 'joining') { turn(d); return true; } var over_ = function () { if (cup.id === d.id && mode !== 'off') KIT.fade(function () { if (cup.id === d.id && mode !== 'off') turn(cup.d); }); }; if (mode === 'wait' || mode === 'lobby') over_(); else when(q.show - 290 * K, over_); return true;
   }
   // at a moment by the cup's clock, and not while it is paused
   function when(at, fn) { after(0, function look() { var w = at - now(); if (w <= 0 && !Hold.stopped()) fn(); else after(Math.max(20, Math.min(200, w)), look); }); }
   // The picture changes: to the start of the next sport, or to the podium
   function turn(d) {
     var q = d.cup; land(); cup.at = q.show; cup.said = false; ask = null; race = null; room = d.players; world = d.world; sky = Cup.hour(world, q.i, q.seq.length); row.on = still = false; lanes.any = false; open(); view.clear(); $('tgcall').classList.remove('go');
-    if (q.over) { Hold.clear(q.at); mode = 'podium'; root.classList.remove('between', 'named'); cup.out = false; $('tgquit').hidden = true; cup.end = Cup.podium({ root: root, cup: q, me: me, leave: leave, start: function (k) { act({ room: 'cup', id: me, k: k }); }, out: function () { KIT.fade(function () { land(); cup.past = d.id; room = []; mode = 'joining'; open(); keep(); paint(); pull(); }); } }); keep(); paint(); pull(); return; }
+    if (q.over) { Hold.clear(q.at); mode = 'podium'; root.classList.remove('between', 'named'); cup.out = false; $('tgquit').hidden = true; cup.end = Cup.podium({ root: root, cup: q, me: me, leave: leave, start: function (k) { act({ room: 'cup', id: me, k: k }); }, out: function () { KIT.fade(function () { land(); cup.past = d.id; room = []; mode = 'joining'; open(); keep(); paint(); pull(); }, joining); } }); keep(); paint(); pull(); return; }
     if (SHOWS[world]) { mode = 'cup'; keep(); } else begin(d); board(d); paint(); pull();
   }
   /* A sprint asks everybody the same, so it cannot know what each of them had in a chase. But in a cup its questions are settled by the cup and its place in it: every phone can tell from the beginning what is still to come,
@@ -173,28 +174,32 @@
   function kept(q, pool) { var out = {}, S = sheet(q, pool); Object.keys(S).forEach(function (i) { S[i].forEach(function (qs) { qs.forEach(function (x) { out[x.id] = 1; }); }); }); return out; }
   // the points so far, under the next start
   function board(d) { var q = d.cup, at = d.from.map(function (p) { return p.id; }), t = Cup.table(q, me, function (id) { var i = at.indexOf(id), e = i < 0 ? el('i', 'dot out') : dot(i, id === me); return e; }, q.n), box = $('tgcup'); box.textContent = ''; box.append(t); box.hidden = false; cup.ends = t.ends * 1000; var s = new Aerials.Sound(KIT); if (t.ends) s.wake(); t.play(Math.max(0, (now() - q.show) / 1000), s, function () { setTimeout(function () { s.rest(); }, 3000); }, function () { return (now() - q.show) / 1000; }); }
-  function pickEvent(w) { var go = function () { chosen = true; still = false; plan = ''; world = w; paint(); }; if (still) fold(go); else if (world === w && !plan) return; else go(); act({ room: 'world', id: me, world: w }); }
-  function pickCup(k) { var go = function () { chosen = true; still = false; plan = k; world = 'winter'; paint(); }; if (still) fold(go); else if (plan === k) return; else go(); act({ room: 'plan', id: me, k: k }); }        // its sports are drawn when it starts: until then everybody stands on the snow
+  // will: what this phone has just chosen, until the scoreboard has answered that. An answer already on its way was given before, and would bring the event of a moment ago back into the picture
+  var will = null, past = {}; function choose(body, w, k) { will = { body: body, world: w, plan: k }; act(body); }
+  function pickEvent(w) { var go = function () { chosen = true; still = false; plan = ''; world = w; paint(); }; if (still) fold(go); else if (world === w && !plan) return; else go(); choose({ room: 'world', id: me, world: w }, w, ''); }
+  function pickCup(k) { var go = function () { chosen = true; still = false; plan = k; world = 'winter'; paint(); }; if (still) fold(go); else if (plan === k) return; else go(); choose({ room: 'plan', id: me, k: k }, 'winter', k); }        // its sports are drawn when it starts: until then everybody stands on the snow
   function why(s) { clearTimeout(why.t); $('tgwhy').textContent = s; if (s) why.t = setTimeout(function () { why(''); }, 12000); }
   var WHY = ['Each phone gets its own questions. Your neighbour will probably see different ones.', 'Players on the same subject and level get the same questions, in the same order. The answers sit in different places, so look at your own phone.'];
 
   /* ---------- in and out ---------- */
   function behind_(v) { $('title').inert = $('panel').inert = v; }        // the start screen lies behind: nothing there is read out or reached with a key
-  function open() { root.hidden = false; behind_(true); window.__od.away = true; if (!view) view = new Above($('above'), { reduced: KIT.reduced }); last = performance.now(); awake(); if (!open.on) { open.on = true; requestAnimationFrame(loop); } }
-  function enter() { if (!KIT.takeName()) return; KIT.fetch(); badge(); pay(); $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }); }
+  // On the way in this phone knows only what was on the last time. The plain colour stays until it has heard
+  function joining() { return mode === 'joining'; }
+  function open() { root.hidden = false; $('tgcall').classList.remove('go'); $('tgcall').textContent = ''; will = null; behind_(true); window.__od.away = true; if (!view) view = new Above($('above'), { reduced: KIT.reduced }); last = performance.now(); awake(); if (!open.on) { open.on = true; requestAnimationFrame(loop); } }
+  function enter() { if (!KIT.takeName()) return; KIT.fetch(); badge(); pay(); $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }, joining); }
   function close() { land(); Hold.clear(); cup = {}; plan = ''; mode = 'off'; race = null; ask = null; queue = []; crew = []; wish = {}; $('tgwho').hidden = $('tgstart').hidden = true; $('tgkey').className = 'off'; lanes.any = row.on = still = chosen = false; keep(); root.hidden = true; behind_(false); $('tgquit').hidden = true; window.__od.away = false; if (lock) { try { lock.release(); } catch (e) { /* already gone */ } lock = null; } }
   function leave() { var cut = race && race.cut; if (race && race.done) pay(); KIT.fade(function () { close(); if (!cut) act({ room: 'leave', id: me }); }); }
-  function again() { if (race && race.over && !race.told && !race.cut) queue.push(report()); if (race && race.done) pay(); KIT.fade(function () { open(); var old = me; badge(); if (old !== me) queue.push({ room: 'leave', id: old }); race = null; ask = null; room = []; crew = []; wish = {}; mode = 'joining'; view.clear(); keep(); paint(); pull(); }); }
+  function again() { if (race && race.over && !race.told && !race.cut) queue.push(report()); if (race && race.done) pay(); KIT.fade(function () { land(); open(); var old = me; badge(); if (old !== me) queue.push({ room: 'leave', id: old }); race = null; ask = null; room = []; crew = []; wish = {}; mode = 'joining'; view.clear(); keep(); paint(); pull(); }, joining); }
   function awake() { if (navigator.wakeLock && navigator.wakeLock.request && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () { /* the phone said no */ }); }
 
   /* ---------- Aerials and Diving: another kind of event, all in its own files (aerials*.js, diving*.js). It keeps its own time and makes its own calls until it is over ---------- */
   // Outside a cup the screen goes to the game's plain colour and stays so until the event is there, however slow the connection: under the waiting picture lies the river from above, and it must not show through
   var BLANK = 300; function fly(d) {
-    var q = d.cup, S = q && q.sprint, asks = q && sheet(q, d.pool)[q.i]; race = null; ask = null; if (!q) { mode = 'air'; keep(); $('fade').classList.add('on'); after(BLANK * K, function () { if (mode === 'air') paint(); }); } var blank = performance.now() + BLANK, end = q ? function () { if (air) { air.out = true; pull(); } } : function () { land(); again(); }, n = d.pool ? d.pool[KIT.at()] : 0, all = KIT.bank(), Wire = Aerials.SPORTS[d.world].room || AerialRoom;
+    var q = d.cup, S = q && q.sprint, asks = q && sheet(q, d.pool)[q.i], lift, left = false; race = null; ask = null; if (!q) { mode = 'air'; keep(); lift = KIT.dark(); after(BLANK * K, function () { if (mode === 'air') paint(); }); } var blank = performance.now() + BLANK, end = q ? function () { if (air) { air.out = true; pull(); } } : function () { if (left) return; left = true; past = { id: d.id, at: clock() }; if (air && air.room.last_) air.room.last_(); again(); }, n = d.pool ? d.pool[KIT.at()] : 0, all = KIT.bank(), Wire = Aerials.SPORTS[d.world].room || AerialRoom;
     air = { room: new Wire({ url: ROOM, group: KIT.group(), me: me, id: d.id, startAt: d.startAt, people: d.from, seed: q ? seeds(q, q.i) : '', rounds: S && S.rounds, asked: S && S.asked, secs: S && S.secs, hold: q ? Hold : null, hidden: function () { return document.visibilityState === 'hidden'; }, out: end, ready: function (w) {
       if (!q && performance.now() < blank) { var mine = air, o = this; after((blank - performance.now() + 5) * K, function () { if (air === mine) o.ready(w); }); return; }
       if (q) { mode = 'air'; keep(); paint(); }        // until then the picture of the moment stays, and the event comes up over it
-      air.event = Aerials.open({ sport: d.world, root: root, kit: q ? Object.assign({}, KIT, { remember: Mix.remember }) : KIT, deal: q ? function (r) { return asks[r]; } : null, still: q ? Hold.stopped : null, other: q ? function (r, j) { var had = Object.assign(kept(q, d.pool), Mix.asked(q.at)), x = Mix.other(q, d.pool, SHOWS[d.world].season, q.i, r, j, had); if (x) Mix.remember([x.id], q.at); return x; } : null, bank: n ? all.slice(0, n) : all, season: SHOWS[d.world].season, cup: !!q, hour: q ? sky : undefined, ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v, rest) { w.send(k, r, v, rest); }, done: end, next: 'Back to the waiting room', leave: quit }); if (q && Hold.see().held) air.event.held(true); if (!q) requestAnimationFrame(function () { requestAnimationFrame(function () { $('fade').classList.remove('on'); }); }); } }) };
+      air.event = Aerials.open({ sport: d.world, root: root, kit: q ? Object.assign({}, KIT, { remember: Mix.remember }) : KIT, deal: q ? function (r) { return asks[r]; } : null, still: q ? Hold.stopped : null, other: q ? function (r, j) { var had = Object.assign(kept(q, d.pool), Mix.asked(q.at)), x = Mix.other(q, d.pool, SHOWS[d.world].season, q.i, r, j, had); if (x) Mix.remember([x.id], q.at); return x; } : null, bank: n ? all.slice(0, n) : all, season: SHOWS[d.world].season, cup: !!q, hour: q ? sky : undefined, ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v, rest) { w.send(k, r, v, rest); }, done: end, next: 'Back to the waiting room', leave: quit }); if (q && Hold.see().held) air.event.held(true); if (!q) KIT.drawn(lift); } }) };
   }
   function quit() { var c = mode === 'air' || mode === 'cup' ? cup.d && cup.d.cup : race && race.cup, box = $('tgquit'); box.querySelector('p').textContent = c ? 'Leave the cup?' : 'Leave the race?'; box.firstChild.setAttribute('aria-label', c ? 'Leave the cup?' : 'Leave the race?'); $('tgstay').textContent = c ? 'Stay' : 'Keep racing'; box.hidden = false; }
   function land() { if (cup.end) { cup.end.close(); cup.end = null; } if (!air) return; air.room.close(); if (air.event) air.event.close(); air = null; Hold.show(); }        // the pause sign was in the event's header, and comes back out at once
@@ -321,7 +326,7 @@
   function paint() {
     if (mode === 'off') return; if (mode === 'air' || mode === 'podium') { $('tglobby').hidden = $('tgwait').hidden = $('tgcup').hidden = true; if (cup.d) $('tgout').hidden = $('tghead').hidden = $('tgwho').hidden = true; return; } var next = soon(); dress(); $('tgcup').hidden = !next; var lobby = mode === 'lobby' || mode === 'joining' && !race, t = T();
     $('tglobby').hidden = !lobby; $('tgwait').hidden = mode !== 'wait' && mode !== 'full'; var gun = mode === 'race' && !!range && range.on; $('tgrange').hidden = !gun; $('tgask').hidden = mode !== 'race' || gun || next; $('tgdone').hidden = mode !== 'done'; $('tghud').hidden = next || mode !== 'race' && mode !== 'done'; $('tghead').hidden = !$('tghud').hidden; $('tgout').hidden = mode !== 'race' && mode !== 'done' && mode !== 'cup';
-    var in_ = false, n = $('tgnote'); n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.'; else if (race && race.cut && mode === 'race') { n.hidden = false; n.textContent = 'The others have gone on. Your finish still counts.'; }
+    var in_ = false, n = $('tgnote'); $('finding').textContent = lost > 1 ? 'No connection to the waiting room. Trying again.' : 'Finding the waiting room…'; n.hidden = lost < 2; if (lost > 1) n.textContent = race ? 'No connection. Keep going: the others are shown as last heard.' : 'No connection to the waiting room. Trying again.'; else if (race && race.cut && mode === 'race') { n.hidden = false; n.textContent = 'The others have gone on. Your finish still counts.'; }
     if (lobby) {
       var here = room.filter(function (p) { return p.id !== gone && now() - p.seen < 21000; }), newest = Math.max.apply(null, here.map(function (p) { return mark(p.id); })), late = here.filter(function (p) { return mark(p.id) < newest; }).map(function (p) { return p.id === me ? 'you' : p.n; }), in_ = room.some(function (p) { return p.id === me; }); $('tgcount').textContent = !in_ ? 'Finding the waiting room\u2026' : still || room.length === 1 && !plan ? '' : room.length + ' of 8 at the start';        // when the line under the title says it, it is not said twice
      
@@ -394,7 +399,7 @@
   $('tgevents').append(el('h3', '', 'Cup Circuits')); Object.keys(Cup.LEVELS).forEach(function (k, i) {
     var b = el('button'); b.type = 'button'; b.dataset.cup = k; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-cup" transform="translate(22 26) scale(' + [0.62, 0.81, 1][i] + ')"/></svg>'; b.setAttribute('aria-label', Cup.LEVELS[k][0]); b.append(el('span', '', Cup.LEVELS[k][0].replace(' Cup', ''))); $('tgevents').append(b); b.onclick = function () { pickCup(k); };
   });
-  $('tgdoor').onclick = function () { row(!row.on); }; $('tgback').onclick = function () { if (row.on) row(false); else leave(); }; $('above').onclick = function () { if (row.on) row(false); };
+  $('tgdoor').onclick = function () { row(!row.on); }; $('findback').onclick = leave; $('tgback').onclick = function () { if (row.on) row(false); else leave(); }; $('above').onclick = function () { if (row.on) row(false); };
   root.querySelectorAll('[data-same]').forEach(function (b) { b.onclick = function () { var v = !!+b.dataset.same; why(WHY[+v]); if (v === same) return; same = v; paint(); act({ room: 'same', id: me, same: same }); }; });
   root.querySelectorAll('[data-leave]').forEach(function (b) { b.onclick = leave; }); $('tgagain').onclick = again; $('tgx').onclick = function () { if (mode === 'done' && !race.cup) leave(); else quit(); }; $('tgstay').onclick = function () { $('tgquit').hidden = true; };
   root.querySelectorAll('[data-dial]').forEach(function (b) { b.onclick = function () { if (!range || !range.on) return; range.turn(b.dataset.dial, +b.dataset.by); dials(); keep(); }; });
@@ -407,13 +412,13 @@
   KIT.ready.then(function () { var w = store.get('room', null); return w && (w.cup || w.air || w.race && w.race.cup) ? Mix.ready() : null; }).then(function () { pay(); if (gone && KIT.player()) post({ room: 'leave', id: gone }).then(null, function () { /* it is dropped by itself after twenty seconds */ });        // a new version gives this phone a new id: sign its old self out, so that nobody is asked to refresh who just has
     bank = KIT.bank(); var was = store.get('room', null);          // came back after a reload or a phone call: straight into the same lane
     if (!was || mode !== 'off' || !KIT.player()) return;
-    if ((was.cup || was.race && was.race.cup && !underWay(was.race) && was.race.startAt) && clock() - (was.cup || was.race.startAt) < (was.held ? 180 : 40) * 60000) { mode = 'joining'; open(); paint(); pull(); return; }        // a cup: the room knows which sport it has got to
-    if (was.air && clock() - was.air < (was.held ? 180 : 40) * 60000) { mode = 'joining'; open(); paint(); pull(); return; }        // the room knows where the event has got to
+    if ((was.cup || was.race && was.race.cup && !underWay(was.race) && was.race.startAt) && clock() - (was.cup || was.race.startAt) < (was.held ? 180 : 40) * 60000) { KIT.fade(function () { mode = 'joining'; open(); paint(); pull(); }, joining, true); return; }        // a cup: the room knows which sport it has got to
+    if (was.air && clock() - was.air < (was.held ? 180 : 40) * 60000) { KIT.fade(function () { mode = 'joining'; open(); paint(); pull(); }, joining, true); return; }        // the room knows where the event has got to
     if (underWay(was.race)) {
       open(); race = was.race; if (race.cup) { Hold.hear(race.hold || race.cup); } setup(); mode = race.done ? 'done' : 'race'; if (race.done) race.me.in = true; if (race.cut) settle(); question.first = T() >= 0; var q = race.cup ? Mix.find(was.race.q) : bank.filter(function (x) { return x.id === was.race.q; })[0];
       if (race.cup) { cup.id = race.id; cup.at = race.cup.show; cup.said = true; cup.d = { id: race.id, cup: race.cup, from: race.lanes }; if (T() < 0) board(cup.d); }
       if (mode === 'race' && T() >= 0) question(q ? { q: q, wind: false } : null); paint(); pull();
-    } else if (was.lobby && clock() - was.lobby < 60000) { mode = 'joining'; open(); paint(); pull(); } else store.set('room', null);
+    } else if (was.lobby && clock() - was.lobby < 60000) KIT.fade(function () { mode = 'joining'; open(); paint(); pull(); }, joining, true); else store.set('room', null);
   }, function () { /* the solo game says so when a race is started */ });
 
   // for music.js: which season, how much of the band, and the last answer

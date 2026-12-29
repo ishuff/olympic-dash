@@ -53,6 +53,10 @@
   // what this phone's person did
   W.send = function (kind, r, v, rest) { if (kind === 'sofar') this.mine[r] = [v, 0]; if (kind === 'right') { this.mine[r] = [v, 1]; this.step(); } if (kind === 'start') this.tell({ r: r, start: v, rest: rest }); if (kind === 'tap') this.tell({ r: r, tap: v }); if (kind === 'again') this.tell({ r: r, ask: v }); if (kind === 'next') this.tell({ r: r, next: 1 }); };
 
+  // the end, said until it has arrived, also by a phone that has already left the podium: until then the scoreboard takes the event to be on, and would send whoever comes back into the waiting room to it again
+  W.over = function (r) { var self = this, ev = this.ev; if (this.ended || this.busy) return; this.busy = true; this.post({ r: r, sum: R.table(ev, r, R.ids(ev)).map(function (x) { return [x.p.id, x.total]; }) }).then(function () { self.ended = true; self.close(); }, function () { setTimeout(function () { self.busy = false; if (self.off_ && self.failed < 6) self.over(r); }, 1500); }); };
+  W.last_ = function () { var w = R.where(this.ev, this.now(), null); if (w && w.phase === 'medals') this.over(w.r); };
+
   W.step = function () {
     if (this.off_) return; if (this.o.hidden && this.o.hidden()) { this.slept = true; return; } if (this.slept) { this.slept = false; this.post({ r: 0 }).catch(function () { /* the next call will tell */ }); } var self = this, ev = this.ev, me = this.o.me, c = this.clock();
     if (this.first < 3 && this.calls.length < 3) { if (!this.calls.length || this.first >= this.calls.length || c - this.beat > 2500) this.post({ r: 0 }).catch(function () { /* again soon */ }); return; } if (!this.first) { if (c - this.beat > 2500) this.post({ r: 0 }).catch(function () { }); return; }
@@ -61,7 +65,7 @@
       var m = this.mine[r] || [0, 0], secs = ev.secs || R.SECS, cap = Math.round(w.t0 + secs * 1000); if (m[1] || w.t > secs + 0.4) { this.hold({ r: r, right: m[0], all: 1, w: ['go'], cap: cap }, t + HOLD); return; }
       if (c - this.beat > BEAT) this.post({ r: r, right: m[0] }).catch(function () { self.beat -= BEAT - 2000; }); return;
     }
-    if (w.phase === 'medals') { if (!this.ended && !this.busy) { this.busy = true; this.post({ r: r, sum: R.table(ev, r, R.ids(ev)).map(function (x) { return [x.p.id, x.total]; }) }).then(function () { self.ended = true; self.close(); }, function () { setTimeout(function () { self.busy = false; }, 1500); }); } return; }
+    if (w.phase === 'medals') { this.over(r); return; }
     if (w.phase === 'table') { if (this.shown !== r) { this.shown = r; this.post({ r: r }).catch(function () { /* the held call will tell */ }); } if (!ev.next[r]) this.hold({ r: r, w: ['next'] }, t + HOLD); return; }        // until somebody starts the next round
     if (w.phase !== 'gather' && w.phase !== 'jump') return;
     for (k = 0; k < w.show.slots.length; k++) {
