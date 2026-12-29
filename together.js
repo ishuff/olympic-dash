@@ -17,12 +17,12 @@
   var clock = function () { return T0 + (Date.now() - T0) * K; }, after = function (ms, fn) { return setTimeout(fn, ms / K); };
   var WORDS = { summer: { rec: 'Olympic best', off: 'off the Olympic best', slip: 'Caught a crab' }, winter: { rec: 'Gold-medal pace', off: 'off gold-medal pace', slip: 'Stumbled' } }, SLOW = 'Half your speed gone';
 
-  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't34', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
+  WORDS.biathlon = WORDS.shoot = WORDS.aerials = WORDS.winter; WORDS.diving = WORDS.summer; var TAG = RULES + 't35', air = null, duel = function () { return !!race && race.world === 'shoot'; }, look = function (w) { return w === 'biathlon' || w === 'shoot' || w === 'aerials' ? 'winter' : w === 'diving' ? 'summer' : w; };        // biathlon is raced on the winter course
 
   // the events that are not races: when their questions are from, and where people are while one is on
   var SHOWS = { aerials: { season: 'W', at: 'hill' }, diving: { season: 'S', at: 'pool' } };
   // the six events: the name over the picture, and how long it is
-  var EVENT = { summer: ['Rowing', '2,000 m'], winter: ['Skiing', '3,000 m'], biathlon: ['Biathlon', '3,000 m, two stops to shoot'], shoot: ['Target practice', 'First to 20 targets'], aerials: ['Aerials', 'Three jumps each'], diving: ['Diving', 'Three dives each'] };
+  var EVENT = { summer: ['Rowing', '2,000 m'], winter: ['Skiing', '3,000 m'], biathlon: ['Biathlon', '3,000 m, two stops to shoot'], shoot: ['Target Practice', 'First to 20 targets'], aerials: ['Aerials', 'Three jumps each'], diving: ['Diving', 'Three dives each'] };
   /* A cup (cup.js, and Cup.js at the scoreboard) is a list of these in a row. cup: { id: the room's number for what comes next, d: what the scoreboard said of it, at: when its picture came, end: the podium, past: a podium this phone has left }.
      The moment between two sports is the next sport's own start: for a chase the race itself, before the gun; for a sprint the waiting place ('cup' as mode). plan: the cup that is chosen in the waiting room, '' for an event */
   var cup = {}, plan = '', soon = function () { return mode === 'cup' || !!race && !!race.cup && mode === 'race' && T() < 0; };
@@ -184,11 +184,13 @@
   function awake() { if (navigator.wakeLock && navigator.wakeLock.request && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (l) { lock = l; }, function () { /* the phone said no */ }); }
 
   /* ---------- Aerials and Diving: another kind of event, all in its own files (aerials*.js, diving*.js). It keeps its own time and makes its own calls until it is over ---------- */
-  function fly(d) {
-    var q = d.cup, S = q && q.sprint, asks = q && sheet(q, d.pool)[q.i]; race = null; ask = null; if (!q) { mode = 'air'; keep(); paint(); } var end = q ? function () { if (air) { air.out = true; pull(); } } : function () { land(); again(); }, n = d.pool ? d.pool[KIT.at()] : 0, all = KIT.bank(), Wire = Aerials.SPORTS[d.world].room || AerialRoom;
+  // Outside a cup the screen goes to the game's plain colour and stays so until the event is there, however slow the connection: under the waiting picture lies the river from above, and it must not show through
+  var BLANK = 300; function fly(d) {
+    var q = d.cup, S = q && q.sprint, asks = q && sheet(q, d.pool)[q.i]; race = null; ask = null; if (!q) { mode = 'air'; keep(); $('fade').classList.add('on'); after(BLANK * K, function () { if (mode === 'air') paint(); }); } var blank = performance.now() + BLANK, end = q ? function () { if (air) { air.out = true; pull(); } } : function () { land(); again(); }, n = d.pool ? d.pool[KIT.at()] : 0, all = KIT.bank(), Wire = Aerials.SPORTS[d.world].room || AerialRoom;
     air = { room: new Wire({ url: ROOM, group: KIT.group(), me: me, id: d.id, startAt: d.startAt, people: d.from, seed: q ? seeds(q, q.i) : '', rounds: S && S.rounds, asked: S && S.asked, secs: S && S.secs, hidden: function () { return document.visibilityState === 'hidden'; }, out: end, ready: function (w) {
+      if (!q && performance.now() < blank) { var mine = air, o = this; after((blank - performance.now() + 5) * K, function () { if (air === mine) o.ready(w); }); return; }
       if (q) { mode = 'air'; keep(); paint(); }        // until then the picture of the moment stays, and the event comes up over it
-      air.event = Aerials.open({ sport: d.world, root: root, kit: q ? Object.assign({}, KIT, { remember: Mix.remember }) : KIT, deal: q ? function (r) { return asks[r]; } : null, bank: n ? all.slice(0, n) : all, season: SHOWS[d.world].season, cup: !!q, hour: q ? sky : undefined, ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v) { w.send(k, r, v); }, done: end, next: 'Back to the waiting room', leave: quit }); } }) };
+      air.event = Aerials.open({ sport: d.world, root: root, kit: q ? Object.assign({}, KIT, { remember: Mix.remember }) : KIT, deal: q ? function (r) { return asks[r]; } : null, bank: n ? all.slice(0, n) : all, season: SHOWS[d.world].season, cup: !!q, hour: q ? sky : undefined, ev: w.ev, me: me, now: function () { return w.now(); }, send: function (k, r, v) { w.send(k, r, v); }, done: end, next: 'Back to the waiting room', leave: quit }); if (!q) requestAnimationFrame(function () { requestAnimationFrame(function () { $('fade').classList.remove('on'); }); }); } }) };
   }
   function quit() { var c = mode === 'air' ? cup.d && cup.d.cup : race && race.cup, box = $('tgquit'); box.querySelector('p').textContent = c ? 'Leave the cup?' : 'Leave the race?'; box.firstChild.setAttribute('aria-label', c ? 'Leave the cup?' : 'Leave the race?'); $('tgstay').textContent = c ? 'Stay' : 'Keep racing'; box.hidden = false; }
   function land() { if (cup.end) { cup.end.close(); cup.end = null; } if (!air) return; air.room.close(); if (air.event) air.event.close(); air = null; }
@@ -304,7 +306,7 @@
       lanes.line = !in_ ? '' : plan && !still ? Cup.LEVELS[plan][1] : still || room.length === 1 ? first : EVENT[world][1] + (same && races ? ', same questions' : '');
       go.disabled = !in_ || old.length > 0; go.className = room.length < 2 ? 'early' : ''; go.textContent = room.length < 2 ? 'Start alone, for practice' : plan ? 'Start the cup' : SHOWS[world] ? 'Start the event' : 'Start the race';
     } else { $('tgcount').textContent = lanes.line = ''; row.on = false; }
-    $('tgname').textContent = lobby && !in_ ? '' : lobby && still ? 'Choose an event' : lobby && plan ? Cup.LEVELS[plan][0] : EVENT[world][0];
+    $('tgname').textContent = lobby && !in_ ? '' : lobby && still ? 'Choose an Event' : lobby && plan ? Cup.LEVELS[plan][0] : EVENT[world][0];
     if (next) { var W = Cup.words(world, (race ? race.cup : cup.d.cup).sprint); $('tgname').textContent = W.name; lanes.line = W.type + '\n' + W.twist; }
     if (mode === 'wait') { var left = room.filter(function (p) { return !p.done; }).length; $('tgwaith').textContent = SHOWS[world] ? EVENT[world][0] + ' is under way' : 'A race is under way'; $('tgwaitp').textContent = (room.length ? room.map(function (p) { return p.n; }).join(', ').replace(/, ([^,]*)$/, ' and $1') + (room.length > 1 ? ' are' : ' is') + ' out ' + (world === 'diving' ? 'at' : 'on') + ' the ' + (world === 'summer' ? 'water' : world === 'shoot' ? 'range' : SHOWS[world] ? SHOWS[world].at : 'trail') + (left < room.length && left ? ', with ' + left + ' still to finish' : '') + '. ' : '') + 'Stay on this page and you will be let in when it ends.'; if (cup.d) { var C = cup.d.cup; $('tgwaith').textContent = 'The ' + C.n + ' is under way'; $('tgwaitp').textContent = EVENT[world][0] + ' is on, sport ' + (C.i + 1) + ' of ' + C.seq.length + '. ' + (C.who.indexOf(me) >= 0 ? 'Stay on this page: you are in again at the next one.' : 'Stay on this page and you will be let in when the cup ends.'); } }
     if (mode === 'full') { $('tgwaith').textContent = 'All eight lanes are taken'; $('tgwaitp').textContent = 'Stay on this page: you will be let in as soon as a lane opens.'; }
@@ -328,7 +330,7 @@
 
   /* ---------- every frame ---------- */
   function loop(ms) {
-    if (mode === 'off' || mode === 'air' || mode === 'podium') { open.on = false; if (mode === 'air' && cup.d) after(900 * K, function () { if (!open.on) Waiting.rest(); }); else Waiting.rest(); return; } requestAnimationFrame(loop); var dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)), t = T(), m = race && race.me, st; last = ms;
+    if (mode === 'off' || mode === 'air' || mode === 'podium') { open.on = false; if (mode === 'air') after((cup.d ? 900 : BLANK) * K, function () { if (!open.on) Waiting.rest(); }); else Waiting.rest(); return; } requestAnimationFrame(loop); var dt = Math.min(0.25, Math.max(0, (ms - last) / 1000)), t = T(), m = race && race.me, st; last = ms;
     if (soon() && !cup.said && (now() - cup.at > cup.ends + 150 || !(race ? race.cup : cup.d.cup).legs.length)) { cup.said = true; paint(); }        // first the points, then the name of what comes
     if (mode === 'cup' && !air && now() > cup.d.startAt - 1200) fly(cup.d);
     if (race) {
@@ -362,8 +364,8 @@
   Object.keys(EVENT).forEach(function (w) {
     var b = el('button'); b.type = 'button'; b.dataset.world = w; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-' + w + '"/></svg>'; b.append(el('span', '', EVENT[w][0])); $('tgevents').append(b); b.onclick = function () { pickEvent(w); };
   });
-  $('tgevents').append(el('h3', '', 'Or several in a row: a Trivia Cup')); Object.keys(Cup.LEVELS).forEach(function (k, i) {
-    var b = el('button'); b.type = 'button'; b.dataset.cup = k; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-cup" transform="translate(22 26) scale(' + [0.62, 0.81, 1][i] + ')"/></svg>'; b.append(el('span', '', Cup.LEVELS[k][0])); $('tgevents').append(b); b.onclick = function () { pickCup(k); };
+  $('tgevents').append(el('h3', '', 'Cup Circuits')); Object.keys(Cup.LEVELS).forEach(function (k, i) {
+    var b = el('button'); b.type = 'button'; b.dataset.cup = k; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-cup" transform="translate(22 26) scale(' + [0.62, 0.81, 1][i] + ')"/></svg>'; b.setAttribute('aria-label', Cup.LEVELS[k][0]); b.append(el('span', '', Cup.LEVELS[k][0].replace(' Cup', ''))); $('tgevents').append(b); b.onclick = function () { pickCup(k); };
   });
   $('tgdoor').onclick = function () { row(!row.on); }; $('tgback').onclick = function () { if (row.on) row(false); else leave(); }; $('above').onclick = function () { if (row.on) row(false); };
   root.querySelectorAll('[data-same]').forEach(function (b) { b.onclick = function () { var v = !!+b.dataset.same; why(WHY[+v]); if (v === same) return; same = v; paint(); act({ room: 'same', id: me, same: same }); }; });

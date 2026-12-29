@@ -3,8 +3,9 @@
    Two kinds need no code at all, only content:
      svg     { kind: 'svg', name }     pictures[name] is a drawing for a frame of 358 by 290
      image   { kind: 'image', file }   a photograph or picture in pics/
-   and two are drawn here from outlines, so that a hundred questions share a handful of shapes:
+   and three are drawn here from outlines, so that a hundred questions share a handful of shapes:
      lake    { kind: 'lake', lake, prov, pin or fill, spot }   one lake as a plain figure, its province small in the corner.   pictures: { lakes, prov }
+     land    { kind: 'land', land, pin or dot, dots }     one country as a plain figure, with an orange pin, or an orange dot among quiet ones. Places are [x, y] in the frame.   pictures: { land }
      map     { kind: 'map', mark }     one lake known well: always whole and in the same place, with a circled close-up when the marked thing is small.   pictures: { at, lens, shore, land, features }
    Another kind is one more function in kinds; tools/mix.py reads their names from here. */
 (function (root) {
@@ -30,6 +31,11 @@
   kinds.map = function (pic, P) {
     var f = P.features.filter(function (x) { return x.name === pic.mark; })[0], a = P.at, X = a[1] + f.xy[0] * a[0], Y = a[2] + f.xy[1] * a[0], fig = shape(P, f.d);
     return put(a[0], a[1], a[2], fig) + (!f.d ? pin(X, Y) : f.size * a[0] < 17 ? closer(fig, X, Y, f.xy[0], f.xy[1], f.size, a[0], P.lens) : '');
+  };
+  kinds.land = function (pic, P) {
+    function dot(p, r, fill, edge) { return '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + r + '" fill="' + fill + '" stroke="' + edge + '" stroke-width="2.2"/>'; }
+    return put(.5, 0, 0, '<path d="' + P.land[pic.land] + '" fill="' + DEEP + '" fill-rule="evenodd"/>') +
+      (pic.dots || []).map(function (p) { return dot(p, 5.6, '#fff', DEEP); }).join('') + (pic.dot ? dot(pic.dot, 7.5, HOT, '#fff') : '') + (pic.pin ? pin(pic.pin[0], pic.pin[1]) : '');
   };
 
   /* ---------- what the drawers share ---------- */
