@@ -17,8 +17,7 @@
 
 /* the start screen: no card. Everything lies on the foot of the picture, as in the waiting room: who you are and what you are asked, then a drawing, a title and a figure in every row, each in its own column. The red bar is where a race together begins, here and there */
 #who { position: relative; padding: 0 0 12px; } #name::placeholder { font-size: 16px; color: #56607a; opacity: 1; } #nudge { font-size: 16px; font-weight: 500; margin-top: 6px; }
-#hello { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; } #hello button { min-height: 44px; padding: 0; white-space: nowrap; } #hello strong, .asked { font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; } #change { min-width: 44px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
-#asking { border-top: 1px solid var(--line); }
+#hello { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; } #hello button { min-height: 44px; padding: 0; white-space: nowrap; } #hello strong { font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; } #hello { align-items: center; } #asked { font-weight: 500; text-decoration: underline 1px; text-underline-offset: 4px; } #change { min-width: 44px; text-align: left; overflow: hidden; text-overflow: ellipsis; }
 .mode, #together { display: grid; grid-template-columns: 50px 1fr auto; gap: 14px; align-items: center; min-height: 58px; padding: 4px 0; text-align: left; } .mode { padding: 4px 14px; background: var(--paper); border-radius: var(--r); }
 #modes .mode { width: 100%; padding: 4px 0; background: none; color: var(--ink); border-radius: 0; box-shadow: none; border-top: 1px solid var(--line); } #modes .mode small { color: var(--ink); } #modes .mode:active { transform: none; opacity: .7; } #modes .ev { width: 50px; height: 30px; }
 #gaterooms .mode { grid-template-columns: 1fr auto; } #gaterooms .lead { font-size: 16px; }
@@ -55,5 +54,5 @@
 @media (max-width: 319px) { #rows.tally small { white-space: normal; } }        /* large text on a small phone: a long best time goes on, instead of under the medals */
 @media (max-height: 600px) { #title h1 .oly { font-size: 16px; letter-spacing: .68em; margin-right: -.68em; } }
 @media (max-height: 610px) { .mode, #together { min-height: 50px; padding-top: 2px; padding-bottom: 2px; } .bview { height: 78px; } }
-@media (orientation: landscape) and (max-height: 500px) { #modes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #together { margin-top: 0; } #who, #hello, #asking { grid-column: 1 / -1; } #title h1 .oly { display: none; } .bview { height: 0; } }
+@media (orientation: landscape) and (max-height: 500px) { #modes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #together { margin-top: 0; } #who, #hello { grid-column: 1 / -1; } #title h1 .oly { display: none; } .bview { height: 0; } }
 .dial i { background: #15243f; }

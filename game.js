@@ -56,51 +56,38 @@
   /* ---------- questions ---------- */
   // The bank keeps growing while people play. An open page looks for new or mended questions every few minutes and takes them in quietly; a look that
   // fails changes nothing. The list itself is never replaced, because Race together holds the same one.
-  /* What the questions are about, and how hard they are: chosen once, for racing alone and together (the slot and the three levels, below). Each subject has its own file and its own list
-     of what this phone has seen; another subject is one more line here. `at` is its place when phones tell each other how many questions they hold, and never changes.
-     Medium is the race's own climb. A phone from before Olympics had levels kept only 'lab': 0 was Olympics, which is medium now, and 1 to 3 was science. */
-  var sci = [], ENOUGH = 40, LEVEL = ['', 'Easy', 'Medium', 'Hard'], SUBJECT = [{ k: 'science', name: 'Science', all: sci, seen: 'seensci', at: 1 }, { k: 'olympics', name: 'Olympics', all: bank, seen: 'seen', at: 0 }], lab = store.get('lab', 0), quiz = store.get('questions', null);
+  /* What the questions are about, and how hard they are: p, the packs, by their short names, and l, one level. This is what the phone asks when it plays alone; it is chosen in Options (options.js), and a group has a choice of its own, kept by the scoreboard (Room.js).
+     Two packs are the game's own subjects. Each has its own file and its own list of what this phone has seen; another subject is one more line here. The other packs come in mix.json (mix.js). `at` is its place when phones tell each other how many questions they hold, and never changes.
+     Medium is the race's own climb. A phone from before Options kept one subject and one level ('questions'), and before that only 'lab': 0 was Olympics, which is medium now, and 1 to 3 was science. It goes on with those. */
+  var sci = [], ENOUGH = 40, LEVEL = ['', 'Easy', 'Medium', 'Hard'], SUBJECT = [{ k: 'science', name: 'Science', all: sci, seen: 'seensci', at: 1 }, { k: 'olympics', name: 'Olympics', all: bank, seen: 'seen', at: 0 }], chosen = store.get('options', null);
   function subject(k) { return SUBJECT.filter(function (s) { return s.k === k; })[0]; }
-  if (!quiz || !subject(quiz.k) || !LEVEL[quiz.lv]) quiz = lab ? { k: 'science', lv: LEVEL[lab] ? +lab : 2 } : { k: 'olympics', lv: 2 };
-  function topic() { var s = subject(quiz.k); return s.all.length >= ENOUGH ? s : subject('olympics'); }        // no science on this phone, or not yet: Olympics
+  if (!chosen || !Array.isArray(chosen.p) || !chosen.p.length || !LEVEL[chosen.l]) { var lab = store.get('lab', 0), quiz = store.get('questions', null); chosen = quiz && subject(quiz.k) && LEVEL[quiz.lv] ? { p: [quiz.k], l: quiz.lv } : lab ? { p: ['science'], l: LEVEL[lab] ? +lab : 2 } : { p: ['olympics'], l: 2 }; }
+  function topic() { var s = subject(chosen.p.join() === 'science' ? 'science' : 'olympics'); return s.all.length >= ENOUGH ? s : subject('olympics'); }        // the one subject that a page from before Options knows this phone by. No science on this phone, or not yet: Olympics
   function cur() { return topic().all; }
   function seenKey() { return topic().seen; }
   // The race asks for a level from 1 to 3 and medium gives it. Science has questions marked easy (rank 0) besides, so its easy is those, with an ordinary level 1 where the climb
   // would reach 3. Olympics has none: its easy is level 1, and 2 now and then so that an evening does not run out. Hard goes a step up or more.
   function rank(q) { return q.easy ? 0 : q.level; }
-  function tune(lv, r, k) {        // k: the subject, where it is not the chosen one (mix.js)
-    if (r === undefined) r = Math.random(); if (quiz.lv === 2) return lv; if (quiz.lv === 3) return lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3;
+  function tune(lv, r, k, level) {        // k: the subject, where it is not the chosen one (mix.js). level: the group's, or this phone's own
+    level = level || chosen.l; if (r === undefined) r = Math.random(); if (level === 2) return lv; if (level === 3) return lv === 1 ? (r < 0.6 ? 2 : 3) : lv === 2 && r < 0.4 ? 2 : 3;
     return (k || topic().k) === 'science' ? (lv === 3 ? 1 : 0) : r < [0, 0.2, 0.45, 0.7][lv] ? 2 : 1;
   }
   // The line above the title: name a category and the title makes room for it, or '' to close it.
   function category(name) { var c = $('cat'); if (name) c.textContent = name; c.setAttribute('aria-hidden', !name); $('title').classList.toggle('has', !!name); }
-  function said(k, lv) { return subject(k).name + ', ' + LEVEL[lv].toLowerCase(); }
-  function askFor(k, lv) { quiz = { k: k, lv: lv }; store.set('questions', quiz); drawAsked(); }
-
-  /* The slot and the levels. The subjects lie one above the other and the slot is slid up or down; a tap moves it to the next. */
-  var LINE = 24, slots = [];
-  function chooser(box) {
-    var slot = el('div', 'slot'), can = [], still = 0, set = function (k, lv) { if (k === quiz.k && lv === quiz.lv) return; askFor(k, lv); if (window.__od.onasked) window.__od.onasked(); };
-    slot.tabIndex = 0; slot.setAttribute('role', 'button'); box.append(slot);
-    slot.onclick = function () { if (can.length > 1) set(can[(can.indexOf(topic()) + 1) % can.length].k, quiz.lv); };
-    slot.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); slot.onclick(); } };
-    slot.onscroll = function () { clearTimeout(still); still = setTimeout(function () { var s = can[Math.round(slot.scrollTop / LINE)]; if (s && slot.offsetParent) set(s.k, quiz.lv); }, 140); };
-    [1, 2, 3].forEach(function (n) { var b = el('button'); b.type = 'button'; b.dataset.level = n; b.append(el('i', 'lv lv' + n), LEVEL[n]); b.onclick = function () { set(topic().k, n); }; box.append(b); });
-    slots.push(function () {
-      var t = topic(), now = SUBJECT.filter(function (s) { return s.all.length >= ENOUGH || s.k === 'olympics'; }); if (now.length !== can.length) { can = now; slot.textContent = ''; can.forEach(function (s) { slot.append(el('span', '', s.name)); }); }
-      var i = can.indexOf(t), to = i * LINE; [].forEach.call(slot.children, function (e, n) { e.className = n === i ? 'on' : ''; e.setAttribute('aria-hidden', true); }); slot.setAttribute('aria-label', 'Questions about ' + t.name + (can.length > 1 ? '. Change to ' + can[(i + 1) % can.length].name : ''));
-      if (slot.offsetParent && Math.abs(slot.scrollTop - to) > 1) { if (drawAsked.on && !reduced) slot.scrollTo({ top: to, behavior: 'smooth' }); else slot.scrollTop = to; }
-      box.querySelectorAll('[data-level]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.level === quiz.lv); });
-    });
-  }
-  function drawAsked(first) { var t = topic(); drawAsked.on = !first; slots.forEach(function (f) { f(); }); document.querySelectorAll('.asked').forEach(function (e) { e.textContent = said(t.k, quiz.lv); }); Scene.lab = t.k === 'science'; category(Scene.lab ? 'Science' : ''); }
+  function own() { return { p: chosen.p.slice(), l: chosen.l }; }
+  function setOwn(p, l) { chosen = { p: p.slice(), l: l }; store.set('options', chosen); drawAsked(); }
+  // Where nothing but science is asked, everybody wears a lab coat. p: what a group asks, while this phone is in it; without it, what the phone asks alone
+  function coats(p) { Scene.lab = (p || chosen.p).join() === 'science' && sci.length >= ENOUGH; }
+  function drawAsked() { if (window.Options) { $('asked').textContent = Options.said(chosen.p, chosen.l); $('asked').setAttribute('aria-label', 'Options: ' + $('asked').textContent); } if (!window.__od.away) coats(); category(topic().k === 'science' ? 'Science' : ''); }
+  // A flag can be read small, so a race can ask about it: it stands beside the question. True if this question has one (mix.js, stamp)
+  function flag(box, q) { var e = Mix.stamp(q); box.textContent = ''; box.hidden = !e; if (e) box.append(e); return !!e; }
   function more(d, bank) {
     var by = {}; bank.forEach(function (q) { by[q.id] = q; });
     (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
   }
   function look() { return fetch('questions.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, bank); window.__od.count = bank.length; }); }
-  function lookSci() { return fetch('science.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, sci); window.__od.science = sci.length; drawAsked(true); }).catch(function () { /* none yet, or no connection: only Olympics is offered */ }); }
-  var ready = look().then(function () { return quiz.k === 'science' ? lookSci() : (lookSci(), null); }), looked = Date.now();
+  function lookSci() { return fetch('science.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (d) { more(d, sci); window.__od.science = sci.length; drawAsked(); }).catch(function () { /* none yet, or no connection: only Olympics is offered */ }); }
+  var ready = look().then(function () { return chosen.p.indexOf('science') >= 0 ? lookSci() : (lookSci(), null); }), looked = Date.now();
   function fetchAll() { looked = Date.now(); look().catch(function () { /* next time */ }); lookSci(); }
   setInterval(function () { if (!document.hidden && Date.now() - looked >= 150000) fetchAll(); }, 5000);
   // How stale each question is on this phone. New ones first, in any order. Once a level has all been seen, any of the half seen longest ago may
@@ -118,24 +105,25 @@
     if (spots[q.id] === i) { var j = (i + 1 + Math.floor(Math.random() * 3)) % 4, t = opts[i]; opts[i] = opts[j]; opts[j] = t; i = j; }
     spots[q.id] = i; store.set('spots', spots); return opts;
   }
+  // Seven questions for a race alone: the packs in turn, each place at its step of the climb
   function choose(mode) {
-    var old = stale(store.get(seenKey(), [])), science = topic().k === 'science';
-    var slots = LADDER.map(function (lv, i) { return { lv: tune(lv), i: i }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
+    var old = Mix.old(), L = Mix.lists(null, chosen.p), can = {}, seed = String(Math.random());
+    Object.keys(L).forEach(function (k) { var all = L[k].filter(function (q) { return Mix.fits(q, true) && (k !== 'olympics' || mode === 'all' || q.season === (mode === 'winter' ? 'W' : 'S')); }); if (all.length) can[k] = all; }); if (!Object.keys(can).length) return [];
+    var slots = LADDER.map(function (lv, i) { var k = Mix.turn(seed, i, Object.keys(can), true)[0]; return { lv: tune(lv, undefined, k), i: i, k: k }; }), cas = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4);
     slots.forEach(function (s) { s.ca = cas.indexOf(s.i) >= 0; });
-    if (mode === 'all' && !science) { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
-    var topics = {}, answers = {}, used = {}, out = [], pool = cur().filter(function (q) { return science || mode === 'all' || q.season === (mode === 'winter' ? 'W' : 'S'); });
+    if (mode === 'all') { var winters = shuffle([0, 1, 2, 3, 4, 5, 6]).slice(0, Math.random() < 0.5 ? 3 : 4); slots.forEach(function (s) { s.se = winters.indexOf(s.i) >= 0 ? 'W' : 'S'; }); }
+    var topics = {}, answers = {}, used = {}, out = [];
     // Fill the hardest places first. Every wish has a cost: a question seen lately costs more than one a step easier.
     slots.slice().sort(function (a, b) { return b.lv - a.lv; }).forEach(function (s) {
-      var best = null, bc = Infinity;
-      shuffle(pool.slice()).forEach(function (q) {
+      var best = null, bc = Infinity, games = s.k === 'olympics';
+      shuffle(can[s.k].slice()).forEach(function (q) {
         if (used[q.id]) return;
-        var c = Math.abs(rank(q) - s.lv) * 60 + (!science && !!q.ca !== s.ca ? 45 : 0) + (s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0);
+        var c = Math.abs(rank(q) - s.lv) * 60 + (games && !!q.ca !== s.ca ? 45 : 0) + (games && s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0);
         if (c < bc) { bc = c; best = q; }
       });
       if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;
     });
-    out = out.filter(Boolean); var ids = out.map(function (q) { return q.id; });
-    remember(ids);
+    out = out.filter(Boolean); Mix.remember(out.map(function (q) { return q.id; }));
     return out;
   }
 
@@ -206,7 +194,7 @@
   /* ---------- screens ---------- */
   function show(id) {
     screen = id; ['home', 'ask', 'told', 'result', 'gate'].forEach(function (s) { $(s).hidden = s !== id; });
-    stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
+    $('options').hidden = id !== 'home'; stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
   }
   function layout(now) { // the landscape takes whatever height the words leave
     if (!$('board').hidden && !window.__od.away) { scene.resize(); scene.setGround($('board').querySelector('.bview').offsetHeight - 13, true); scene.bare = true; return; } scene.bare = false;       // over the standings it is the picture at the head of the sheet, without the finish arch
@@ -231,8 +219,7 @@
       (function see() { if (held && held() && mine === dark.n) { requestAnimationFrame(see); return; } if (mine === dark.n) f.classList.remove('held'); drawn(lift); })();
     }, now ? 0 : 290);
   }
-  function opened(on) { $('asking').hidden = !on; $('door').setAttribute('aria-expanded', on); drawAsked(true); layout(); }        // the slot and the levels, on the start screen
-  function drawPlayer() { var on = !!player; opened(false); $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
+  function drawPlayer() { var on = !!player; drawAsked(); $('who').hidden = on; $('hello').hidden = !on; $('heroname').textContent = player; if (!on) $('name').value = ''; $('nudge').hidden = true; $('who').classList.remove('missing'); layout(); }
   function takeName() { if (player) return true; var n = clean($('name').value); if (!n) { $('who').classList.add('missing'); $('nudge').hidden = false; $('name').focus(); layout(); return false; } player = n; store.set('name', n); drawLeads(); return true; }
   function toast(text, long) { var t = $('toast'); t.textContent = text; t.className = (/:\/\//.test(text) ? 'copy ' : '') + (screen === 'home' || screen === 'gate' ? 'top' : ''); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, long ? 8000 : 2600); }
   function callout(big, small) { var c = $('callout'); c.textContent = big; if (small) c.append(el('small', '', small)); c.classList.remove('go'); void c.offsetWidth; c.classList.add('go'); }
@@ -240,10 +227,10 @@
   /* ---------- the race ---------- */
   function start(mode) { window.__od.tab = null;
     if (start.busy) return; start.busy = true; $('name').blur(); window.scrollTo(0, 0);
-    ready.then(function () {
+    ready.then(function () { return chosen.p.some(function (k) { return !subject(k); }) ? Mix.ready() : null; }).then(function () {
       var qs = choose(mode); if (qs.length < 7) throw 0;
       fadeThrough(function () {
-        race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode), lv: quiz.lv };
+        race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode), lv: chosen.l };
         setWorld(mode === 'all' ? pick(['winter', 'summer']) : mode);
         var lead = rows(mode).filter(function (r) { return Array.isArray(r.g) && r.g.length === 7; })[0];
         race.ghost = lead ? { name: same(lead.n, player) ? 'Your best' : lead.n, g: lead.g.map(Number) } : null;
@@ -265,8 +252,8 @@
   function nextQuestion() {
     race.i++; if (race.i >= 7) return finish();
     var q = race.qs[race.i], box = $('choices'), opts = deal(q);
-    $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = q.q; $('q').className = q.q.length > 84 ? 'long' : ''; box.textContent = '';
-    box.className = opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
+    var words = q.w || q.q, drawn_ = flag($('qflag'), q); $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = words; $('q').className = words.length > 84 ? 'long' : ''; box.textContent = '';
+    box.className = drawn_ || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); });
     race.opts = opts; race.open = true; race.used = -0.7; scene.pose('glide'); $('clock').className = ''; clock(0); show('ask'); $('q').focus({ preventScroll: true });
   }
@@ -372,7 +359,7 @@
   document.querySelectorAll('[data-act]').forEach(function (b) { b.onclick = function () { ({ share: share, invite: function () { open_('invite'); }, rooms: function () { open_('rooms'); }, home: function () { home(false); }, newplayer: function () { home(true); } })[b.dataset.act](); }; });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') boardUp(false); if (screen === 'ask' && race && race.open && $('board').hidden && /^[1-4]$/.test(e.key)) race.opts[e.key - 1].b.click(); });
   [['gatemake', 'new'], ['gatewant', 'join'], ['gatename', 'name']].forEach(function (a) { $(a[0]).onclick = function () { gate(a[1]); $('gatecode').focus(); }; }); $('gateask').onclick = function () { fromHome = false; gate('invite'); }; $('gateback').onclick = function () { if (asked === 'rooms') toHome(); else gate(before); }; $('gatejoin').onsubmit = function (e) { e.preventDefault(); if (asked === 'join') join(); else name(); }; $('gatecode').addEventListener('blur', function () { setTimeout(function () { window.scrollTo(0, 0); }, 60); }); $('gateplay').onclick = function () { if (asked === 'invite' && !fromHome) gate('rooms'); else toHome(); }; $('gateother').onclick = function () { copy(link(), link()); };
-  document.querySelectorAll('.asking').forEach(chooser); $('door').onclick = function () { opened($('asking').hidden); };
+  $('options').onclick = $('asked').onclick = function () { Options.open({ now: own(), done: setOwn }); };
   $('gatetext').onclick = function () { send(invite(), link()); }; $('gatefriend').onclick = function () { send('Olympics Dash: a trivia race to play together. Open this to make a private group of your own.', location.origin + location.pathname); };
   window.addEventListener('hashchange', function () { if (linked() && linked() !== group) location.reload(); });        // another room's link, opened in the same tab
   window.addEventListener('online', function () { refresh(); }); window.addEventListener('resize', function () { layout(); });
@@ -387,7 +374,7 @@
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: quiz.lv }; }, askFor: askFor, said: said, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, dark: dark, drawn: drawn, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: chosen.l }; }, own: own, coats: coats, flag: flag, ENOUGH: ENOUGH, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, dark: dark, drawn: drawn, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

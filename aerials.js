@@ -221,6 +221,7 @@
     function undo(t) {
       for (var r = 0, q; r < ev.rounds; r++) { var x = ev.tap[r][me]; if (x === undefined || ev.at[r][me] !== undefined || !ev.go[r]) continue; q = R.round(ev, r).slots.filter(function (s) { return s.p.id === me; })[0]; if (q && ev.go[r] + (q.from + q.aim + (x === null ? A.LATE : x)) * 1000 > t) { delete ev.tap[r][me]; felt = null; } }
       for (r = 0; r < ev.rounds; r++) if (ev.start[r][me] > t) delete ev.start[r][me]; ready = null;        // nor did a start of their own, or the first of its two taps: they stand there as before, and start when it goes on
+      var w = where(); if (quiz && w && w.r < quiz.r) { quiz = null; kit.store.set('aerials', null); put(ask, false); return; }        // it had begun a round that nobody else has: that round begins anew when its time comes, and asks what is in force then
       if (!quiz || w_sprint() !== quiz.r) return; var n = quiz.at.filter(function (x) { return x <= t; }).length, was = quiz.hits.length, k; if (n === was && !quiz.over && quiz.open < n) return;
       for (k = n + 1; k <= Math.min(quiz.open, quiz.qs.length - 1); k++) quiz.qs[k] = o.other && o.other(quiz.r, k) || quiz.qs[k];
       quiz.at.length = n; quiz.hits = quiz.hits.slice(0, n); quiz.i = n; quiz.right = quiz.hits.filter(Boolean).length; quiz.undone = (quiz.undone || 0) + 1; if (n < quiz.qs.length) { quiz.over = false; quiz.open = quiz.back = n; } kit.store.set('aerials', { k: ev.seed + '|' + quiz.r, hits: quiz.hits }); if (o.send) o.send(quiz.over ? 'right' : 'sofar', quiz.r, quiz.right);

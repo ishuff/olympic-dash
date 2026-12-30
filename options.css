@@ -1,0 +1,25 @@
+/* Options (options.js), and the ground it shares with the pause and with Choose an Event: one plain night, the same whichever opens from which, and whatever hour the picture behind has */
+:root { --night: #182842; }
+/* the sign that opens it: two bars, each with a knob. The size and weight of the sound's sign, which it stands beside */
+.optsign svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; } .optsign circle { fill: currentColor; stroke: none; }
+#options, #tgopts { position: absolute; width: 44px; height: 44px; padding: 10px; color: #fff; filter: drop-shadow(0 0 3px rgba(10, 20, 45, .75)); opacity: .92; } #options { left: 4px; top: calc(var(--top) + 7px); z-index: 1; } #tgopts { left: 48px; top: calc(var(--top) + 7px); z-index: 2; } .reading #options { visibility: hidden; } #options { filter: drop-shadow(0 0 2px rgba(10, 20, 45, .8)) drop-shadow(0 0 6px rgba(10, 20, 45, .6)); }        /* it lies on the open sky, and on its side among snowy trees */
+#held .optsign { display: flex; align-items: center; justify-content: center; gap: 9px; width: max-content; opacity: 1; text-decoration: none; } #held .optsign svg { margin: 0; } #held .optsign span { text-decoration: underline 1px; text-underline-offset: 4px; } #held .link + .link { margin-top: 2px; }
+
+#opts { position: fixed; z-index: 5; inset: 0; overflow-y: auto; background: var(--night); color: #fff; font-weight: 500; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+#opts > div { min-height: 100%; width: min(100%, 560px); margin: 0 auto; padding: calc(var(--top) + 14px) 18px calc(var(--bot) + 14px); display: grid; grid-template-rows: auto 1fr auto; }
+#opts header { text-align: center; } #opts h2 { font-size: 27px; font-weight: 500; line-height: 1.12; outline: none; } #optsline, #opts h3, #opts footer p { font-size: 16px; line-height: 22px; } #optsline { margin-top: 3px; } #opts footer p { text-wrap: balance; }
+#opts .mid { align-self: center; } #opts h3 { grid-column: 1 / -1; margin: 0 0 12px; font-weight: 500; text-align: center; } #opts footer p { text-align: center; }
+/* the packs: the answers' own cards, two beside each other from the left. An uneven number leaves its last place empty */
+.packs { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 9px; } .packs .choice { min-height: 64px; padding: 8px 14px; text-align: center; text-wrap: balance; } .packs .choice[aria-pressed=false] { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.3px rgba(255, 255, 255, .42); }
+.lvls { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 44px; } .lvls button { display: grid; grid-template-rows: 26px 26px; min-height: 52px; padding: 0; justify-items: center; align-items: center; font-size: 18px; font-weight: 500; } .lvls [aria-pressed=false] { opacity: .7; } .lvls [aria-pressed=true] span { text-decoration: underline 1px; text-underline-offset: 4px; }
+#opts .primary { margin-top: 10px; }
+@media (max-width: 374px) { #opts > div { padding-left: 14px; padding-right: 14px; } }
+@media (max-height: 700px) and (orientation: portrait) { .packs { gap: 7px; } .packs .choice { min-height: 56px; padding-top: 5px; padding-bottom: 5px; } .lvls { margin-top: 20px; } #opts h3 { margin-bottom: 4px; } }
+/* on its side: the cards three beside each other, and to their right the level and Done */
+@media (orientation: landscape) and (max-height: 500px) {
+  #opts > div { width: min(100%, 860px); grid-template-columns: 1.9fr 1fr; grid-template-rows: auto 1fr auto auto 1fr; column-gap: 40px; } #opts header { grid-column: 1 / -1; } #opts .mid { display: contents; } .packs { grid-column: 1; grid-row: 2 / -1; align-self: center; grid-template-columns: repeat(3, 1fr); } .packs .choice { padding: 8px; font-size: 18px; }
+  .lvls { grid-column: 2; grid-row: 3; margin-top: 0; } #opts h3 { margin-bottom: 8px; } #opts footer { grid-column: 2; grid-row: 4; margin-top: 14px; }
+}
+
+/* a flag beside its question, in a race: a small white card, and the words to its right */
+.asks { display: flex; align-items: center; gap: 14px; } .asks > h2 { flex: 1; min-width: 0; } .flag { flex: none; width: 121px; height: 90px; border-radius: var(--r); background: #fff; overflow: hidden; } .flag .pic, .flag svg { display: block; width: 100%; height: 100%; margin: 0; border: 0; border-radius: 0; box-shadow: none; animation: none; }
