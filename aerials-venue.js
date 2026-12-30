@@ -5,7 +5,7 @@
   'use strict';
   var Q = Scene.kit, A = AerialJump, hill = A.hill, hash = Q.hash, rng = Q.rng, lerp = Q.lerp, clamp = Q.clamp, mod = Q.mod, rgba = Q.rgba, smooth = Q.smooth, tile = Q.tile, poly = Q.poly, limb = Q.limb, RED = Q.RED, CREAM = Q.CREAM, TAU = Math.PI * 2, B = A.B;
   var P = { id: 'evening', sky: ['#1d2a5e', '#4a5593', '#b07c97', '#f3b795', '#ffd9a8'], glow: '255,206,150', far: ['#6d74a8', '#f0b9a6'], mid: ['#48528c', '#c490a0'], hill: '#384279', near: '#222c5c', haze: '#c795a0', tree: '#111a40', snowOn: '#f0d4cc',
-    lit: '#fff3df', lit2: '#fbe0cc', cut: ['#d9c3d3', '#a3a3cd', '#5f6cab', '#2b3873', '#182350'], shadow: '52,56,120', body: '#0f1738', figure: '#33305c', flake: '255,246,232',
+    lit: '#fff3df', lit2: '#fbe0cc', cut: ['#d9c3d3', '#a3a3cd', '#5f6cab', '#2b3873', '#182350'], shadow: '52,56,120', body: '#0f1738', figure: '#17364f', flake: '255,246,232',
     snowNear: ['#c9bcd8', '#ecd8dc', '#fff6e6'], snowFar: ['#a9a4d0', '#d6c7da', '#fbe9d6'],          // thrown snow: three tones, dark to light, on this side and beyond the athlete
     window: '#ffd27a',
     sunX: 1, moon: '#ffeed2', stars: 1, lampOn: 1, warm: ['rgba(255,190,120,.26)', 'rgba(255,196,120,0)'], spark: '#fff1cf', litBack: '#8f97c6', treeShade: 'rgba(12,20,60,.26)', folkShade: 'rgba(12,20,60,.34)',
@@ -17,7 +17,7 @@
   // Not a filter: the sun stands on the other side and turns the shadows, lamps and windows are lit only when it is dark, and the snow is the colour of its sky. The athletes' eight colours are the same at every hour.
   var HOURS = [P,
     { id: 'morning', sky: ['#3a86bd', '#6fb2d6', '#a9d3e4', '#dbecea', '#fdeecf'], glow: '255,248,222', far: ['#a6c3d7', '#fff3e0'], mid: ['#7fa5c4', '#fffaf1'], hill: '#5b88a6', near: '#33607d', haze: '#d9e8ea', tree: '#1c4058', snowOn: '#ffffff',
-      lit: '#ffffff', lit2: '#f1f7fb', cut: ['#eaf3f9', '#d3e4f0', '#b0cee2', '#7fabca', '#4e84aa'], shadow: '62,112,160', body: '#12293f', figure: '#2c4262', flake: '255,255,255', window: '#4a7089',
+      lit: '#ffffff', lit2: '#f1f7fb', cut: ['#eaf3f9', '#d3e4f0', '#b0cee2', '#7fabca', '#4e84aa'], shadow: '62,112,160', body: '#12293f', figure: '#1f4159', flake: '255,255,255', window: '#4a7089',
       sunX: -1, sun: [0.76, 0.27, 17], moon: '#fffbe8', stars: 0, lampOn: 0, warm: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)'], spark: '#ffffff', litBack: '#6d9ab6', treeShade: 'rgba(44,104,158,.30)', folkShade: 'rgba(28,78,124,.34)',
       lampGlow: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0)'], lamp: '#dfeaf1', beam: ['rgba(255,255,255,0)', 'rgba(255,255,255,0)'], hutWindow: '#4a7089',
       mark: '47,111,176', line: '#2f6fb0', panel: ['#2f5aa6', '#f4f1ea', '#2a4a93'], blue: '#2a4a93', table: '#23467a', suit: ['#23467a', '#93394f', '#23467a'], lip: '#ffffff', edge: '#ffffff', brow: '#ffffff', step: '#ffffff',
@@ -25,7 +25,7 @@
       snowNear: ['#94b6d0', '#c9dce9', '#ffffff'], snowFar: ['#86abc8', '#b9d1e2', '#eef6fa'], grain: '#ffffff', rim: '#fff3cf', base: '#ffc861',
       ink: '#0a2238', air: 14, edge2: '#1d3a5c', cast: '#7f9fbd', track: '#a9c6da', furrow: '#8db0ca', crown: ['#6f9cba', '#c4dae6'], disc: 'rgba(255,255,255,.18)', halo: '255,248,222' },
     { id: 'aurora', night: true, sky: ['#0a1330', '#10234a', '#184262', '#3a7686', '#6fa9a8'], glow: '150,220,205', far: ['#2f5073', '#7fb0bd'], mid: ['#213f66', '#6a9db4'], hill: '#183358', near: '#0f2446', haze: '#3f7486', tree: '#081730', snowOn: '#9cc4d2',
-      lit: '#eaf4f2', lit2: '#c3dbe2', cut: ['#a5c5d4', '#6e97b6', '#345782', '#1a3259', '#0d1c3c'], shadow: '14,40,84', body: '#07142b', figure: '#1b2a4c', flake: '225,240,250', window: '#ffd27a',
+      lit: '#eaf4f2', lit2: '#c3dbe2', cut: ['#a5c5d4', '#6e97b6', '#345782', '#1a3259', '#0d1c3c'], shadow: '14,40,84', body: '#07142b', figure: '#081a27', flake: '225,240,250', window: '#ffd27a',
       sunX: 1, moon: '#eaf6ee', stars: 1.4, lampOn: 1, warm: ['rgba(255,190,120,.36)', 'rgba(255,196,120,0)'], spark: '#f4fbea', litBack: '#4f7693', treeShade: 'rgba(6,20,52,.34)', folkShade: 'rgba(6,20,52,.42)',
       lampGlow: ['rgba(240,252,246,.95)', 'rgba(214,240,236,.55)', 'rgba(170,216,220,.17)', 'rgba(150,205,215,0)'], lamp: '#f6fdf4', beam: ['rgba(196,232,232,.10)', 'rgba(196,232,232,0)'], hutWindow: '#ffd9a0',
       mark: '47,111,176', line: '#2f6fb0', panel: ['#2a5597', '#d3e2e4', '#234180'], blue: '#234180', table: '#1b2b5a', suit: ['#1b2b5a', '#6b2d44', '#1b2b5a'], lip: '#f6fbf8', edge: '#fbfefb', brow: '#f2f9f6', step: '#f2f8f6',

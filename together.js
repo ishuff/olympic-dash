@@ -189,14 +189,17 @@
      LINE: how long the start line is read before the gun. DOOR: how long before a sprint begins its place is there. TOLD: the points are all in, with eight people. EARLY: how long before it sets off the ride is made, in small pieces under the points */
   var LINE = 4400, DOOR = 600, TOLD = 7500, EARLY = 5000, ROAD = 5;        // ROAD: heartbeats on the road to a sprint where no whole journey is drawn: it needs no time at a start line
   function at_() { var j = cup.trip; return j ? { world: j.from, sky: j.sky, show: !!SHOWS[j.from] } : { world: world, sky: sky, show: !!SHOWS[world] && !race }; }        // the place that is seen
+  // Fantasy mode (options.js): two vans. In the first are those who stand on the podium as the points are now, in the second everybody else, who say something in the postcard. With nobody left over there is one van, and the ride is what it always was.
+  // It is what the options say for the first round of the sport they are driving to
+  function buses(q) { var L = optsOf(q), e = L && inRound(L)(q.i, 0), T = q.table, up = {}, n = 0; if (!Options.fantasy(e) || T.length < 4) return null; T.forEach(function (y) { if (y[3] <= 3) { up[y[0]] = true; n++; } }); if (n === T.length) { up = {}; T.slice(0, 3).forEach(function (y) { up[y[0]] = true; }); } return up; }
   function journey(d) {
-    var q = d.cup, from = q.seq[q.i - 1], show = !!SHOWS[world], at; if (!q.i || !window.Ride) return; at = d.startAt - (show ? DOOR : LINE) - Ride.time(from, world, { beats: show ? ROAD : 0, reduced: KIT.reduced }) * 1000;
-    if (at >= q.show + TOLD && now() < at - 1200) cup.trip = { at: at, from: from, sky: Cup.hour(from, q.i - 1, q.seq.length) };
+    var q = d.cup, from = q.seq[q.i - 1], show = !!SHOWS[world], at, up; if (!q.i || !window.Ride) return; up = buses(q); at = d.startAt - (show ? DOOR : LINE) - Ride.time(from, world, { beats: show ? ROAD : 0, reduced: KIT.reduced, hold: up ? Ride.SAY.hold : 0 }) * 1000;
+    if (at >= q.show + TOLD && now() < at - 1200) cup.trip = { at: at, up: up, from: from, sky: Cup.hour(from, q.i - 1, q.seq.length) };
   }
   function pack(j) {        // the ride is made, on a canvas that is not seen yet
-    var q = cup.d.cup, box = $('tgride'), c = el('canvas'), b = el('button'), s = el('i'), css; box.textContent = ''; c.setAttribute('aria-hidden', 'true'); b.type = 'button'; b.setAttribute('aria-label', 'Go to ' + Cup.NAME[world]); b.onclick = function () { if (j.on && !j.over) j.ride.leave(Math.max(0, (now() - j.at) / 1000)); };
+    var q = cup.d.cup, coat = function (p) { return { main: Aerials.COLOURS[Math.max(0, q.who.indexOf(p.id)) % Aerials.COLOURS.length] }; }, in_ = function (yes) { return cup.d.from.filter(function (p) { return !!j.up[p.id] === yes; }).map(coat); }, box = $('tgride'), c = el('canvas'), b = el('button'), s = el('i'), css; box.textContent = ''; c.setAttribute('aria-hidden', 'true'); b.type = 'button'; b.setAttribute('aria-label', 'Go to ' + Cup.NAME[world]); b.onclick = function () { if (j.on && !j.over) j.ride.leave(Math.max(0, (now() - j.at) / 1000)); };
     s.style.cssText = 'position:absolute;visibility:hidden;padding:var(--top) 0 var(--bot)'; box.append(c, b, s); box.hidden = false; css = getComputedStyle(s); j.W = innerWidth; j.H = innerHeight;
-    j.ride = new Ride(c, { from: j.from, to: world, hours: [j.sky, sky], sports: q.seq, next: q.i, reduced: KIT.reduced, later: true, beats: SHOWS[world] ? ROAD : 0, safe: [parseFloat(css.paddingTop) || 0, parseFloat(css.paddingBottom) || 0], people: cup.d.from.map(function (p) { return { main: Aerials.COLOURS[Math.max(0, q.who.indexOf(p.id)) % Aerials.COLOURS.length] }; }) });
+    j.ride = new Ride(c, { from: j.from, to: world, hours: [j.sky, sky], sports: q.seq, next: q.i, reduced: KIT.reduced, later: true, beats: SHOWS[world] ? ROAD : 0, safe: [parseFloat(css.paddingTop) || 0, parseFloat(css.paddingBottom) || 0], people: j.up ? in_(true) : cup.d.from.map(coat), second: j.up ? in_(false) : null, say: ['Second Bus', 'Yeahhh'], hold: j.up ? Ride.SAY.hold : 0 });
   }
   // One frame of it. True: the van is what is seen, and nothing is drawn beneath
   function riding() {

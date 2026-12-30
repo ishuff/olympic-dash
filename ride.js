@@ -6,6 +6,8 @@
      r.v.gy         for rowing and skiing: where the water or the snow is, in pixels from the top
      r.v.seed       for rowing and skiing: the cast of the land the ride has taken. The game may take any other: the plain colour lies between
      r.plain        for rowing, skiing and biathlon: the game's plain colour at this place and hour, in which the ride ends. For the pool and the hill: nothing
+     { second: [{ main }, ...], say: ['Second Bus', 'Yeahhh'], hold: Ride.SAY.hold } in the options (Fantasy mode, together.js): a second van drives behind the first, with these people in it, and both are drawn smaller so that both are seen.
+                    In the postcard, after the title, the second van says the two things, at the beats in SAY, in letters that then dive out of the picture. Without second there is one van, and nothing in the picture is different from before
      r.leave(t)     somebody tapped, anywhere on the picture and at any moment: from t on it goes the way the ride itself ends, into the game's first picture (the pool, the hill) or into the plain colour. It answers true the first time, and tells the outside once: o.left(t, ends)
      r.t            the second of the last picture. The game's own clock goes on from it (it is t, except with reduced motion)
      r.ends         when it is over, in the same seconds; after leave it is sooner. r.stop: the van stands. r.step: the cut begins.
@@ -39,6 +41,9 @@
      PACE: how fast the road goes by, in pixels a second on a phone 390 wide. The calm of the first page: there the water beside the boat passes at 27, and a road as near to us as this one would at about 36. One step slower than 88 is 67.
      HOLD: for how many heartbeats the postcard stands. */
   var PACE = 88, HOLD = 4;
+  // SAY: when the second van says each of the two, and when the letters begin to dive, in heartbeats after the title is there; and for how long the postcard stands then. LONG: a van from end to end; GAP: between the two, in metres
+  var LEG = 62;
+  var SAY = { at: [0.75, 2], dive: 3.25, hold: 5 }, LONG = 5.9, GAP = 1.5;
   // reach: about how much road a ride needs, in the same pixels; from that and the pace come its heartbeats, always whole ones. way: how much of it goes by after the last seam between two lands has reached the left edge
   // light: the hour has come after this part of the ride (to the snow a little before we stop, so that the bridge has the dusk). beats: a ride within one land, only the last of the road
   var PLAN = { 'summer diving': { reach: 519, way: 98 }, 'diving aerials': { reach: 642, way: 96, light: 0.84 } }, ALONE = { beats: 3, way: 0 }, BRAKE = 1.5, MAT = 10, PAPER = '#fbf7ef', LAKE = 0.55;
@@ -82,11 +87,13 @@
     var self = this, plan = PLAN[o.from + ' ' + o.to], pace = o.pace || PACE, v, k; if (!plan) { plan = ALONE; o = Object.assign({}, o, { from: 'none' }); }          /* a journey nobody has drawn yet: only the last of the road, in the land we come to */ this.o = o; this.from = o.from; this.to = o.to; this.venue = VENUE[o.to] || {}; 
     v = this.v = o.to === 'aerials' ? new Venue(canvas, { hour: o.hours[1], reduced: o.reduced }) : o.to === 'diving' ? new DiveVenue(canvas, { hour: o.hours[1], reduced: o.reduced }) : new Land(canvas, o.to, { hour: o.hours[1], reduced: o.reduced, seed: o.seed }); this.snowy = o.to === 'aerials' || !!v.snow; this.x = v.x; this.W = v.W; this.H = v.H; this.d = v.dpr; k = this.k = scale(this.W, this.H);
     this.road = this.H - 106 * k; this.lip = this.H - 147 * k; this.foot = this.H - (this.W < this.H && this.W < 500 ? 76 : 64) * k;          /* on a phone the white edge is wider below */ this.cx = this.W * (o.to === 'aerials' && this.W > this.H ? 0.27 : 0.475) + (v.scene && v.snow ? stand_(o).van * k : 0);          /* on a wide screen the jump stands in the middle: the van stops before it */
-     v.k = k; v.road = this.road; this.van = o.van || window.Vans && Vans.E || Van; this.s = (this.van.size || 42) * k;
+     v.k = k; v.road = this.road; this.van = o.van || window.Vans && Vans.E || Van; this.s = (this.van.size || 42) * k; this.duo = o.second && o.second.length ? 1 : 0;
+    if (this.duo) { var room = this.W - 2 * (MAT + 13 * k), both = 2 * LONG + GAP; this.s = Math.min(this.s, room / both); this.apart = (LONG + GAP) * this.s; var mid = clamp(this.cx, this.W / 2 - room / 2 + both * this.s / 2, this.W / 2 + room / 2 - both * this.s / 2); this.cx = mid + this.apart / 2; }          // cx stays the first van's
     this.safe = o.safe || [0, 0]; this.light = plan.light || 1; this.brake = BRAKE * H1; this.beats = plan === ALONE && o.beats || plan.beats || Math.round((plan.reach / pace + this.brake / 2) / H1); this.stop = this.beats * H1; this.slow = this.stop - this.brake; this.step = this.stop + (o.hold || HOLD) * H1; this.out = v.scene ? (o.reduced ? DARK.calm : DARK.go) : OUT; this.plain = v.scene ? v.P.near : null; this.ends = this.ends0 = this.step + this.out; if (o.reduced) this.ends = (o.hold || HOLD) * H1 + this.out;
     this.speed = pace * k * Math.round(4 * Math.sqrt(Math.max(1, this.W / (390 * k)))) / 4;          /* in quarters, so that the wheels keep the tempo on every screen */ this.all = this.speed * (this.stop - this.brake / 2); this.trunk = (this.W - this.all) / k + plan.way;          // on a wide screen a little quicker, but not as much as it is wider: there the ride begins nearer to its end
     this.hits = this.drum(); this.eye1 = v.empty('dawn', 0); this.eye0 = this.eyeAt(0);
     this.people = o.people.map(function (p, i) { return { main: p.main, cap: i ? [3, 1, 0, 2][i % 4] : self.venue.cap || 0, gone: false }; });
+    this.others = (o.second || []).map(function (p, i) { return { main: p.main, cap: [3, 1, 0, 2][i % 4], gone: false }; });
     // the two hours
     this.B = plain(v.wear() || (o.to === 'aerials' ? Venue.P : v.P)); this.b2 = SUMMER[this.B.id]; this.a2 = o.from === 'none' ? this.b2 : o.hours[0]; this.A = o.from === 'none' ? this.B : plain(Scene.SKIES.summer[this.a2]); this.BS = plain(Scene.SKIES.summer[this.b2]);
     this.dark = [new_(this.a2), o.to === 'aerials' ? '#0f1738' : v.snow ? mix(this.B.figure, this.B.body, 0.4) : new_(this.b2)];
@@ -95,7 +102,7 @@
     this.near = []; this.verges = []; this.jobs = []; this.shown = []; this.ready = false; this['from_' + o.from](); (this['to_' + o.to] || this['to_' + land_(o.to)]).call(this);
     this.orbs = []; this.job(function () { this.spy(this.eye1); }); this.job(function () { this.spy(this.eye0); this.hor = v.hor || this.H * 0.52; if (o.from === 'diving') this.hor = this.a.hor; });
     this.job(function () { this.glows = [this.A, this.B].map(function (P) { return tile(420, 420, 1, function (x) { var g = x.createRadialGradient(210, 210, 0, 210, 210, 210); [[0, .95], [0.12, .55], [0.42, .18], [1, 0]].forEach(function (q) { g.addColorStop(q[0], 'rgba(' + P.glow + ',' + q[1] + ')'); }); x.fillStyle = g; x.fillRect(0, 0, 420, 420); }); }); });
-    this.job(this.words); if (v.scene && v.snow) this.job(this.plant); this.rehearse(); this.job(function () { this.draw(0); }); if (!o.later) while (!this.more(1e9)) { /* all of it now */ }
+    this.job(this.words); if (this.duo) this.job(this.lettering); if (v.scene && v.snow) this.job(this.plant); this.rehearse(); this.job(function () { this.draw(0); }); if (!o.later) while (!this.more(1e9)) { /* all of it now */ }
   }
   // how long a ride will take, in seconds, before it is made: for whoever has to know when to begin
   Ride.time = function (from, to, o) {
@@ -160,8 +167,8 @@
   // the wheel goes up and down with the bump itself, highest on the hit. The body has a soft spring: it follows, goes a little under, and is quiet
   function over_(u) { return u <= -0.05 || u >= 0.09 ? 0 : u < 0 ? 0.5 + 0.5 * Math.cos(Math.PI * u / 0.05) : 0.5 + 0.5 * Math.cos(Math.PI * u / 0.09); }
   function spring(u) { u += 0.05; return u <= 0 || u > 0.95 ? 0 : 1.42 * Math.exp(-u / 0.17) * Math.sin(TAU * 2.1 * u); }
-  R.bumps = function (t) {
-    var L = this.hits, base = this.van.base; if (!L.length) return null; var sum = function (f, n, t) { return L.reduce(function (s, p) { return s + p.px * f(t - p[n]); }, 0); }, F = Math.max(base[0], base[1]), B = Math.min(base[0], base[1]);
+  R.bumps = function (t, after) {
+    var L = this.hits, base = this.van.base, stop = this.stop; if (after) { t -= after; L = L.filter(function (p) { return p.rear + after < stop - 1; }); } if (!L.length) return null; var sum = function (f, n, t) { return L.reduce(function (s, p) { return s + p.px * f(t - p[n]); }, 0); }, F = Math.max(base[0], base[1]), B = Math.min(base[0], base[1]);
     return { wheel: function (a) { return sum(over_, a === F ? 'front' : 'rear', t); }, body: function (a, lag) { var u = t - lag, f = 0.8 * sum(spring, 'front', u), b = 0.8 * sum(spring, 'rear', u); return b + (f - b) * (a - B) / (F - B); } };          // in metres, at the place a of the van; lag: how much later it gets there
   };
   // the slow move in, 0 to 1: it grows out of the van's stop, then goes on evenly, and is still going when the cut comes. It is where the game has its camera on the very last frame of the cut
@@ -193,6 +200,7 @@
   R.from_none = function () { this.trunk = 1e5; this.s1 = this.wipe = -1e5; this.verges.push({ s: -9999, kind: this.snowy ? 'snow' : this.o.to === 'summer' ? 'grass' : 'stone' }); };
   R.to_summer = function () { };
   // where the camera of the courses stands. IN metres forward make the road, 8.8 metres away, as much larger as the pool's road becomes
+  R.apart_ = function () { return this.apart || 0; };
   R.land = function () { return { D: Math.max(0, this.D), near: IN * this.p, stroke: (this.t - this.stop) / Scene.STROKE }; };
   // the snow at the road has the colours of the snow in the picture; the bank in front is in the shade, so that the line can be read on it
   R.to_winter = R.to_biathlon = function () { var P = this.v.P, g = P.ground, deep = P.night ? mix(P.near, P.tree, 0.4) : mix(P.near, P.hill, 0.25); this.P = { lit: g[0], lit2: g[0], cut: [g[1], g[1], mix(g[2], P.far[0], 0.25), g[3], g[3]], foot: [mix(deep, g[3], 0.30), mix(deep, g[3], 0.10), mix(deep, P.tree, 0.35)], near: P.near, hill: P.hill, haze: P.haze, flake: P.flake }; };
@@ -362,7 +370,7 @@
     if (a > 0) { x.globalAlpha = a; x.fillStyle = this.plain; x.fillRect(0, 0, this.W, this.H); x.globalAlpha = 1; }
   };
   R.draw = function (t) {
-    var x = this.x, v = this.v, q, off = this.off, w = t; if (this.o.reduced) t = this.step + Math.max(-0.001, t - this.ends + OUT);          // w: the second we were given. Without motion the picture's own second stands still until the cut, and goes on from there: r.t
+    var x = this.x, v = this.v, q, off = this.off, w = t; this.w = w; if (this.o.reduced) t = this.step + Math.max(-0.001, t - this.ends + OUT);          // w: the second we were given. Without motion the picture's own second stands still until the cut, and goes on from there: r.t
     x.lineCap = 'butt'; x.lineJoin = 'miter'; x.globalAlpha = 1;          // nothing is left over from the frame before
     if (v.scene) { this.course(w); return; }
     if (off !== undefined && w >= off) {          // somebody tapped
@@ -448,7 +456,7 @@
     // the light of the van's own lamps: brightest at the lamp, short, and without an edge
     if (N.lamp > 0.02) {
       if (!this.beam) this.beam = tile(240, 120, 1, function (x) { var cone = function (tilt, flat, a, len) { x.save(); x.translate(8, 24); x.rotate(tilt); x.scale(1, flat); var g = x.createRadialGradient(0, 0, 0, len * 0.46, 0, len * 0.54); g.addColorStop(0, 'rgba(255,228,176,' + a + ')'); g.addColorStop(0.35, 'rgba(255,226,170,' + a * 0.42 + ')'); g.addColorStop(0.7, 'rgba(255,226,170,' + a * 0.10 + ')'); g.addColorStop(1, 'rgba(255,226,170,0)'); x.fillStyle = g; x.beginPath(); x.arc(len * 0.46, 0, len * 0.54, 0, TAU); x.fill(); x.restore(); }; cone(0.24, 0.30, 0.62, 150); cone(0.36, 0.16, 0.50, 120); });
-      var z = this.s / 42, at = this.van.beam || [2.52, 0.90]; x.save(); x.globalAlpha = smooth(N.lamp * 1.3 - 0.2); x.drawImage(this.beam, this.cx + at[0] * this.s - 8 * z, this.road - at[1] * this.s - 24 * z, 240 * z, 120 * z); x.restore();
+      var z = this.s / 42, at = this.van.beam || [2.52, 0.90]; x.save(); x.globalAlpha = smooth(N.lamp * 1.3 - 0.2); for (var i = 0; i <= this.duo; i++) x.drawImage(this.beam, this.cx - i * this.apart_() + at[0] * this.s - 8 * z, this.road - at[1] * this.s - 24 * z, 240 * z, 120 * z); x.restore();
     }
   };
   // the foot of the picture, nearer than the road: a dark bank with grasses, the girder of the bridge, a bank of snow. The line lies on it
@@ -470,7 +478,8 @@
   R.travellers = function (x, t) {
     var self = this, D = this.D, N = this.N, s = this.s, k = this.k, b = (t - this.stop) / H1, sp = this.pace(t), br = this.lean(t), dark = mix(this.dark[0], this.dark[1], this.h), ev = this.o.event || 'still', dog = this.to === 'diving' && this.people.length < 8, door = ev === 'out' ? smooth(b / 0.42) : 0, out = clamp((b - 0.34) / 0.64, 0, 1), quiet = this.van.base ? 0.6 : 1;
     this.people[0].gone = door > 0.5; this.body.diverIn = [dark, dark];
-    this.van.draw(x, this.cx, this.road, s, { to: this.to, land: land_(this.to), load: this.venue.load, season: this.venue.season, bump: this.bumps(t), pal: N, lamp: N.lamp, dark: dark, people: this.people, t: t, roll: (this.all - D) / s, speed: sp, brake: br, sink: 0.007 * quiet * this.sway(t, 0.35), dip: 0.024 * br + 0.0045 * quiet * this.sway(t), swing: function (lag) { return { sway: self.sway(t, lag), lean: self.lean(t - 0.45 * lag), breath: Math.sin(TAU * (t - 1.7 * lag) / Scene.STROKE) }; }, door: door, slip: (this.to === 'aerials' ? 0.08 : 0.30) * smooth((b + 0.25) / 0.5), look: smooth((b - 0.1) / 0.8), dog: dog });
+    var van = function (px, people, late, after) { self.van.draw(x, px, self.road, s, { to: self.to, land: land_(self.to), load: self.venue.load, season: self.venue.season, bump: self.bumps(t, after), pal: N, lamp: N.lamp, dark: dark, people: people, t: t, roll: (self.all - D) / s, speed: sp, brake: br, sink: 0.007 * quiet * self.sway(t, late + 0.35), dip: 0.024 * br + 0.0045 * quiet * self.sway(t, late), swing: function (lag) { return { sway: self.sway(t, late + lag), lean: self.lean(t - 0.45 * lag), breath: Math.sin(TAU * (t - 1.7 * lag) / Scene.STROKE) }; }, door: late ? 0 : door, slip: (self.to === 'aerials' ? 0.08 : 0.30) * smooth((b + 0.25) / 0.5), look: smooth((b - 0.1) / 0.8), dog: dog && !late }); };
+    if (this.duo) van(this.cx - this.apart, this.others, 0.42, this.apart / this.speed); van(this.cx, this.people, 0, 0);
     // event: 'out'. One gets out and stands by the door, within a beat. Left out: it hurries the pause. Everybody stays, leans forward once with the van, and looks up
     if (door > 0.5) { var g = smooth(out), px = this.cx + lerp(1.52, 2.96, g) * s, drop = lerp(0.40, 0, smooth(out / 0.45)), p = Dance.mix(walk(1.2 + out * 5.0), BODY.still, smooth((out - 0.55) / 0.45)), turn = smooth((out - 0.45) / 0.55); this.shade(x, px, this.road + 7 * k, 1.75 * s); this.figure(x, px, this.road + 7 * k - drop * s, p, lerp(0, -118, turn), this.people[0].main); }
   };
@@ -491,14 +500,39 @@
   // Its corners stand clear of the round corners of a phone's glass (up to 62 pixels), also when nobody has told us of the notch: 52 at the two short sides, as the replays have it. Larger screens have no such corners
   R.mat = function (x, t, on) {
     var a = this.card(t), W = this.W, H = this.H, phone = Math.min(W, H) < 500, up = phone && H > W, flat = phone && W > H, s = this.safe, rim = function (n) { return up ? Math.max(MAT + n, 52) : flat ? Math.max(MAT + n, 14) : MAT + n; }, w = (flat ? Math.max(MAT, 52) : MAT) * a, u = rim(s[0]) * a, d = rim(s[1]) * a; if (a <= 0 || on <= 0) return; x.save(); x.globalAlpha = on; x.fillStyle = PAPER; x.beginPath(); x.rect(0, 0, W, H); x.rect(w, u, W - 2 * w, H - u - d); x.fill('evenodd'); x.restore(); };
-  R.title = function (x, t, on) { var a = on * this.card(t), z = 1 + WORD * (this.o.reduced ? 0 : this.p), T = this.word; if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(this.W / 2, this.wordC); x.scale(z, z); x.drawImage(T, -this.W / 2, this.wordY - this.wordC, this.W, T.h); x.restore(); };
+  /* The second van speaks, in the postcard, when the title has been read. It is lettering, in the title's own typeface and with its shadow, smaller and uneven: the letters come out of the van's window one after another and stand over the road; they are still for a moment; and then each of them
+     crouches, springs and dives out of the picture, like the divers of the game, in the order in which they are read. The last one thinks about it a little longer.
+     All of it is reckoned from the second we were given. Where motion is reduced the words are simply there, one and then the other; a tap stops their clock */
+  var DIVES = [180, 540, -180, 540, 180, -540];        // how far each turns: always head first at the end
+  R.lettering = function () {
+    var o = this.o, W = this.W, H = this.H, d = this.d, x = this.x, Z = Math.min(this.word.h / 2.6, 96) * (W > H ? 0.80 : 1), F = 'Jost, "Avenir Next", "Segoe UI", sans-serif', self = this, rows, low = this.road - 3.30 * this.s, n = 0, snow = o.to === 'winter' || o.to === 'biathlon'; if (!this.duo || !o.say) return;
+    rows = o.say.map(function (say, r) { var z = Z * (r ? 1.06 : 0.70), tail = r ? (say.match(/(.)\1+$/) || [''])[0].length : 0, at = 0, L = say.split('').map(function (c, i) { var late = tail ? Math.max(0, i - (say.length - tail)) : 0, big = z * (1 + 0.17 * late) * (r ? 1 : 1 + 0.05 * Math.sin(i * 2.3)); x.font = '400 ' + big + 'px ' + F; var w = x.measureText(c).width, q = { c: c, z: big, w: w, x: at + w / 2, lean: ((i * 7 + r * 3) % 5 - 2) * 0.022, up: ((i * 5 + r) % 3 - 1) * 0.030 * z, late: late, row: r, i: i }; at += w + 0.045 * z; return q; }); return { L: L, w: at, z: z }; });
+    this.say = []; rows.forEach(function (R_, r) {
+      var y = low - (r ? 0 : rows[1] ? 1.02 * rows[1].z : 0), left = clamp(W / 2 - R_.w / 2 + (r ? 0.10 : -0.10) * R_.z, MAT + 8, W - MAT - 8 - R_.w); R_.L.forEach(function (q) { if (q.c === ' ') return;
+        q.T = tile(q.w + q.z * 0.9, q.z * 1.9, d, function (g) { g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.font = '400 ' + q.z + 'px ' + F; g.fillStyle = '#fff'; g.shadowColor = snow ? 'rgba(24,44,88,.85)' : 'rgba(15,28,60,.55)'; g.shadowOffsetY = 2 * d; for (var k = snow ? 3 : 1; k > 0; k--) { g.shadowBlur = (snow ? [5, 12, 20][k - 1] : 14) * d; g.fillText(q.c, q.w / 2 + q.z * 0.45, q.z * 1.30); } });        // over snow the shade is laid three times, or white would be lost on white
+        q.px = left + q.x; q.py = y - q.up - 0.35 * q.z; q.turn = DIVES[n % DIVES.length]; q.n = n++; self.say.push(q); }); });
+  };
+  R.speak = function (x, on) {
+    var o = this.o, self = this, w = this.off !== undefined ? Math.min(this.off, this.w) : this.w, b = (w - (o.reduced ? 0 : this.stop)), H = this.H, s = this.s, ox = this.cx - this.apart_() + 1.30 * s, oy = this.road - 1.62 * s, all; if (!this.say || on <= 0 || b <= SAY.at[0] * H1) return; all = this.say.length;
+    this.say.forEach(function (q) {
+      var v = b - SAY.at[q.row] * H1 - 0.045 * q.i - 0.12 * q.late, a, e, px = q.px, py = q.py, turn = q.lean, sx = 1, sy = 1, u, h, f; if (o.reduced) { if (b < SAY.at[q.row] * H1) return; v = 9; } else if (v <= 0) return;
+      e = clamp(v / 0.30, 0, 1); a = 1 - Math.pow(1 - e, 3); if (e < 1) { px = lerp(ox, q.px, a); py = lerp(oy, q.py, a) - Math.sin(Math.PI * a) * 0.35 * q.z; sx = sy = lerp(0.25, 1, a) * (1 + 0.10 * Math.sin(Math.PI * e)); turn += (1 - a) * -0.5; }
+      u = o.reduced ? 0 : b - SAY.dive * H1 - 0.065 * q.n - (q.n === all - 1 ? 0.38 : 0);
+      if (u > 0) {        // down on its knees, up on its toes, over, and away
+        f = clamp(u / 0.13, 0, 1); h = 0.55 * q.z; if (f < 1) { sy = 1 - 0.20 * Math.sin(Math.PI / 2 * f); sx = 1 + 0.10 * f; py += 0.10 * q.z * f; }
+        else { u -= 0.13; f = clamp(u / 0.20, 0, 1); py += u < 0.20 ? 0.10 * q.z * (1 - f) - h * (1 - (1 - f) * (1 - f)) : -h + (H - q.py + h + 1.2 * q.z) * Math.pow((u - 0.20) / 0.58, 2); if (py > H + q.z) return; sy = lerp(0.8, 1.06, f); sx = lerp(1.1, 0.97, f); f = clamp(u / 0.66, 0, 1); turn = lerp(q.lean, q.turn * Math.PI / 180, f * f * (3 - 2 * f)); px += (q.turn < 0 ? -0.35 : 0.45) * q.z * clamp(u / 0.78, 0, 1); }
+      }
+      x.save(); x.globalAlpha = on * Math.min(1, e * 3); x.translate(px, py); x.rotate(turn); x.scale(sx, sy); x.drawImage(q.T, -q.T.w / 2, -q.z * 0.95, q.T.w, q.T.h); x.restore();
+    });
+  };
+  R.title = function (x, t, on) { this.speak(x, on); var a = on * this.card(t), z = 1 + WORD * (this.o.reduced ? 0 : this.p), T = this.word; if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(this.W / 2, this.wordC); x.scale(z, z); x.drawImage(T, -this.W / 2, this.wordY - this.wordC, this.W, T.h); x.restore(); };
   R.line = function (x, t, on) {
     var W = this.W, k = this.k, o = this.o, i; if (on <= 0) return; x.save(); x.globalAlpha = on;
-    // the line: a dot for each sport of this cup. What has been travelled is full
-    var ink = mix(mix(this.N.ground[3], this.N.tree, 0.35), this.P && this.P.foot ? this.P.foot[1] : '#101b44', this.snowy ? this.h : 0); x.globalAlpha = on; var N = o.sports.length, a0 = 40 * k, a1 = W - 40 * k, X = function (j) { return N > 1 ? lerp(a0, a1, j / (N - 1)) : W / 2; }, Y = function (px) { var w = (px - a0) / (a1 - a0); return this.H - 0.4 * this.safe[1] - (25 + 5 * Math.sin(w * 6.6 + 0.5) + 3 * Math.sin(w * 13 + 2)) * k; }.bind(this), way = function (a, b) { x.beginPath(); for (var q = 0; q <= 40; q++) x.lineTo(lerp(a, b, q / 40), Y(lerp(a, b, q / 40))); x.stroke(); };
-    var from = X(Math.max(0, o.next - 1)), to = X(o.next), at = lerp(from, to, clamp((this.all - this.D) / this.all, 0, 1)), here = smooth((t - this.stop) / (0.5 * H1)); x.lineCap = 'round'; x.strokeStyle = 'rgba(255,246,234,.34)'; x.lineWidth = 2 * k; way(a0, a1); x.strokeStyle = CREAM; x.lineWidth = 3 * k; way(a0, at);
-    for (i = 0; i < N; i++) { var done = i < o.next || (i === o.next && here > 0), px = X(i), r = (i === o.next ? 5.2 + 1.2 * here + 1.6 * Math.sin(Math.PI * here) : 4.6) * k; x.beginPath(); x.arc(px, Y(px), r, 0, TAU); x.fillStyle = done ? CREAM : ink; x.fill(); x.strokeStyle = done || i === o.next ? CREAM : 'rgba(255,246,234,.60)'; x.lineWidth = 2 * k; x.stroke(); }
-    var sl = Math.atan2(Y(at + 3) - Y(at - 3), 6); x.save(); x.translate(at, Y(at) - 3 * k - here * 4 * k); x.rotate(sl * (1 - here)); this.van.sign(x, 0, 0, 25 * k, ink); x.restore(); x.restore();
+    // the line: a dot for each sport of this cup, whichever they are. What has been travelled is full. It lays itself out: the stops share the width between them, never nearer to each other than LEG; a route too long for the screen goes by with the van, which then stays in the middle
+    var ink = mix(mix(this.N.ground[3], this.N.tree, 0.35), this.P && this.P.foot ? this.P.foot[1] : '#101b44', this.snowy ? this.h : 0); x.globalAlpha = on; var N = o.sports.length, a0 = 40 * k, a1 = W - 40 * k, leg = N > 1 ? Math.max(LEG * k, (a1 - a0) / (N - 1)) : 0, long = leg * (N - 1), gone = clamp((this.all - this.D) / this.all, 0, 1), slip = N > 1 ? clamp(leg * (Math.max(0, o.next - 1) + (o.next > 0 ? gone : 0)) - (a1 - a0) / 2, 0, Math.max(0, long - (a1 - a0))) : 0, X = function (j) { return N > 1 ? a0 + j * leg - slip : W / 2; }, Y = function (px) { var w = (px - a0) / (a1 - a0); return this.H - 0.4 * this.safe[1] - (25 + 5 * Math.sin(w * 6.6 + 0.5) + 3 * Math.sin(w * 13 + 2)) * k; }.bind(this), way = function (a, b) { x.beginPath(); for (var q = 0; q <= 40; q++) x.lineTo(lerp(a, b, q / 40), Y(lerp(a, b, q / 40))); x.stroke(); };
+    var from = X(Math.max(0, o.next - 1)), to = X(o.next), at = lerp(from, to, clamp((this.all - this.D) / this.all, 0, 1)), here = smooth((t - this.stop) / (0.5 * H1)); x.lineCap = 'round'; x.strokeStyle = 'rgba(255,246,234,.34)'; x.lineWidth = 2 * k; way(Math.max(-9, X(0)), Math.min(W + 9, X(N - 1))); x.strokeStyle = CREAM; x.lineWidth = 3 * k; way(Math.max(-9, X(0)), at);
+    for (i = 0; i < N; i++) { var done = i < o.next || (i === o.next && here > 0), px = X(i); if (px < -20 || px > W + 20) continue; var r = (i === o.next ? 5.2 + 1.2 * here + 1.6 * Math.sin(Math.PI * here) : 4.6) * k; x.beginPath(); x.arc(px, Y(px), r, 0, TAU); x.fillStyle = done ? CREAM : ink; x.fill(); x.strokeStyle = done || i === o.next ? CREAM : 'rgba(255,246,234,.60)'; x.lineWidth = 2 * k; x.stroke(); }
+    var sl = Math.atan2(Y(at + 3) - Y(at - 3), 6); x.save(); x.translate(at, Y(at) - 3 * k - here * 4 * k); x.rotate(sl * (1 - here)); this.van.sign(x, 0, 0, 25 * k, ink); if (this.duo) this.van.sign(x, -31 * k, 0, 25 * k, ink); x.restore(); x.restore();
   };
-  window.Ride = Ride; Ride.VENUE = VENUE; Ride.PACE = PACE; Ride.HOLD = HOLD; Ride.ground = ground;
+  window.Ride = Ride; Ride.VENUE = VENUE; Ride.PACE = PACE; Ride.HOLD = HOLD; Ride.SAY = SAY; Ride.ground = ground;
 })();

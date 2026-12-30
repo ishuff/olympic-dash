@@ -7,10 +7,10 @@
     winter: [
       { id: 'alpenglow', ink: 'dark', sky: ['#3f5f8c', '#7f9cbf', '#e3b9ab', '#fbdcbc'], sun: '#fff0cf', glow: '255,214,170', sunAt: [0.78, 0.60],
         far: ['#a3aecb', '#f5cdbb'], mid: ['#7588b0', '#f9dccb'], hill: '#566c97', near: '#2f4870', haze: '#e6c6c0', tree: '#1d3355', snowOn: '#fbe6dc',
-        ground: ['#fff6ee', '#f1ecf0', '#dde6f2', '#cfdcec'], back: ['#e9dfe6', '#cfd6e6'], shadow: '74,98,150', body: '#15243f', figure: '#403a5c', flake: '255,255,255' },
+        ground: ['#fff6ee', '#f1ecf0', '#dde6f2', '#cfdcec'], back: ['#e9dfe6', '#cfd6e6'], shadow: '74,98,150', body: '#15243f', figure: '#1c3c56', flake: '255,255,255' },
       { id: 'morning', ink: 'dark', sky: ['#3f83b4', '#86bbd4', '#cfe4e2', '#fcebc9'], sun: '#fffbe8', glow: '255,240,200', sunAt: [0.74, 0.46],
         far: ['#aec8da', '#fff3e0'], mid: ['#7fa5c4', '#fffaf1'], hill: '#5b88a6', near: '#33607d', haze: '#d9e8ea', tree: '#1c4058', snowOn: '#ffffff',
-        ground: ['#ffffff', '#f3f8fb', '#e2edf5', '#d3e3ef'], back: ['#e6eff4', '#c9dcea'], shadow: '70,120,165', body: '#12293f', figure: '#2c4262', flake: '255,255,255' },
+        ground: ['#ffffff', '#f3f8fb', '#e2edf5', '#d3e3ef'], back: ['#e6eff4', '#c9dcea'], shadow: '70,120,165', body: '#12293f', figure: '#1f4159', flake: '255,255,255' },
       { id: 'aurora', ink: 'light', night: true, sky: ['#0a1330', '#13294f', '#235272', '#6fa9a8'], sun: '#eaf6ee', glow: '150,220,205', sunAt: [0.89, 0.34],
         far: ['#2f5073', '#7fb0bd'], mid: ['#213f66', '#6a9db4'], hill: '#183358', near: '#0f2446', haze: '#4d8593', tree: '#081730', snowOn: '#9cc4d2',
         ground: ['#c4dde6', '#7fa5c0', '#345782', '#1d3560'], back: ['#6f9ab2', '#3f648c'], shadow: '14,34,74', body: '#07142b', figure: '#07142b', flake: '225,240,250' }
@@ -18,13 +18,13 @@
     summer: [
       { id: 'sunrise', ink: 'light', sky: ['#315a83', '#6f9cb0', '#efc898', '#fce4b8'], sun: '#fff5d8', glow: '255,220,160', sunAt: [0.90, 0.60],
         far: ['#90a6b6', '#f0c8a2'], mid: ['#66858f', '#dfb795'], hill: '#4b6f78', near: '#2a4b52', haze: '#ecc9a0', tree: '#14313a', snowOn: '#e9b987',
-        ground: ['#f0cc9c', '#8fafa9', '#295a66', '#123b47'], shadow: '10,40,52', body: '#0c2530', figure: '#1f2a38', figureUp: '#2b2a3a', flake: '255,238,205' },
+        ground: ['#f0cc9c', '#8fafa9', '#295a66', '#123b47'], shadow: '10,40,52', body: '#0c2530', figure: '#153645', figureUp: '#16394a', flake: '255,238,205' },
       { id: 'dusk', ink: 'light', sky: ['#28275a', '#6d4a7f', '#dd7c6c', '#fbc188'], sun: '#ffe2ad', glow: '255,180,120', sunAt: [0.72, 0.74],
         far: ['#94709a', '#eda08c'], mid: ['#65507f', '#c97f86'], hill: '#473e6c', near: '#2b2750', haze: '#e08d78', tree: '#17173a', snowOn: '#e08a78',
-        ground: ['#f5af82', '#a8678a', '#40366a', '#1c1d45'], shadow: '18,16,50', body: '#100f2c', figure: '#100f2c', flake: '255,214,170' },
+        ground: ['#f5af82', '#a8678a', '#40366a', '#1c1d45'], shadow: '18,16,50', body: '#100f2c', figure: '#0b1e33', flake: '255,214,170' },
       { id: 'noon', ink: 'light', sky: ['#2472a8', '#66adcb', '#b9dcd8', '#f1f2d8'], sun: '#fffdee', glow: '255,250,215', sunAt: [0.89, 0.40],
         far: ['#97bac8', '#f3f2e2'], mid: ['#5f929c', '#a9c7b4'], hill: '#3f7f78', near: '#23594f', haze: '#cfe4d8', tree: '#103b38', snowOn: '#7fb08c',
-        ground: ['#cfe8df', '#5fa9b5', '#185f74', '#0e4256'], shadow: '8,50,66', body: '#0a2a36', figure: '#37415a', figureUp: '#2a3350', flake: '255,255,235' }
+        ground: ['#cfe8df', '#5fa9b5', '#185f74', '#0e4256'], shadow: '8,50,66', body: '#0a2a36', figure: '#1d4356', figureUp: '#173c50', flake: '255,255,235' }
     ]
   };
 
