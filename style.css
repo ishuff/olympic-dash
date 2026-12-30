@@ -63,6 +63,8 @@ h1, h2, p { margin: 0; }
 #clock { height: 5px; background: var(--line); overflow: hidden; margin-bottom: 11px; }
 #clock i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
 #clock.late i { background: #e2483f; }
+.topic { font-size: 15px; font-weight: 600; line-height: 1.2; margin: 0 0 4px; opacity: .78; } .topic:empty { display: none; }        /* the title over a question */
+@media (max-height: 600px) { .topic { font-size: 14px; margin-bottom: 2px; } }
 #q { font-size: 22px; font-weight: 600; line-height: 1.22; text-wrap: pretty; outline: none; }
 #q.long { font-size: 20px; }
 #choices { display: grid; gap: 7px; margin-top: 12px; }
@@ -125,6 +127,7 @@ a.primary { display: grid; place-items: center; text-decoration: none; }
 
 @media (max-width: 374px) { #q { font-size: 20px; } #q.long { font-size: 18.5px; } .choice { font-size: 18px; } #panel { padding-left: 14px; padding-right: 14px; } }
 @media (max-height: 720px) { #title p { display: none; } }
+@media (max-height: 540px) { .topic { font-size: 13px; line-height: 1.1; margin-bottom: 1px; } #clock { margin-bottom: 6px; } #choices { margin-top: 8px; } }
 @media (max-height: 600px) { #gatep.brief { display: none; } #gaterooms { max-height: 32vh; } #title h1 .dash { font-size: 54px; transition: font-size .3s; } #title.has h1 .dash { font-size: 46px; } #q, #q.long { font-size: 19px; } .choice { min-height: 46px; } }
 @media (orientation: landscape) and (max-height: 500px) { #panel, .boardin { width: min(100%, 620px); } #title { top: 6px; } #title h1 .oly, #title h1 .cat, #title p { display: none; } #title h1 .dash, #title.has h1 .dash { font-size: 34px; } #choices { grid-template-columns: 1fr 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::after { animation-duration: .01s !important; transition: none !important; } #callout.go { animation: hold 1.8s both !important; } @keyframes hold { 0%, 90% { opacity: 1; } 100% { opacity: 0; } } #fade { transition: opacity .2s !important; } }

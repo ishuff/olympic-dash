@@ -252,7 +252,7 @@
   function nextQuestion() {
     race.i++; if (race.i >= 7) return finish();
     var q = race.qs[race.i], box = $('choices'), opts = deal(q);
-    var words = q.w || q.q, drawn_ = flag($('qflag'), q); $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = words; $('q').className = words.length > 84 ? 'long' : ''; box.textContent = '';
+    var words = q.w || q.q, drawn_ = flag($('qflag'), q); $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = words; $('qtopic').textContent = window.Titles ? Titles.of(q) : ''; $('q').className = words.length > 84 ? 'long' : ''; box.textContent = '';
     box.className = drawn_ || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); });
     race.opts = opts; race.open = true; race.used = -0.7; scene.pose('glide'); $('clock').className = ''; clock(0); show('ask'); $('q').focus({ preventScroll: true });

@@ -307,7 +307,7 @@
   }
   function question(back) {
     if (mode !== 'race' || race.done || !bank.length || duel() || Hold.see().held) return; ask = back || pick(); var q = ask.q, box = $('tgchoices'), opts = KIT.deal(q);
-    var words = q.w || q.q, flag = KIT.flag($('tgflag'), q); $('tgq').textContent = words; $('tgq').className = words.length > 84 ? 'long' : ''; $('tgwind').hidden = !ask.wind; $('tghard').hidden = !ask.hard || ask.wind; box.textContent = ''; box.className = flag || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
+    var words = q.w || q.q, flag = KIT.flag($('tgflag'), q); $('tgq').textContent = words; $('tgtopic').textContent = window.Titles ? Titles.of(q) : ''; $('tgq').className = words.length > 84 ? 'long' : ''; $('tgwind').hidden = !ask.wind; $('tghard').hidden = !ask.hard || ask.wind; box.textContent = ''; box.className = flag || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); }); ask.opts = opts; ask.open = true; keep(); paint(); $('tgq').focus({ preventScroll: true });
   }
   function answer(ok, b) {
