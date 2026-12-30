@@ -124,7 +124,7 @@
   function optsOf(q) { return q && list.at === q.at ? list.L : null; }
   function learn(q) { if (!q.opts || list.at === q.at && JSON.stringify(q.opts) === JSON.stringify(list.L)) return; list = { at: q.at, L: q.opts }; if (race && race.cup) race.kept = kept(race.cup, race.pool); KIT.coats(q.opts[q.opts.length - 1].p); Options.hear(q.opts[q.opts.length - 1]); }
   // The file of packs came only after this phone was in. In the waiting room it says so by itself (want); in a cup it is said here, and the next sport asks from the packs again (cupLeg_ in Cup.js)
-  KIT.ready.then(Mix.load, Mix.load).then(function () { if (!Mix.count() || mode === 'off') return; if (race && race.cup) race.kept = kept(race.cup, race.pool); var n = 0; (function say() { post({ room: 'count', id: me, q: KIT.counts() }).then(function (d) { if (!d.ok || d.out) throw 0; }).catch(function () { if (++n < 12 && mode !== 'off') after(2500, say); }); })(); });
+  KIT.ready.then(Mix.load, Mix.load).then(have).then(function () { Mix.more = have; return Mix.pictures(); }).then(have); function have() { if (!Mix.count() || mode === 'off') return; if (race && race.cup) race.kept = kept(race.cup, race.pool); var n = 0; (function say() { post({ room: 'count', id: me, q: KIT.counts() }).then(function (d) { if (!d.ok || d.out) throw 0; }).catch(function () { if (++n < 12 && mode !== 'off') after(2500, say); }); })(); }
   // what is in force: in round r of sport i, and in a race at this moment
   function inRound(L) { return L && function (i, r) { return L.filter(function (e) { return e.i < i || e.i === i && e.r <= r; }).pop(); }; }
   function inForce() { if (!race) return null; var L = optsOf(race.cup), t = now(); return race.cup ? L && (L.filter(function (e) { return e.t <= t; }).pop() || L[0]) : race.opt; }
@@ -223,7 +223,7 @@
   // On the way in this phone knows only what was on the last time. The plain colour stays until it has heard
   function joining() { return mode === 'joining'; }
   function open() { root.hidden = false; $('tgcall').classList.remove('go'); $('tgcall').textContent = ''; will = null; behind_(true); window.__od.away = true; if (!view) view = new Above($('above'), { reduced: KIT.reduced }); last = performance.now(); awake(); if (!open.on) { open.on = true; requestAnimationFrame(loop); } }
-  function enter() { if (!KIT.takeName()) return; KIT.fetch(); badge(); pay(); $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); pull(); }, joining); }
+  function enter() { if (!KIT.takeName()) return; KIT.fetch(); badge(); pay(); $('name').blur(); KIT.fade(function () { KIT.drawPlayer(); race = null; ask = null; room = []; mode = 'joining'; lost = 0; open(); paint(); Mix.whole().then(pull); }, joining); }
   function close() { land(); Hold.clear(); cup = {}; plan = ''; mode = 'off'; race = null; ask = null; queue = []; crew = []; group = null; setOptions.n = (setOptions.n || 0) + 1; setOptions.on = false; Options.close(); $('tgwho').hidden = $('tgstart').hidden = $('tgopts').hidden = true; still = chosen = false; keep(); root.hidden = true; behind_(false); $('tgquit').hidden = true; window.__od.away = false; KIT.redraw(); if (lock) { try { lock.release(); } catch (e) { /* already gone */ } lock = null; } }
   function leave() { var cut = race && race.cut; if (race && race.done) pay(); KIT.fade(function () { close(); if (!cut) act({ room: 'leave', id: me }); }); }
   function again() { if (race && race.over && !race.told && !race.cut) queue.push(report()); if (race && race.done) pay(); KIT.fade(function () { land(); open(); var old = me; badge(); if (old !== me) queue.push({ room: 'leave', id: old }); race = null; ask = null; room = []; crew = []; group = null; mode = 'joining'; view.clear(); keep(); paint(); pull(); }, joining); }
@@ -312,7 +312,7 @@
   }
   function answer(ok, b) {
     var t = Math.round(T()); if (!ask || !ask.open || Hold.stopped() || t < 0 || t >= race.me.F || Pace.spot(race.me.plan, t).stand) return; ask.open = false; if (race.ev.length) t = Math.max(t, Math.abs(race.ev[race.ev.length - 1]) + 500); t = Math.max(500, t);
-    ask.opts.forEach(function (o) { o.b.classList.add(o.ok ? 'right' : o.b === b ? 'wrong' : 'dim'); o.b.disabled = true; }); race.ev = race.ev.concat(ok ? t : -t); race.me.ev = race.ev; fresh(race.me); ask = null; keep(); pull();
+    ask.opts.forEach(function (o) { o.b.classList.add(o.ok ? 'right' : o.b === b ? 'wrong' : 'dim'); o.b.disabled = true; }); race.ev = race.ev.concat(ok ? t : -t); race.me.ev = race.ev; fresh(race.me); if (ask.q.pic && ask.q.pic.kind === 'image') $('tgq').textContent = ask.q.fact; ask = null; keep(); pull();
     var g = race.me.plan.seg[race.me.plan.seg.length - 1]; if (g.push === 2) say('Surge', g.run === 3 ? 'Three in a row' : g.run + ' in a row'); else if (!ok) say(WORDS[race.world].slip, SLOW); var r = race; after(ok ? HOLD.right : HOLD.wrong, function () { if (race === r && mode === 'race' && !ask) question(); });
   }
   /* ---------- a cup is paused, or goes on (hold.js) ---------- */
@@ -457,7 +457,7 @@
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && mode !== 'off') { awake(); pull(); } }); window.addEventListener('online', function () { if (mode !== 'off') pull(); else pay(); }); window.addEventListener('resize', function () { if (cup.trip) turned(); if (mode !== 'off') { paint(); size(); } });
   if (window.ResizeObserver) new ResizeObserver(function () { if (mode !== 'off') size(); }).observe($('tgpanel'));
 
-  KIT.ready.then(function () { var w = store.get('room', null); return w && (w.cup || w.air || w.race && (w.race.cup || w.race.opt)) ? Mix.ready() : null; }).then(function () { pay(); if (gone && KIT.player()) post({ room: 'leave', id: gone }).then(null, function () { /* it is dropped by itself after twenty seconds */ });        // a new version gives this phone a new id: sign its old self out, so that nobody is asked to refresh who just has
+  KIT.ready.then(function () { var w = store.get('room', null); return w && (w.cup || w.air || w.race && (w.race.cup || w.race.opt)) ? Mix.ready().then(function () { return Mix.whole(w.race && w.race.opt && w.race.opt.p); }) : null; }).then(function () { pay(); if (gone && KIT.player()) post({ room: 'leave', id: gone }).then(null, function () { /* it is dropped by itself after twenty seconds */ });        // a new version gives this phone a new id: sign its old self out, so that nobody is asked to refresh who just has
     bank = KIT.bank(); var was = store.get('room', null);          // came back after a reload or a phone call: straight into the same lane
     if (!was || mode !== 'off' || !KIT.player()) return;
     if ((was.cup || was.race && was.race.cup && !underWay(was.race) && was.race.startAt) && clock() - (was.cup || was.race.startAt) < (was.held ? 180 : 40) * 60000) { KIT.fade(function () { mode = 'joining'; open(); paint(); pull(); }, joining, true); return; }        // a cup: the room knows which sport it has got to

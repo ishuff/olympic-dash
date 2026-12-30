@@ -5,7 +5,7 @@
    Options.close() closes it the same way: when the others go on, what was tapped until then counts. */
 (function () {
   'use strict';
-  var KIT = window.__od.kit, el = KIT.el, ORDER = ['science', 'olympics', 'lakes', 'gohome', 'northyork', 'algonquin', 'flags'], NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  var KIT = window.__od.kit, el = KIT.el, ORDER = ['science', 'olympics', 'lakes', 'gohome', 'northyork', 'algonquin', 'flags', 'art'], NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   var o = null, on = [], lv = 2, from = null, timer = 0;        // on: what is chosen, also packs this phone has no card for (yet). They go back as they came
   var SIGN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4v16M16.500 4v16"/><circle cx="7.500" cy="14.500" r="3.900"/><circle cx="16.500" cy="8.500" r="3.900"/></svg>';
   var box = el('section'); box.id = 'opts'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'optsh');
@@ -18,7 +18,7 @@
     return L.map(function (p, i) { return [at(p), i, p]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
   }
   function known(p, L) { var in_ = L.filter(function (x) { return p.indexOf(x.k) >= 0; }).map(function (x) { return x.k; }); return in_.length ? in_ : ['olympics']; }        // none of them on this phone, or not yet: it is Olympics that is asked (mix.js)
-  function name(k, L) { var f = L.filter(function (x) { return x.k === k; })[0]; return f ? f.name : 'Olympics'; }
+  function name(k, L) { var f = L.filter(function (x) { return x.k === k; })[0]; return f ? f.short || f.name : 'Olympics'; }
   function many(n) { return NUMBER[n] || String(n); }
   function here(L) { return on.filter(function (k) { return L.some(function (p) { return p.k === k; }); }); }
   function told(L) { var in_ = here(L), n = in_.length; return !Mix.count() ? 'Getting the other packs' : n === 1 ? name(in_[0], L) + ' only' : (n === L.length ? 'All ' + many(n).toLowerCase() : many(n) + ' packs') + ' in equal parts'; }
@@ -27,7 +27,7 @@
 
   function draw(note) {
     var L = all(); clearTimeout(timer); line.textContent = note || told(L); if (note) timer = setTimeout(function () { if (o) draw(); }, 2600);
-    if (cards.dataset.k !== L.map(function (p) { return p.k; }).join()) { cards.dataset.k = L.map(function (p) { return p.k; }).join(); cards.textContent = ''; L.forEach(function (p) { var b = el('button', 'choice', p.name); b.type = 'button'; b.dataset.pack = p.k; b.onclick = function () { tap(p.k); }; cards.append(b); }); }
+    if (cards.dataset.k !== L.map(function (p) { return p.k; }).join()) { cards.dataset.k = L.map(function (p) { return p.k; }).join(); cards.textContent = ''; L.forEach(function (p) { var b = el('button', 'choice' + (p.name.length > 24 ? ' long' : ''), p.name); b.type = 'button'; b.dataset.pack = p.k; b.onclick = function () { tap(p.k); }; cards.append(b); }); }
     cards.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', on.indexOf(b.dataset.pack) >= 0); }); levels.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.level === lv); });
   }
   function tap(k) { var i = on.indexOf(k); if (i >= 0 && (Mix.count() ? here(all()) : on).length === 1) { draw('One pack always stays in'); return; } if (i >= 0) on.splice(i, 1); else on.push(k); draw(); }

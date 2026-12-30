@@ -2,7 +2,7 @@
    it needs (pic.kind) and the pack's own pictures hold the drawings. Picture.show(pic, pictures, alt) gives the element, or nothing.
    Two kinds need no code at all, only content:
      svg     { kind: 'svg', name }     pictures[name] is a drawing for a frame of 358 by 290
-     image   { kind: 'image', file }   a photograph or picture in pics/
+     image   { kind: 'image', file, w, h }   a painting or photograph in pics/. It is not put in the frame: it is shown whole, in its own shape, as large as there is room for. mix.js has it on the phone before it can be asked about, and gives it ready made (src)
    and three are drawn here from outlines, so that a hundred questions share a handful of shapes:
      lake    { kind: 'lake', lake, prov, pin or fill, spot }   one lake as a plain figure, its province small in the corner.   pictures: { lakes, prov }
      land    { kind: 'land', land, pin or dot, dots }     one country as a plain figure, with an orange pin, or an orange dot among quiet ones. Places are [x, y] in the frame.   pictures: { land }
@@ -13,14 +13,15 @@
   var W = 358, H = 290, kinds = {};
   var INK = '#2f7396', HOT = '#f07f3c', DEEP = '#15304a';        // water, the thing being asked about, the little province
 
-  function show(pic, pictures, alt) {
+  function show(pic, pictures, alt, src) {
+    if (pic.kind === 'image') { var p = document.createElement('div'), im = src && src.nodeType ? src : new Image(); p.className = 'pic art'; p.style.setProperty('--shape', pic.w / pic.h); im.width = pic.w; im.height = pic.h; im.decoding = 'sync'; im.draggable = false; im.alt = alt || 'The picture this question is about'; if (im !== src) im.src = src; p.append(im); return p; }
     var draw = kinds[pic.kind], inner = draw && draw(pic, pictures || {}); if (!inner) return null;
     var e = document.createElement('div'); e.className = 'pic'; e.setAttribute('role', 'img'); e.setAttribute('aria-label', alt || 'The picture this question is about');
     e.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><rect width="' + W + '" height="' + H + '" fill="#fff"/>' + inner + '</svg>'; return e;
   }
 
   kinds.svg = function (pic, P) { return P[pic.name]; };
-  kinds.image = function (pic) { return '<image href="pics/' + encodeURIComponent(pic.file) + '" width="' + W + '" height="' + H + '" preserveAspectRatio="xMidYMid meet"/>'; };
+  kinds.image = function () { return ''; };        // drawn in show
   kinds.lake = function (pic, P) {
     var S = P.lakes[pic.lake], t = S.at, V = pic.prov && P.prov[pic.prov], k = pic.spot, fig = shape(S, pic.fill);
     return put(t[0], t[1], t[2], fig) +
