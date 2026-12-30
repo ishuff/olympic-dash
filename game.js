@@ -80,7 +80,7 @@
   function coats(p) { Scene.lab = (p || chosen.p).join() === 'science' && sci.length >= ENOUGH; }
   function drawAsked() { if (window.Options) { $('asked').textContent = Options.said(chosen.p, chosen.l); $('asked').setAttribute('aria-label', 'Options: ' + $('asked').textContent); } if (!window.__od.away) coats(); category(topic().k === 'science' ? 'Science' : ''); }
   // A flag can be read small, so a race can ask about it: it stands beside the question. True if this question has one (mix.js, stamp)
-  function flag(box, q) { var e = Mix.stamp(q), all = box.parentNode.parentNode, art = !!e && q.pic.kind === 'image'; all.classList.toggle('arty', art); all.classList.toggle('tall', art && Mix.beside(q)); box.textContent = ''; box.hidden = !e; if (e) box.append(e); return !!e; }        // a painting is larger: above the answers, or beside them when it is tall (options.css)
+  function flag(box, q) { var e = Mix.stamp(q); box.textContent = ''; box.hidden = !e; if (e) box.append(e); return !!e; }
   function more(d, bank) {
     var by = {}; bank.forEach(function (q) { by[q.id] = q; });
     (d && d.questions || []).forEach(function (q) { if (!q || !q.id || !q.q || !Array.isArray(q.a) || q.a.length !== 4) return; if (by[q.id]) Object.assign(by[q.id], q); else bank.push(q); });
@@ -227,7 +227,7 @@
   /* ---------- the race ---------- */
   function start(mode) { window.__od.tab = null;
     if (start.busy) return; start.busy = true; $('name').blur(); window.scrollTo(0, 0);
-    ready.then(function () { return chosen.p.some(function (k) { return !subject(k); }) ? Mix.ready().then(function () { return Mix.whole(chosen.p); }) : null; }).then(function () {
+    ready.then(function () { return chosen.p.some(function (k) { return !subject(k); }) ? Mix.ready() : null; }).then(function () {
       var qs = choose(mode); if (qs.length < 7) throw 0;
       fadeThrough(function () {
         race = { mode: mode, qs: qs, i: -1, dist: 0, right: 0, hits: [], splits: [], prev: bestOf(mode), lv: chosen.l };
