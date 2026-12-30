@@ -18,7 +18,7 @@
      then the change. The pool and the hill: a soft cut, a third of a second: the edge, the road, the van and the title go together, and the game's own first picture, which has stood behind them, is alone and full
        The courses (rowing, skiing, biathlon): the game's first picture is another view of the place, and two views are never laid over each other. So the whole postcard goes into the game's plain colour, as the game itself changes from one picture to another; the ride ends when it is full, and the game lifts it
      reduced: no ride at all. The arrival, standing still, as the postcard, as long as it stands in the ride.
-   What goes by is not drawn again here: the lake is Scene's (art.js), the pool and the city are DiveVenue's (diving-venue.js), the hill is Venue's (aerials-venue.js). New are only what is near: the verge, the road, the van, the houses, the bridge, and the line.
+   What goes by is not drawn again here: the lake is Scene's (art.js), the pool and the city are DiveVenue's (diving-venue.js), the hill is Venue's (aerials-venue.js), the court is HoopVenue's (hoops-venue.js). New are only what is near: the verge, the road, the van, the houses, the bridge, and the line.
    D is the way still to go and s the way gone, in pixels of the road. The land we come to stands where it will stand at the end, plus D times its own pace. So the last picture is certain, whatever happens before it.
    The hour: h goes from 0, the last sport's, to 1, the next one's, while we drive. Sky, water and ground mix the two; what was painted once is painted in both and laid over itself. */
 (function () {
@@ -30,7 +30,8 @@
     winter: { name: 'SKIING', season: 'winter', cap: 1, load: 'skis' },
     biathlon: { name: 'BIATHLON', season: 'winter', cap: 1, land: 'winter', load: 'skis' },
     aerials: { name: 'AERIALS', season: 'winter', cap: 2, load: 'skis' },
-    diving: { name: 'DIVING', season: 'summer', cap: 3 }
+    diving: { name: 'DIVING', season: 'summer', cap: 3 },
+    basketball: { name: 'BASKETBALL', season: 'summer', cap: 0 }
   };
   function land_(to) { return (VENUE[to] || {}).land || to; }
   function name_(to) { return (VENUE[to] || {}).name || String(to).toUpperCase(); }
@@ -83,9 +84,18 @@
     Course.draw(S0, { W: this.W, H: this.H, k: this.k, hor: this.hor, road: this.road, t: S0.t, D: D, near: eye.near || 0, stroke: eye.stroke || 0, range: this.range });
   };
   Ride.Land = Land;
+  // The court of the basketball, by its own hand (hoops-venue.js), seen as in the three-pointers: from the side, with the basket on the right. The road runs along its near line. The stand and the city pass at their own pace, because its camera does that by itself.
+  // cut: the ride is over, and what shows through is the first picture of the game, which stands behind the foul line
+  var COURT = 0.62;
+  function Court(canvas, o) { var g = this.g = new HoopVenue(canvas, o); this.c = canvas; this.x = g.x; this.W = g.W; this.H = g.H; this.dpr = g.dpr; this.P = g.P; this.hor = g.H * 0.56; this.cut = false; }
+  Court.prototype.wear = function () { this.g.wear(); return this.P; };
+  Court.prototype.empty = function () { return { x: 0, y: 0, s: 1, still: true }; };
+  Court.prototype.draw = function (t, who, eye) {
+    var g = this.g, x, none = function () { }; if (this.cut) { g.empty(t, 'foul'); return; } x = g.begin(); g.stand_('three'); g.C.cx += (eye.D || 0) * COURT - (this.W < this.H ? 0.10 * this.W : 0); g.reader = false; g.place_(x, t); g.onFloor(x, none); g.hoop(x, {});
+  };
   function Ride(canvas, o) {
     var self = this, plan = PLAN[o.from + ' ' + o.to], pace = o.pace || PACE, v, k; if (!plan) { plan = ALONE; o = Object.assign({}, o, { from: 'none' }); }          /* a journey nobody has drawn yet: only the last of the road, in the land we come to */ this.o = o; this.from = o.from; this.to = o.to; this.venue = VENUE[o.to] || {}; 
-    v = this.v = o.to === 'aerials' ? new Venue(canvas, { hour: o.hours[1], reduced: o.reduced }) : o.to === 'diving' ? new DiveVenue(canvas, { hour: o.hours[1], reduced: o.reduced }) : new Land(canvas, o.to, { hour: o.hours[1], reduced: o.reduced, seed: o.seed }); this.snowy = o.to === 'aerials' || !!v.snow; this.x = v.x; this.W = v.W; this.H = v.H; this.d = v.dpr; k = this.k = scale(this.W, this.H);
+    v = this.v = o.to === 'aerials' ? new Venue(canvas, { hour: o.hours[1], reduced: o.reduced }) : o.to === 'diving' ? new DiveVenue(canvas, { hour: o.hours[1], reduced: o.reduced }) : o.to === 'basketball' ? new Court(canvas, { hour: o.hours[1], reduced: o.reduced }) : new Land(canvas, o.to, { hour: o.hours[1], reduced: o.reduced, seed: o.seed }); this.snowy = o.to === 'aerials' || !!v.snow; this.x = v.x; this.W = v.W; this.H = v.H; this.d = v.dpr; k = this.k = scale(this.W, this.H);
     this.road = this.H - 106 * k; this.lip = this.H - 147 * k; this.foot = this.H - (this.W < this.H && this.W < 500 ? 76 : 64) * k;          /* on a phone the white edge is wider below */ this.cx = this.W * (o.to === 'aerials' && this.W > this.H ? 0.27 : 0.475) + (v.scene && v.snow ? stand_(o).van * k : 0);          /* on a wide screen the jump stands in the middle: the van stops before it */
      v.k = k; v.road = this.road; this.van = o.van || window.Vans && Vans.E || Van; this.s = (this.van.size || 42) * k; this.duo = o.second && o.second.length ? 1 : 0;
     if (this.duo) { var room = this.W - 2 * (MAT + 13 * k), both = 2 * LONG + GAP; this.s = Math.min(this.s, room / both); this.apart = (LONG + GAP) * this.s; var mid = clamp(this.cx, this.W / 2 - room / 2 + both * this.s / 2, this.W / 2 + room / 2 - both * this.s / 2); this.cx = mid + this.apart / 2; }          // cx stays the first van's
@@ -106,7 +116,7 @@
   }
   // how long a ride will take, in seconds, before it is made: for whoever has to know when to begin
   Ride.time = function (from, to, o) {
-    o = o || {}; var plan = PLAN[from + ' ' + to], hold = (o.hold || HOLD) * H1, show = to === 'aerials' || to === 'diving', out = show ? OUT : o.reduced ? DARK.calm : DARK.go;
+    o = o || {}; var plan = PLAN[from + ' ' + to], hold = (o.hold || HOLD) * H1, show = to === 'aerials' || to === 'diving' || to === 'basketball', out = show ? OUT : o.reduced ? DARK.calm : DARK.go;
     return (o.reduced ? 0 : (plan ? plan.beats || Math.round((plan.reach / (o.pace || PACE) + BRAKE * H1 / 2) / H1) : o.beats || ALONE.beats) * H1) + hold + out;
   };
   function new_(i) { return { 0: '#463447', 1: '#4e2344', 2: '#463447' }[i]; }          // the dark the divers are drawn in, at each hour
@@ -175,7 +185,7 @@
   // At a course it comes to a stand before that, as softly as it began, and the picture rests as it was composed
   R.push = function (t) { if (this.o.reduced) return 1; var c, a = 0.30; if (this.v.scene) { c = clamp((t - this.stop) / ((this.step - this.stop) * REST), 0, 1); return (c < a ? c * c / (2 * a) : c > 1 - a ? 1 - a - (1 - c) * (1 - c) / (2 * a) : c - a / 2) / (1 - a); }
     c = clamp((t - this.stop) / (this.ends0 - this.stop), 0, 1); return (c < a ? c * c / (2 * a) : c - a / 2) / (1 - a / 2); };
-  R.eyeAt = function (p) { var e = this.eye1, s = e.s * lerp(BACK, 1, p); if (p >= 1) return e; return { view: 'live', x: e.x, y: this.to === 'diving' ? this.v.level(s, EDGE) : e.y + 0.20 * this.H * (1 / s - 1 / e.s), s: s }; };
+  R.eyeAt = function (p) { var e = this.eye1, s = e.s * lerp(BACK, 1, p); if (p >= 1 || e.still) return e; return { view: 'live', x: e.x, y: this.to === 'diving' ? this.v.level(s, EDGE) : e.y + 0.20 * this.H * (1 / s - 1 / e.s), s: s }; };
   // where something stands that comes in at the right edge when s has been gone, at its own pace
   R.at = function (s, pace) { return this.W - (this.all - this.D - s * this.k) * pace; };
 
@@ -210,6 +220,8 @@
     var v = this.v, w; this.wood1 = v.wood; this.P1 = v.P; this.job(function () { v.city(); }); if (this.b2 === this.a2) { this.w0 = 0; return; }          // w0: the same pool at the hour we come from; it lends its colours and what is painted once
     w = this.w0 = Object.create(v); this.job(function () { w.tiles = {}; w.towns = null; w.light(this.a2); w.city(); this.T0 = w.tiles; this.P0 = w.P; }); this.job(function () { this.dress(0.5); this.dress(1); });
   };
+  R.to_basketball = function () { this.job(function () { this.blind(this.v, 0, { D: this.all }); }); this.job(function () { this.v.cut = true; this.blind(this.v, 0, {}); this.v.cut = false; }); };          // the stand is painted once from the road, and once as the game begins
+  R.show_basketball = function () { this.v.draw(this.t, null, { D: this.D }); };
   var TOWN = { hills: 0.06, far: 0.09, near: 0.115, roofs: 0.14, trees: 0.17 }, POOL = 0.40;
   R.dress = function (h) {          // the pool puts on the hour between; h: 1, its own
     var v = this.v, n, self = this; if (!this.w0) return; v.P = this.P1; v.wood = this.wood1; if (this.T1) v.tiles = this.T1; if (h >= 1) return;
@@ -372,7 +384,7 @@
   R.draw = function (t) {
     var x = this.x, v = this.v, q, off = this.off, w = t; this.w = w; if (this.o.reduced) t = this.step + Math.max(-0.001, t - this.ends + OUT);          // w: the second we were given. Without motion the picture's own second stands still until the cut, and goes on from there: r.t
     x.lineCap = 'butt'; x.lineJoin = 'miter'; x.globalAlpha = 1;          // nothing is left over from the frame before
-    if (v.scene) { this.course(w); return; }
+    if (v.scene) { this.course(w); return; } if (v.g) v.cut = t >= this.step || off !== undefined && w >= off;
     if (off !== undefined && w >= off) {          // somebody tapped
       q = 1 - smooth((w - off) / OUT);
       if (this.p0 >= 0 && q > 0) {          // from the postcard: the place comes the rest of the way at once, so that it is never seen twice, while what is before it goes

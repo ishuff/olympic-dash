@@ -1,0 +1,10 @@
+/* Listening Glasses (glasses.js): the question is a passage of 15 to 35 words, one plain paragraph. A little lighter and more open than a question, for it is read and not looked at. song: any passage, full: more than 130 characters, most: more than 185. Never under 17 px */
+#q.song, #tgq.song, .aerials .ask h2.song { font-size: 20px; font-weight: 500; line-height: 1.32; white-space: normal; text-wrap: wrap; }
+#q.song.full, #tgq.song.full, .aerials .ask h2.song.full { font-size: 19px; }
+#q.song.most, #tgq.song.most, .aerials .ask h2.song.most { font-size: 18px; }
+@media (max-width: 374px), (max-height: 610px) {
+  #q.song, #tgq.song, .aerials .ask h2.song { font-size: 18.5px; line-height: 1.28; } #q.song.full, #tgq.song.full, .aerials .ask h2.song.full { font-size: 17.5px; } #q.song.most, #tgq.song.most, .aerials .ask h2.song.most { font-size: 17px; }
+  #choices.songs, #tgchoices.songs, .aerials .opts.songs { gap: 6px; } #choices.songs .choice, #tgchoices.songs .choice, .aerials .opts.songs .choice { min-height: 44px; font-size: 17px; padding-top: 4px; padding-bottom: 4px; }
+}
+/* the title and the artist, where the passage stood */
+#q.song.song.told, #tgq.song.song.told, .aerials .ask h2.song.song.told { font-size: 21px; font-weight: 600; line-height: 1.2; }

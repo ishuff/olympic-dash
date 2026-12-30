@@ -67,3 +67,5 @@
 .aerials .ask .pic { width: min(100%, 358px, calc((100vh - 300px) * 1.234)); margin: 12px auto 13px; } .aerials .ask .pic svg { display: block; width: 100%; height: auto; border-radius: 10px; } .aerials .ask.in .pic { animation: aerise .34s ease-out both; }
 .aerials .ask.seen { padding-top: 40px; } .aerials .ask.seen .quest { min-height: 73px; display: flex; flex-direction: column; justify-content: flex-end; }        /* the picture keeps its place, whether the question has one line or two */
  .aerials .ask.seen .opts .choice { min-height: 54px; line-height: 1.15; } .aerials:has(.ask.seen:not([hidden])) .tick { visibility: hidden; }
+/* on its side the standings have two fifths of the width: closer columns, so that the total stays in sight and a name has room */
+@media (orientation: landscape) and (max-height: 500px) { .aerials .sheet li { gap: 5px; grid-template-columns: 12px 15px minmax(0, 1fr) auto 36px; } .aerials .marks { gap: 1px; } .aerials .marks:not(.only) > *, .aerials .marks:not(.only) button { min-width: 30px; } .aerials .sheet { padding-left: 14px; padding-right: 14px; } .aerials .sheet .next { font-size: 16px; } }

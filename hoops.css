@@ -1,0 +1,12 @@
+/* Basketball: what differs from Aerials. The words stand in the plain band under the court, with the balls beside them and the line of the nerves below. */
+.hoops header { color: #fff; }
+.hoops .foot { position: absolute; left: 0; right: 0; bottom: 0; margin: auto; width: min(100% - 28px, 560px); height: calc(var(--bot) + 52px); padding: 7px 0 calc(var(--bot) + 9px); display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; color: #15243f; pointer-events: none; z-index: 1; }
+.hoops .foot p { min-height: 26px; font-size: 19px; font-weight: 500; line-height: 26px; white-space: nowrap; } .hoops .foot p.told { font-size: 22px; } .hoops .foot.dark { color: #fff; text-shadow: 0 1px 8px rgba(16, 28, 66, .7); }
+.hoops .balls { display: flex; gap: 7px; } .hoops .balls i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; } .hoops .balls i:not([class]), .hoops .balls i[class=""] { opacity: .55; }
+.hoops .balls .now { box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 24%, transparent); } .hoops .balls .in { background: #d9703a; } .hoops .balls .off { background: linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%); opacity: .7; }
+.hoops .balls { align-items: center; } .hoops .balls .cost { width: auto; height: auto; border: 0; font: inherit; font-size: 17px; font-weight: 600; line-height: 14px; }        /* a miss shows what it took off for as long as its words stand; then it is a ball with a line through it */
+.hoops .line { grid-column: 1 / -1; position: relative; height: 3px; overflow: hidden; } .hoops .line::before { content: ""; position: absolute; inset: 0; background: currentColor; opacity: .22; } .hoops .line i { position: absolute; inset: 0; background: currentColor; transform-origin: 0 50%; transform: scaleX(.004); }
+.hoops .foot.calm .line { visibility: hidden; }
+.hoops .sum { position: absolute; top: calc(var(--top) + 60px); left: 0; right: 0; margin: auto; width: min(100% - 28px, 560px); color: #fff; text-shadow: 0 1px 14px rgba(16, 28, 66, .55); pointer-events: none; z-index: 1; } .hoops .sum strong { display: block; font-size: 76px; font-weight: 400; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .hoops .sum p { font-size: 20px; font-weight: 500; }
+@media (max-width: 350px) { .hoops .foot p { font-size: 18px; } .hoops .foot p.told { font-size: 19px; } }
+@media (max-height: 600px) { .hoops .sum strong { font-size: 60px; } }

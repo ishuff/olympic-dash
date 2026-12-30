@@ -20,9 +20,10 @@
   }
   function known(p, L) { var in_ = L.filter(function (x) { return p.indexOf(x.k) >= 0; }).map(function (x) { return x.k; }); return in_.length ? in_ : ['olympics']; }        // none of them on this phone, or not yet: it is Olympics that is asked (mix.js)
   function name(k, L) { var f = L.filter(function (x) { return x.k === k; })[0]; return f ? f.short || f.name : 'Olympics'; }
+  function count(k, L) { var f = L.filter(function (x) { return x.k === k; })[0]; return f && f.told ? ', ' + f.n + ' questions' : ''; }        // of a pack that is still being filled (glasses.js)
   function many(n) { return NUMBER[n] || String(n); }
   function here(L) { return on.filter(function (k) { return L.some(function (p) { return p.k === k; }); }); }
-  function told(L) { var in_ = here(L), n = in_.length; return !Mix.count() ? 'Getting the other packs' : n === 1 ? name(in_[0], L) + ' only' : (n === L.length ? 'All ' + many(n).toLowerCase() : many(n) + ' packs') + ' in equal parts'; }
+  function told(L) { var in_ = here(L), n = in_.length; return !Mix.count() ? 'Getting the other packs' : n === 1 ? name(in_[0], L) + ' only' + count(in_[0], L) : (n === L.length ? 'All ' + many(n).toLowerCase() : many(n) + ' packs') + ' in equal parts'; }
   // the same in a few words, for the start screen. A long name has no room there
   function said(p, l) { var L = all(), in_ = known(p, L), n = name(in_[0], L); return (in_.length > 1 ? many(in_.length) + ' packs' : n.length > 16 ? 'One pack' : n) + ', ' + KIT.LEVEL[l].toLowerCase(); }
 

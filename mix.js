@@ -37,20 +37,20 @@
   function ready() { return within(load(), 5000); }
   function within(p, ms) { return Promise.race([p, new Promise(function (f) { setTimeout(f, ms); })]); }
   // the same, and for the paintings where they are among these packs. A phone on a slow line goes on without them
-  function whole(packs) { var lack = !packs || !data || data.questions.some(function (q) { return packs.indexOf(q.kind) >= 0 && !has(q); }); if (lack) pictures(); return lack ? within(enough, packs && packs.length === 1 ? 25000 : 9000) : Promise.resolve(); }
-  function kinds() { return KIT.subjects().concat(data ? data.packs.filter(function (p) { return !p.in; }).map(function (p) { return p.k; }) : []); }
+  function whole(packs) { var lack = !packs || !data || data.questions.some(function (q) { return packs.indexOf(q.kind) >= 0 && !has(q); }); if (lack) pictures(); return Promise.all([Glasses.ready(packs), lack ? within(enough, packs && packs.length === 1 ? 25000 : 9000) : 0]); }
+  function kinds() { return KIT.subjects().concat(data ? data.packs.filter(function (p) { return !p.in; }).map(function (p) { return p.k; }) : [], Glasses.count() ? ['glasses'] : []); }        // Listening Glasses keeps its list itself (glasses.js)
   // whose turn a question is asked in: a pack can be part of one of the game's own subjects (tools/mix.py, "in")
   function turnOf(q) { var p = q.kind && data && data.packs.filter(function (x) { return x.k === q.kind; })[0]; return p && p.in || kindOf(q); }
   function isPainting(q) { return !!q.pic && q.pic.kind === 'image'; }
   function opening() { var i = data.questions.findIndex(isPainting); return i < 0 ? data.questions.length : i; }        // as far as no picture is needed
   function count() { if (!data) return 0; var L = data.questions, n = 0; if (L.every(has)) return L.length; for (var i = 0; i < L.length; i++) if (isPainting(L[i])) { if (!has(L[i])) break; if (++n === KIT.ENOUGH) return i + 1; } return opening(); }        // how much of the list this phone can be asked from, from its beginning
-  function own(k) { return KIT.subject(k) || SEEN; }
+  function own(k) { return KIT.subject(k) || (k === 'glasses' ? Glasses.own : SEEN); }
   // the packs that can have a card in Options, beside the game's own subjects
-  function packs() { return (data ? data.packs : []).filter(function (p) { return !p.in; }).map(function (p) { return { k: p.k, name: p.name, short: p.short, few: p.few, n: data.questions.filter(function (q) { return q.kind === p.k; }).length }; }); }
+  function packs() { return (data ? data.packs : []).filter(function (p) { return !p.in; }).map(function (p) { return { k: p.k, name: p.name, short: p.short, few: p.few, n: data.questions.filter(function (q) { return q.kind === p.k; }).length }; }).concat(Glasses.card()); }
   // the lists by kind, each only as far as everybody has it. A kind that somebody has nothing of is left out, for all. packs: only these. When nobody can be asked from any of them, it is Olympics, which every phone has
   function lists(pool, packs) {
     var L = {}, some = false; kinds().forEach(function (k) {
-      if (packs && packs.indexOf(k) < 0) return; var s = own(k), at = s === SEEN ? 2 : s.at, n = pool ? pool[at] || 0 : 1e9, all = s.all.slice(0, n); L[k] = s === SEEN ? all.filter(function (q) { return q.kind === k && (pool || has(q)); }) : all.concat(SEEN.all.slice(0, pool ? pool[2] || 0 : 1e9).filter(function (q) { return turnOf(q) === k; })); some = some || L[k].length > 0;
+      if (packs && packs.indexOf(k) < 0) return; if (k === 'glasses') { L[k] = Glasses.list(pool, packs); some = some || L[k].length > 0; return; } var s = own(k), at = s === SEEN ? 2 : s.at, n = pool ? pool[at] || 0 : 1e9, all = s.all.slice(0, n); L[k] = s === SEEN ? all.filter(function (q) { return q.kind === k && (pool || has(q)); }) : all.concat(SEEN.all.slice(0, pool ? pool[2] || 0 : 1e9).filter(function (q) { return turnOf(q) === k; })); some = some || L[k].length > 0;
     }); return some || !packs || packs.join() === 'olympics' ? L : lists(pool, ['olympics']);
   }
   // a painting in a race: is it shown beside the answers, or above them?
@@ -90,7 +90,8 @@
      a change leaves every round before it as it was, for everybody. Without it, all there is, at this phone's own level. A sprint on its own is a cup of one (together.js), with ten questions in a round. */
   function sheet(cup, pool, seasons, ask) {
     var L = ask ? null : lists(pool), had = {}, out = {}, by = cup.sprint.asked > SHORT.length ? LONG : SHORT; cup.seq.forEach(function (w, i) {
-      if (!seasons[w]) return; out[i] = []; for (var r = 0; r < cup.sprint.rounds; r++) {
+      if (!seasons[w]) return; out[i] = []; for (var r = 0, n = cup.sprint.each && cup.sprint.each[w] || cup.sprint.rounds; r < n; r++) {        // each: a sport whose rounds are its own number
+        
         var topics = {}, answers = {}, seed = 'cup' + cup.at + '|' + i, qs = [], A = ask && ask(i, r), maps = 0; if (A) L = lists(pool, A.p); for (var j = 0; j < cup.sprint.asked; j++) {
           var want = { lists: L, seed: seed, i: r * cup.sprint.asked + j, lv: by[j % by.length], r: hash(seed + '|' + r + 'lv' + j), level: A && A.l, had: had, topics: topics, answers: answers, season: seasons[w], drawn: (r + i + (cup.no || 0)) % 2 === 0 && !(A && maps), part: part(cup, i) };
           var q = choose(want) || (want.had = had = {}, choose(want));        // a small pack can come to its end within a sprint: then it begins again
@@ -100,12 +101,12 @@
     }); return out;
   }
   // In place of a question that was open when the cup was paused: one like it that nobody can have thought about meanwhile. had: what is not to come
-  function other(cup, pool, season, i, r, j, had, A) { var seed = 'cup' + cup.at + '|' + i; return choose({ lists: lists(pool, A && A.p), level: A && A.l, seed: seed + 'other', i: r * cup.sprint.asked + j, lv: SHORT[j % SHORT.length], r: hash(seed + '|' + r + 'lv' + j), had: had, topics: {}, answers: {}, season: season, part: part(cup, i) }); }
+  function other(cup, pool, season, i, r, j, had, A, was) { var seed = 'cup' + cup.at + '|' + i; return choose({ lists: Glasses.like(lists(pool, A && A.p), was, had), level: A && A.l, seed: seed + 'other', i: r * cup.sprint.asked + j, lv: SHORT[j % SHORT.length], r: hash(seed + '|' + r + 'lv' + j), had: had, topics: {}, answers: {}, season: season, part: part(cup, i) }); }
   // what this phone has been asked in the chases of the cup that began at this time, so that no chase of it repeats another
   function asked(at, clear) { var a = KIT.store.get('cupasked', null), had = {}; if (clear) KIT.store.set('cupasked', null); if (clear || !a || a.at !== at) return had; a.ids.forEach(function (id) { had[id] = 1; }); return had; }
   function remember(ids, at) { if (at) { var a = KIT.store.get('cupasked', null); KIT.store.set('cupasked', { at: at, ids: (a && a.at === at ? a.ids : []).concat(ids) }); } var g = {}; ids.forEach(function (id) { var q = find(id), s = own(kindOf(q)); (g[s.seen] = g[s.seen] || { s: s, ids: [] }).ids.push(id); }); Object.keys(g).forEach(function (k) { KIT.remember(g[k].ids, g[k].s); }); }
-  function old() { var c = {}; KIT.subjects().map(KIT.subject).concat(SEEN).forEach(function (s) { Object.assign(c, KIT.stale(KIT.store.get(s.seen, []), s.all)); }); return c; }
-  function find(id) { return by[id] || KIT.subjects().reduce(function (f, k) { return f || KIT.subject(k).all.filter(function (q) { return q.id === id; })[0]; }, null); }
+  function old() { var c = {}; KIT.subjects().map(KIT.subject).concat(SEEN, Glasses.own).forEach(function (s) { Object.assign(c, KIT.stale(KIT.store.get(s.seen, []), s.all)); }); return c; }
+  function find(id) { return by[id] || Glasses.find(id) || KIT.subjects().reduce(function (f, k) { return f || KIT.subject(k).all.filter(function (q) { return q.id === id; })[0]; }, null); }
   function drawing(q) { return q.pic && data ? Picture.show(q.pic, data.pictures[q.kind], q.alt, q.pic.file && (src[q.pic.file] || 'pics/' + q.pic.file)) : null; }        // the picture a question is about, ready to be put above it
   root.Mix = { kinds: kinds, packs: packs, fits: fits, soon: soon, stamp: stamp, load: load, ready: ready, pictures: pictures, whole: whole, has: has, beside: beside, count: count, lists: lists, kindOf: kindOf, turnOf: turnOf, turn: turn, choose: choose, part: part, sheet: sheet, other: other, remember: remember, asked: asked, old: old, find: find, drawing: drawing };
   KIT.ready.then(load, load).then(pictures);

@@ -6,15 +6,15 @@
   var KIT = window.__od.kit, el = KIT.el;
   /* One day, one cup. How far into the day a sport lies (0 the first, 1 the last), and which of the game's three skies that is: on the water sunrise, noon and dusk; on the snow the first light, the morning, the evening
      and the northern lights. The podium is always under those */
-  function hour(world, i, n) { var d = n > 1 ? i / (n - 1) : 0, wet = world === 'summer' || world === 'diving'; return wet ? d < 0.25 ? 0 : d < 0.55 ? 2 : 1 : d < 0.2 ? 0 : d < 0.55 ? 1 : d < 0.9 ? 0 : 2; }
+  function hour(world, i, n) { var d = n > 1 ? i / (n - 1) : 0, wet = world === 'summer' || world === 'diving' || world === 'basketball'; return wet ? d < 0.25 ? 0 : d < 0.55 ? 2 : 1 : d < 0.2 ? 0 : d < 0.55 ? 1 : d < 0.9 ? 0 : 2; }
   // a chase in a cup is half as long: its own line in pace.js
   function course(world) { return world + 'Half'; }
   // The name, the type, and the one thing to know. s: what a sprint is in a cup (asked, rounds)
-  var NAME = { summer: 'Rowing', winter: 'Skiing', biathlon: 'Biathlon', aerials: 'Aerials', diving: 'Diving' }, COUNT = ['', 'one', 'two', 'three', 'four', 'five'];
+  var NAME = { summer: 'Rowing', winter: 'Skiing', biathlon: 'Biathlon', aerials: 'Aerials', diving: 'Diving', basketball: 'Basketball' }, COUNT = ['', 'one', 'two', 'three', 'four', 'five'];
   function words(world, s) {
     var P = Pace.WORLDS[course(world)], n = COUNT[s.rounds], m = P && P.metres.toLocaleString('en-CA') + '\u00a0m';
-    return { name: NAME[world], type: P ? 'Trivia Chase, ' + m : 'Trivia Sprint, ' + n + (world === 'diving' ? ' dive' : ' jump') + (s.rounds > 1 ? 's' : '') + ' each',
-      twist: world === 'biathlon' ? 'One stop. A miss adds 50\u00a0m.' : world === 'aerials' ? 'Tap as your skis touch snow.' : world === 'diving' ? 'Tap when your hands point down.' : 'Right answers move you ahead.' };
+    return { name: NAME[world], type: P ? 'Trivia Chase, ' + m : world === 'basketball' ? 'Trivia Sprint, three rounds' : 'Trivia Sprint, ' + n + (world === 'diving' ? ' dive' : ' jump') + (s.rounds > 1 ? 's' : '') + ' each',
+      twist: world === 'biathlon' ? 'One stop. A miss adds 50\u00a0m.' : world === 'aerials' ? 'Tap as your skis touch snow.' : world === 'diving' ? 'Tap when your hands point down.' : world === 'basketball' ? 'Right answers are balls to shoot.' : 'Right answers move you ahead.' };
   }
   // the levels, for whoever chooses one. The scoreboard has the numbers (CUPS in Cup.js), and a test holds the two together
   var LEVELS = { quick: ['Quick Cup', 'Two chases and a sprint'], classic: ['Classic Cup', 'Two chases and two sprints'], grand: ['Grand Cup', 'Three chases and two sprints'] };

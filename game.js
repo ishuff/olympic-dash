@@ -115,12 +115,11 @@
     var topics = {}, answers = {}, used = {}, out = [];
     // Fill the hardest places first. Every wish has a cost: a question seen lately costs more than one a step easier.
     slots.slice().sort(function (a, b) { return b.lv - a.lv; }).forEach(function (s) {
-      var best = null, bc = Infinity, games = s.k === 'olympics';
-      shuffle(can[s.k].slice()).forEach(function (q) {
+      var best = null, bc = Infinity, games = s.k === 'olympics', see = function (q) {
         if (used[q.id]) return;
         var c = Math.abs(rank(q) - s.lv) * 60 + (games && !!q.ca !== s.ca ? 45 : 0) + (games && s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0) + (q.soon && s.i !== q.soon ? Math.abs(Mix.soon(q, 0, old, topics)) : Mix.soon(q, s.i, old, topics)) + (q.last && Object.keys(can).length === 1 ? s.i < LADDER.length - 1 ? 5000 : -5000 : 0);        // last: the question that closes its pack closes the race, where that pack is asked alone
         if (c < bc) { bc = c; best = q; }
-      });
+      }; shuffle(can[s.k].slice()).forEach(see); if (!best) shuffle(bank.filter(function (q) { return mode === 'all' || q.season === (mode === 'winter' ? 'W' : 'S'); })).forEach(see);        // a pack of fewer than seven, asked alone: the rest is Olympics
       if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;
     });
     out = out.filter(Boolean); Mix.remember(out.map(function (q) { return q.id; }));
@@ -169,7 +168,7 @@
       var mine = of(r), better = list.filter(function (q) { var o = of(q); return (o[0] - mine[0] || o[1] - mine[1] || o[2] - mine[2]) > 0; }).length;
       var li = el('li', same(r.n, player) ? 'mine' : ''), who = el('div', 'tw'), b = r.best || {}, on = r.lv || {}, line = function (w, name, v) { var e = el('small', '', name); e.append(v); who.append(marked(e, on[w])); }; who.append(el('div', 'tn', r.n));
       [['summer', 'Rowing '], ['winter', 'Skiing '], ['biathlon', 'Biathlon ']].forEach(function (k) { var far = r.far && r.far[k[0]]; if (b[k[0]]) line(k[0], k[1], c(b[k[0]])); else if (far) who.append(el('small', '', k[1] + far.toLocaleString('en-CA') + '\u00a0m')); });        // no finish yet: how far they have come
-      [['aerials', 'Aerials '], ['diving', 'Diving ']].forEach(function (k) { var v = b[k[0]]; if (v) line(k[0], k[1], (v / 10).toFixed(1) + (v > 300 ? ' of 90' : ' of 30')); }); if (!who.querySelector('small')) who.append(el('small', '', 'No finish yet'));
+      [['aerials', 'Aerials '], ['diving', 'Diving '], ['basketball', 'Basketball ']].forEach(function (k) { var v = b[k[0]]; if (v) line(k[0], k[1], (v / 10).toFixed(1) + (k[0] === 'basketball' ? ' of 11' : v > 300 ? ' of 90' : ' of 30')); }); if (!who.querySelector('small')) who.append(el('small', '', 'No finish yet'));
       li.append(el('span', 'pl', better + 1), who);
       KINDS.forEach(function (k, i) { var d = el('div', 'hang ' + (mine[i] ? 'has' : 'no')); d.append(el('b', mine[i] ? k : '', mine[i])); d.setAttribute('role', 'img'); d.setAttribute('aria-label', mine[i] + ' ' + k); li.append(d); });
       ol.append(li);
@@ -253,21 +252,22 @@
     race.i++; if (race.i >= 7) return finish();
     var q = race.qs[race.i], box = $('choices'), opts = deal(q);
     var words = q.w || q.q, drawn_ = flag($('qflag'), q); $('qno').textContent = 'Question ' + (race.i + 1) + ' of 7'; $('q').textContent = words; $('qtopic').textContent = window.Titles ? Titles.of(q) : ''; $('q').className = words.length > 84 ? 'long' : ''; box.textContent = '';
-    box.className = drawn_ || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : '';
+    box.className = drawn_ || opts.every(function (o) { return o.t.length <= 13; }) ? 'two' : ''; Glasses.fit($('q'), q, box);
     opts.forEach(function (o) { var b = el('button', 'choice', o.t); b.type = 'button'; b.onclick = function () { answer(o.ok, b); }; o.b = b; box.append(b); });
     race.opts = opts; race.open = true; race.used = -0.7; scene.pose('glide'); $('clock').className = ''; clock(0); show('ask'); $('q').focus({ preventScroll: true });
   }
-  function clock(t) { $('clock').firstElementChild.style.transform = 'scaleX(' + Math.max(0, 1 - t / SECONDS) + ')'; if (SECONDS - t < 6) $('clock').className = 'late'; }
+  function secs() { return SECONDS + Glasses.extra(race.qs[race.i]); }        // a passage has longer (glasses.js), and its first seconds cost nothing: the speed bonus is then the same as for any question
+  function clock(t) { $('clock').firstElementChild.style.transform = 'scaleX(' + Math.max(0, 1 - t / secs()) + ')'; if (secs() - t < 6) $('clock').className = 'late'; }
   function answer(ok, b) {
     if (!race || !race.open) return; race.open = false; var t = Math.max(0, race.used), q = race.qs[race.i], gain = 0, before = race.dist;
     race.opts.forEach(function (o) { o.b.classList.add(o.ok ? 'right' : o.b === b ? 'wrong' : 'dim'); o.b.disabled = true; });
-    if (ok) { gain = STEP + QUICK * Math.min(1, Math.max(0, (SECONDS - t) / (SECONDS - GRACE))); race.right++; }
+    if (ok) { gain = STEP + QUICK * Math.min(1, Math.max(0, (secs() - t) / (SECONDS - GRACE))); race.right++; }
     race.dist += gain; race.hits.push(ok); race.splits.push(Math.round(race.dist));
     if (ok) scene.surge(before, gain, LINES); else scene.stumble();
     drawCourse(reduced ? 0 : 2700);
     var line = LINES.filter(function (l) { return before < l.at && race.dist >= l.at; }).pop(); $('told').classList.toggle('good', ok);
     $('verdict').textContent = ok ? 'Right.' + gap() : b ? 'Not this time. The answer is' : 'Out of time. The answer is';
-    $('answer').textContent = q.a[0]; $('fact').textContent = q.fact || ''; $('fact').hidden = !q.fact; $('next').textContent = race.i === 6 ? 'To the finish' : 'Next question';
+    $('answer').textContent = q.tell || q.a[0]; $('fact').textContent = q.fact || ''; $('fact').hidden = !q.fact; $('next').textContent = race.i === 6 ? 'To the finish' : 'Next question';
     if (ok) callout('+' + Math.round(gain) + '\u00a0m', line ? line.kind[0].toUpperCase() + line.kind.slice(1) + ' line passed' : '');
     var r = race; setTimeout(function () { if (race === r) { show('told'); $('next').focus({ preventScroll: true }); } }, ok ? 650 : 1050);
   }
@@ -369,12 +369,12 @@
   var last = 0;
   function loop(now) { // the question clock stops while the page is hidden
     requestAnimationFrame(loop); var dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
-    if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= SECONDS) answer(false, null); }
+    if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= secs()) answer(false, null); }
     if (!window.__od.away) scene.frame(now);       // racing together covers the landscape
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
   if (force) { applyWorld(force[1], +force[2]); setWorld = function (w) { applyWorld(w, +force[2]); }; } else setWorld(pick(['winter', 'summer']));
-  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: chosen.l }; }, own: own, coats: coats, flag: flag, ENOUGH: ENOUGH, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, dark: dark, drawn: drawn, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
+  window.__od.kit = { board: BOARD, ready: ready, bank: cur, counts: function () { var n = []; SUBJECT.forEach(function (s) { n[s.at] = s.all.length >= ENOUGH || !s.at ? s.all.length : 0; }); n[2] = window.Mix ? Mix.count() : 0; if (window.Glasses && Glasses.count()) n[3] = Glasses.count(); return n; }, subject: subject, subjects: function () { return SUBJECT.map(function (s) { return s.k; }).sort(); }, fetch: fetchAll, seen: function () { return store.get(seenKey(), []); }, at: function () { return topic().at; }, asked: function () { return { k: topic().k, lv: chosen.l }; }, own: own, coats: coats, flag: flag, ENOUGH: ENOUGH, redraw: drawAsked, LEVEL: LEVEL, tune: tune, rank: rank, store: store, shuffle: shuffle, look: look, stale: stale, remember: remember, deal: deal, el: el, leaf: leaf, nth: nth, toast: toast, fade: fadeThrough, dark: dark, drawn: drawn, takeName: takeName, drawPlayer: drawPlayer, player: function () { return player; }, group: function () { return group; }, lost: function () { gate('lost'); }, reduced: reduced };   // for together.js
   drawPlayer(); drawLeads(); if (group || old) show('home'); else gate('make'); layout(true); requestAnimationFrame(loop); drawRoom(); var came = store.get('came', false); store.set('came', false);
   refresh().then(function () { if (moved && screen !== 'gate') toast('You are now in ' + (roomName(boards) || 'this group') + '. Tap its name below to switch groups.', true); }); if (came && !moved) toast('You are now in ' + (roomName(boards) || 'the group'));
 })();

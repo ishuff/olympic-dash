@@ -1,0 +1,7 @@
+/* Basketball in a group: the sum after a turn, in three steps, in the place and hand of hoops.css. And nothing of a turn over somebody's own film */
+.hoops .foot[hidden] { display: none; }
+.hoops .sum { display: flex; flex-wrap: wrap; align-items: baseline; } .hoops .sum[hidden] { display: none; } .hoops .sum > * { opacity: 0; transform: translateY(6px); transition: opacity .4s, transform .4s; } .hoops .sum > .in { opacity: 1; transform: none; }
+.hoops .sum > p { flex: 0 0 auto; min-width: 104px; margin: 0; padding-right: 16px; } .hoops .sum strong { font-size: 56px; } .hoops .sum .more strong { font-size: 38px; } .hoops .sum span { display: block; } .hoops .sum .stands { flex: 1 0 100%; min-height: 28px; padding-top: 8px; font-size: 20px; font-weight: 500; }
+.hoops.alone > .foot, .hoops.alone > .sum { display: none; }
+@media (max-width: 380px), (max-height: 600px) { .hoops .sum strong { font-size: 46px; } .hoops .sum .more strong { font-size: 32px; } .hoops .sum > p { min-width: 92px; padding-right: 10px; } }
+@media (prefers-reduced-motion: reduce) { .hoops .sum > * { transition: none; } }
