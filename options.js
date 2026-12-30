@@ -1,11 +1,11 @@
 /* Olympics Dash, Options: which packs of questions are asked, and one level. One plain screen, opened from the start page, from the waiting room and from the pause of a cup, and always the same.
    A pack is one of the game's own answer cards. On paper it is in, in outline it is out; one tap changes it, and the last one stays in. The line under the title says what is chosen, and nothing else explains anything.
-   The cards come from what the phone has: the game's own subjects and the packs in mix.json (tools/mix.py). A pack with too few questions has none. ORDER is only the order in which they stand; one that is not in it comes last.
+   The cards come from what the phone has: the game's own subjects and the packs in mix.json (tools/mix.py). A pack with too few questions has none, unless it is meant to be small (few). ORDER is only the order in which they stand; one that is not in it comes last.
    This is a thin layer: it knows nothing of races. Options.open({ now: { p: packs, l: level }, group: it is everybody's level, paused: in the pause of a cup, done: function (p, l) }) shows it, and done is called once, when it closes, if anything was changed.
    Options.close() closes it the same way: when the others go on, what was tapped until then counts. */
 (function () {
   'use strict';
-  var KIT = window.__od.kit, el = KIT.el, ORDER = ['science', 'olympics', 'lakes', 'gohome', 'northyork', 'algonquin', 'flags', 'raptors', 'art'], NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  var KIT = window.__od.kit, el = KIT.el, ORDER = ['science', 'olympics', 'lakes', 'gohome', 'northyork', 'algonquin', 'flags', 'raptors', 'nolan', 'art'], NUMBER = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
   var o = null, on = [], lv = 2, from = null, timer = 0;        // on: what is chosen, also packs this phone has no card for (yet). They go back as they came
   var SIGN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 4v16M16.500 4v16"/><circle cx="7.500" cy="14.500" r="3.900"/><circle cx="16.500" cy="8.500" r="3.900"/></svg>';
   var box = el('section'); box.id = 'opts'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'optsh');
@@ -14,7 +14,7 @@
   var line = box.querySelector('#optsline'), cards = box.querySelector('.packs'), levels = box.querySelector('.lvls'), when = box.querySelector('footer p'), go = box.querySelector('.primary');
 
   function all() {
-    var L = KIT.subjects().map(KIT.subject).map(function (s) { return { k: s.k, name: s.name, n: s.all.length }; }).concat(Mix.packs()).filter(function (p) { return p.n >= KIT.ENOUGH; }), at = function (p) { var i = ORDER.indexOf(p.k); return i < 0 ? ORDER.length : i; };
+    var L = KIT.subjects().map(KIT.subject).map(function (s) { return { k: s.k, name: s.name, n: s.all.length }; }).concat(Mix.packs()).filter(function (p) { return p.n >= KIT.ENOUGH || p.few; }), at = function (p) { var i = ORDER.indexOf(p.k); return i < 0 ? ORDER.length : i; };
     return L.map(function (p, i) { return [at(p), i, p]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; });
   }
   function known(p, L) { var in_ = L.filter(function (x) { return p.indexOf(x.k) >= 0; }).map(function (x) { return x.k; }); return in_.length ? in_ : ['olympics']; }        // none of them on this phone, or not yet: it is Olympics that is asked (mix.js)

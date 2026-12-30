@@ -118,7 +118,7 @@
       var best = null, bc = Infinity, games = s.k === 'olympics';
       shuffle(can[s.k].slice()).forEach(function (q) {
         if (used[q.id]) return;
-        var c = Math.abs(rank(q) - s.lv) * 60 + (games && !!q.ca !== s.ca ? 45 : 0) + (games && s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0) + (q.soon && s.i !== q.soon ? Math.abs(Mix.soon(q, 0, old, topics)) : Mix.soon(q, s.i, old, topics));
+        var c = Math.abs(rank(q) - s.lv) * 60 + (games && !!q.ca !== s.ca ? 45 : 0) + (games && s.se && q.season !== s.se ? 14 : 0) + (topics[q.topic] ? 2000 : 0) + (answers[q.a[0]] ? 400 : 0) + (old[q.id] || 0) + (q.soon && s.i !== q.soon ? Math.abs(Mix.soon(q, 0, old, topics)) : Mix.soon(q, s.i, old, topics)) + (q.last && Object.keys(can).length === 1 ? s.i < LADDER.length - 1 ? 5000 : -5000 : 0);        // last: the question that closes its pack closes the race, where that pack is asked alone
         if (c < bc) { bc = c; best = q; }
       });
       if (!best) return; used[best.id] = topics[best.topic] = answers[best.a[0]] = 1; out[s.i] = best;

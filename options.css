@@ -35,3 +35,5 @@
 @media (orientation: landscape) and (max-height: 500px) { .arty.tall #choices.two .choice, .arty.tall #tgchoices.two .choice { min-height: 44px; } }
 .packs .choice.long { font-size: 16px; padding-left: 6px; padding-right: 6px; }
 #q, #tgq, .aerials .ask h2 { white-space: pre-line; }        /* a question may stand in two lines */
+/* the smallest phones: the rows close up, and only a card with three lines is taller */
+@media (max-height: 620px) and (orientation: portrait) { .packs { gap: 6px; grid-auto-rows: auto; } .packs .choice { min-height: 46px; padding: 3px 8px; font-size: 17px; line-height: 1.12; } .packs .choice.long { font-size: 15px; } #opts .lvls { margin-top: 12px; } }

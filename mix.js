@@ -46,7 +46,7 @@
   function count() { if (!data) return 0; var L = data.questions, n = 0; if (L.every(has)) return L.length; for (var i = 0; i < L.length; i++) if (isPainting(L[i])) { if (!has(L[i])) break; if (++n === KIT.ENOUGH) return i + 1; } return opening(); }        // how much of the list this phone can be asked from, from its beginning
   function own(k) { return KIT.subject(k) || SEEN; }
   // the packs that can have a card in Options, beside the game's own subjects
-  function packs() { return (data ? data.packs : []).filter(function (p) { return !p.in; }).map(function (p) { return { k: p.k, name: p.name, short: p.short, n: data.questions.filter(function (q) { return q.kind === p.k; }).length }; }); }
+  function packs() { return (data ? data.packs : []).filter(function (p) { return !p.in; }).map(function (p) { return { k: p.k, name: p.name, short: p.short, few: p.few, n: data.questions.filter(function (q) { return q.kind === p.k; }).length }; }); }
   // the lists by kind, each only as far as everybody has it. A kind that somebody has nothing of is left out, for all. packs: only these. When nobody can be asked from any of them, it is Olympics, which every phone has
   function lists(pool, packs) {
     var L = {}, some = false; kinds().forEach(function (k) {
@@ -73,12 +73,14 @@
      part: which eighth of each list has its turn. A group's cups go through the eighths one after the other, so an evening does not meet the same lake twice; old: what this phone has seen, where phones need not agree */
   // soon: a question its pack wants met early. It is the first race's fourth, or the next one's after that, but never beside one of its own topic; once this phone has seen it, it is a question like any other. apart (above): how hard two of one topic in a race are kept from one another
   function soon(q, i, old, topics) { return !q.soon || old[q.id] ? 0 : i >= q.soon && !topics[q.topic] ? -5000 : 5000; }
+  // last: a question that closes its pack. Where that pack is asked alone, it waits until all the others have been asked; among other packs it is like any other
+  function closes(q, L, had) { return !!q.last && L.some(function (x) { return !x.last && !had[x.id]; }); }
   function choose(o) {
     var order = turn(o.seed, o.i, Object.keys(o.lists).filter(function (k) { return o.lists[k].some(function (q) { return !o.words || fits(q, o.small); }); }), !!o.level), best = null, mixed = {}; (data ? data.packs : []).forEach(function (p) { if (p.in) mixed[p.in] = true; });
     for (var n = 0; n < order.length && !best; n++) {
       var k = order[n], want = KIT.tune(o.lv, o.r, k, o.level), bc = Infinity; o.lists[k].forEach(function (q) {
         if (o.had[q.id] || o.words && !fits(q, o.small)) return;
-        var c = Math.abs(KIT.rank(q) - want) * 60 + (k === 'olympics' && q.season && q.season !== o.season ? 1500 : 0) + (o.drawn !== undefined && mixed[k] && o.drawn !== !!q.pic ? 900 : 0) + (o.topics[q.topic] ? q.apart || 90 : 0) + (o.old ? soon(q, o.i, o.old, o.topics) : 0) + (o.answers[q.a[0]] ? 70 : 0) + (Math.floor(hash('part' + q.id) * 8) === o.part % 8 ? 0 : 50) + (o.old ? (o.old[q.id] || 0) + 40 * Math.random() : hash(o.seed + q.id)); if (c < bc) { bc = c; best = q; }
+        var c = Math.abs(KIT.rank(q) - want) * 60 + (k === 'olympics' && q.season && q.season !== o.season ? 1500 : 0) + (o.drawn !== undefined && mixed[k] && o.drawn !== !!q.pic ? 900 : 0) + (o.topics[q.topic] ? q.apart || 90 : 0) + (o.old ? soon(q, o.i, o.old, o.topics) : 0) + (order.length === 1 && closes(q, o.lists[k], o.had) ? 5000 : 0) + (o.answers[q.a[0]] ? 70 : 0) + (Math.floor(hash('part' + q.id) * 8) === o.part % 8 ? 0 : 50) + (o.old ? (o.old[q.id] || 0) + 40 * Math.random() : hash(o.seed + q.id)); if (c < bc) { bc = c; best = q; }
       });
     }
     return best;
@@ -90,7 +92,8 @@
     var L = ask ? null : lists(pool), had = {}, out = {}, by = cup.sprint.asked > SHORT.length ? LONG : SHORT; cup.seq.forEach(function (w, i) {
       if (!seasons[w]) return; out[i] = []; for (var r = 0; r < cup.sprint.rounds; r++) {
         var topics = {}, answers = {}, seed = 'cup' + cup.at + '|' + i, qs = [], A = ask && ask(i, r), maps = 0; if (A) L = lists(pool, A.p); for (var j = 0; j < cup.sprint.asked; j++) {
-          var q = choose({ lists: L, seed: seed, i: r * cup.sprint.asked + j, lv: by[j % by.length], r: hash(seed + '|' + r + 'lv' + j), level: A && A.l, had: had, topics: topics, answers: answers, season: seasons[w], drawn: (r + i + (cup.no || 0)) % 2 === 0 && !(A && maps), part: part(cup, i) });
+          var want = { lists: L, seed: seed, i: r * cup.sprint.asked + j, lv: by[j % by.length], r: hash(seed + '|' + r + 'lv' + j), level: A && A.l, had: had, topics: topics, answers: answers, season: seasons[w], drawn: (r + i + (cup.no || 0)) % 2 === 0 && !(A && maps), part: part(cup, i) };
+          var q = choose(want) || (want.had = had = {}, choose(want));        // a small pack can come to its end within a sprint: then it begins again
           if (q) { had[q.id] = topics[q.topic] = answers[q.a[0]] = 1; qs.push(q); if (q.pic && turnOf(q) !== q.kind) maps++; }        // maps: a round of nothing but Olympics has one city on a map at most, and not five
         } out[i].push(qs);
       }
