@@ -478,11 +478,18 @@
   $('together').onclick = enter; $('alone').onclick = sheetOne; $('pickback').onclick = unpick; $('tgstart').onclick = function () { $('tgstart').disabled = true; act({ room: 'start', id: me }); };
   // The bar moves with its picture, when somebody has just chosen another event or has come in. Under a finger it stands still until the finger is up, or the tap would land on the picture behind it
   $('tgstart').addEventListener('pointerdown', function () { this.held = true; }); ['pointerup', 'pointercancel'].forEach(function (k) { addEventListener(k, function () { var b = $('tgstart'); if (b.held) after(80, function () { b.held = false; lanes.pos = ''; }); }); });
-  Object.keys(EVENT).forEach(function (w) {
-    [$('tgevents'), $('picks')].forEach(function (box) { var b = el('button'); b.type = 'button'; b.dataset.world = w; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-' + w + '"/></svg>'; b.append(el('span', '', EVENT[w][0])); box.append(b); b.onclick = box.id === 'picks' ? function () { solo(w); } : function () { pickEvent(w); }; });
+  // Both sheets: the sports two by two, and the cups under them. Where the sports do not all fit they are swiped, and the sign says that there are more, below or above. In the row at the foot of a waiting room the same buttons stand side by side
+  [$('tgevents'), $('picks')].forEach(function (box) {
+    var s = el('div', 'sports'), more = el('div', 'more'), c = el('div', 'cups'); more.setAttribute('aria-hidden', 'true'); more.innerHTML = '<svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 6 6-6"/></svg><span>More sports</span>'; box.append(s, more, c); box.sports = s; box.cups = c;
+    function look_() { var over = s.scrollHeight - s.clientHeight, at = s.scrollTop; if (getComputedStyle(s).display !== 'grid') over = 0; box.classList.toggle('long', over > 6); box.classList.toggle('below', over > 6 && at < over - 6); box.classList.toggle('over', over > 6 && at > 6); }
+    s.addEventListener('scroll', look_, { passive: true }); addEventListener('resize', look_); if (window.ResizeObserver) new ResizeObserver(look_).observe(s);
+    more.onclick = function () { var down = box.classList.contains('below'); s.scrollTo({ top: down ? s.scrollTop + s.clientHeight * 0.8 : 0, behavior: KIT.reduced ? 'auto' : 'smooth' }); };
   });
-  [$('tgevents'), $('picks')].forEach(function (box) { box.append(el('h3', '', 'Cup Circuits')); Object.keys(Cup.LEVELS).forEach(function (k, i) {
-    var b = el('button'); b.type = 'button'; b.dataset.cup = k; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-cup" transform="translate(22 26) scale(' + [0.62, 0.81, 1][i] + ')"/></svg>'; b.setAttribute('aria-label', Cup.LEVELS[k][0]); b.append(el('span', '', Cup.LEVELS[k][0].replace(' Cup', ''))); box.append(b); b.onclick = box.id === 'picks' ? function () { solo('', k); } : function () { pickCup(k); };
+  Object.keys(EVENT).forEach(function (w) {
+    [$('tgevents'), $('picks')].forEach(function (box) { var b = el('button'); b.type = 'button'; b.dataset.world = w; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-' + w + '"/></svg>'; b.append(el('span', '', EVENT[w][0])); box.sports.append(b); b.onclick = box.id === 'picks' ? function () { solo(w); } : function () { pickEvent(w); }; });
+  });
+  [$('tgevents'), $('picks')].forEach(function (box) { box.cups.append(el('h3', '', 'Cup Circuits')); Object.keys(Cup.LEVELS).forEach(function (k, i) {
+    var b = el('button'); b.type = 'button'; b.dataset.cup = k; b.innerHTML = '<svg class="ev" viewBox="0 0 44 26" aria-hidden="true"><use href="#e-cup" transform="translate(22 26) scale(' + [0.62, 0.81, 1][i] + ')"/></svg>'; b.setAttribute('aria-label', Cup.LEVELS[k][0]); b.append(el('span', '', Cup.LEVELS[k][0].replace(' Cup', ''))); box.cups.append(b); b.onclick = box.id === 'picks' ? function () { solo('', k); } : function () { pickCup(k); };
   }); });
   $('tgopts').onclick = openOptions; $('findback').onclick = $('tgback').onclick = backOut;
   $('tgsame').onclick = function () { same = !same; why(WHY[+same]); paint(); act({ room: 'same', id: me, same: same }); };
