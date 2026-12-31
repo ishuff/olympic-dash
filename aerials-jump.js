@@ -16,8 +16,14 @@
      How it moves: one throw under one gravity, and a clock that gathers and gives. The clock goes by how far there is still to climb, by the same rule for everybody, so that the pace tells
      nothing early: the run is the same for all, so is the start of the climb (CLIMB, metres a second as shown), and only over the last metres (NEARLY) does it slow, more and more, until at the
      top they all but stop (HANG); then it gathers again, and is true (DROP) before anybody nears the snow, so the tap is as fair for one as for another. They go on turning evenly through all of it, so at the top they hang there and spin. */
-  var LOW = 2.2, STEP = 0.9, CLIMB = 15.5, NEARLY = 5, HANG = 0.40, DROP = 1, FALLS = 1.25, TRUE = 0.7, START = 3.4, GATHER = 8.2;
-  function fall(s, all) { return lerp(HANG, DROP, smooth(s / clamp(all - TRUE, 0.12, FALLS))); }        // s: seconds since the top, of all there are down to the snow
+  var LOW = 2.2, STEP = 0.9, CLIMB = 15.5, NEARLY = 5, HANG = 0.40, FALLS = 0.42, UNDER = 0.36, EASES = 0.16, SLOWEST_ = 0.26, SLOWER = 0.12, START = 3.4, GATHER = 8.2;
+  /* And once more, where it matters. When the skis have come round under them, UNDER seconds over the snow, the clock slows, in EASES, to a share of true speed (least), and so they come down onto the snow: that is the wait to see if
+     they stand. How slow is the jump's own number, between SLOWEST_ and SLOWER more, so that nobody can learn the beat by heart; it is the same on every phone. The tap is measured in the seconds as shown.
+     s: seconds since the top, of all there are down to the snow */
+  function fall(s, all, least) { return Math.min(lerp(HANG, 1, smooth(s / clamp(all - UNDER, 0.12, FALLS))), lerp(1, least, smooth((s - all + UNDER) / EASES))); }
+  // live, the slow time goes on for a moment on the snow, LINGER seconds, and then gathers for GATHERS: the word of the tap finds them at full speed. slid: how much true time has gone by, g seconds as shown after the touch; back: and the other way
+  var LINGER = 0.70, GATHERS = 0.80;
+  function slid_(g, p) { var a = clamp(g - LINGER, 0, GATHERS) / GATHERS; return g <= 0 ? g : p * Math.min(g, LINGER) + GATHERS * (p * a + (1 - p) * (a * a * a - a * a * a * a / 2)) + Math.max(0, g - LINGER - GATHERS); }
   function rate(left) { var a = lerp(HANG, 1.6, smooth(left / NEARLY)), b = CLIMB / Math.sqrt(2 * G * Math.max(0.01, left)); return Math.pow(Math.pow(a, -4) + Math.pow(b, -4), -0.25); }        // left: metres still to climb
   function path(x, y, a, legs) {                     // legs: [length] straight on, or [radius, turn to this angle]
     var P = [{ s: 0, x: x, y: y, a: a }], s = 0, h = 0.05;
@@ -129,9 +135,10 @@
 
   /* ---------- the landing ----------
      err: the tap, in seconds early (minus) or late (plus). Early sits back; late lands stiff and is thrown forward. The flight is the same for all, live and shown again: what differs begins on the snow. */
-  var GRADES = [{ id: 'perfect', say: 'Perfect landing', in: 0.085 }, { id: 'clean', say: 'Clean landing', in: 0.16 }, { id: 'good', say: 'Good landing', in: 0.26 }, { id: 'deep', say: 'Held on to it', in: 0.38 }, { id: 'hand', say: 'Hand down', in: 0.56 }, { id: 'fall', say: 'Down in the powder', in: 1e9 }];
-  // there is less time after the snow than before it, so a late tap is judged on a shorter rule; dead on is the same width either way
-  function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = err > 0.085 ? 0.085 + (err - 0.085) * 0.475 / (LATE - 0.085) : Math.abs(err), i = 0; while (a > GRADES[i].in) i++; return i; }
+  var GRADES = [{ id: 'perfect', say: 'Perfect landing', in: 0.04 }, { id: 'clean', say: 'Clean landing', in: 0.065 }, { id: 'good', say: 'Good landing', in: 0.08 }, { id: 'deep', say: 'Held on to it', in: 0.095 }, { id: 'hand', say: 'Hand down', in: 0.11 }, { id: 'fall', say: 'Down in the powder', in: 1e9 }];
+  /* How hard it is lies in these six numbers alone. Ian, 30 December: four in ten should fall. For a thumb that is 0.03 s late as a rule and strays by 0.15 s either way, 0.11 s of room gives a little more than that. Early and late count alike.
+     A tap can still be made for LATE seconds after the snow, but one that late is a fall */
+  function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = Math.abs(err), i = 0; while (a > GRADES[i].in) i++; return i; }
 
   function Jump(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), right = this.right = plan.right === undefined ? usual(plan.trick) : plan.right, v = Math.sqrt(2 * G * (LOW + STEP * right)) / Math.sin(LIP), i, n, h = 1 / 240, s, w, t;
@@ -152,8 +159,8 @@
     n = 400; var tab = [0], In = [], tot = 0; for (i = 0; i <= n; i++) In.push(Math.pow(joints(poseAt(k, i / n)).I / 0.12, SHOW) * (1 + EASE[k.flips] * smooth((i / n - 1 + openAt(k)) / openAt(k) / 0.55))); for (i = 1; i <= n; i++) { tot += (In[i] + In[i - 1]) / 2; tab.push(tot); }
     this.turned = tab.map(function (q) { return q / tot * self.air; }); this.L = (this.phiT - this.phi0) * (tot / n) / this.air;
     // the time it is shown in (rate, above); and true from the snow on, where the tap is measured
-    var T0 = this.wait + this.runs, f; this.clock = [0]; t = 0;
-    while (t < T0 + this.air + 14) { f = t - T0; t += h * (f < 0 || f >= this.air ? 1 : f > this.apex ? fall(f - this.apex, this.air - this.apex) : rate(G * (f - this.apex) * (f - this.apex) / 2)); this.clock.push(t); }
+    var T0 = this.wait + this.runs, f; this.least = SLOWEST_ + SLOWER * ((this.seed * 0.7548776662) % 1); this.clock = [0]; t = 0;
+    while (t < T0 + this.air + 14) { f = t - T0; t += h * (f < 0 || f >= this.air ? 1 : f > this.apex ? fall(f - this.apex, this.air - this.apex, this.least) : rate(G * (f - this.apex) * (f - this.apex) / 2)); this.clock.push(t); }
     // after the snow: on down the slope, then a long brake to the same place for everybody
     var c = this.com(this.air), hit = this.hit = at(DOWN, 'x', c[0] + g[0] * B), vy = this.v0[1] - G * this.air, stopS = at(DOWN, 'x', STOPX).s, br = null;
     this.vDown = -vy; w = this.vOut = this.v0[0] * Math.cos(FALL) - vy * Math.sin(FALL); s = hit.s; t = 0; this.out = [{ t: 0, s: s, v: w }];
@@ -203,7 +210,7 @@
     q = joints(pose); for (i = 0; i < 2; i++) pose['w' + i] += (at_[i] - o.phi - q['pitch' + i]) / D; o.pose = pose; o.J = joints(pose); return o;
   }
   J.ready = function (shown) {
-    var T = shown - this.wait + GO * BEAT, breath = this.air === undefined ? shown : this.air, set = T > 0 ? Math.max(this.set || 0, smooth(T / 0.14)) : this.set || 0, pose = mix(POSE.ready, POSE.stand, 0.18 * (Math.sin(breath * 2.6) * 0.5 + 0.5)), s = GATE - gone(GO * BEAT) + (T > 0 ? gone(T) : 0), o;
+    var T = shown - this.wait + GO * BEAT, breath = this.breath === undefined ? shown : this.breath, set = T > 0 ? Math.max(this.set || 0, smooth(T / 0.14)) : this.set || 0, pose = mix(POSE.ready, POSE.stand, 0.18 * (Math.sin(breath * 2.6) * 0.5 + 0.5)), s = GATE - gone(GO * BEAT) + (T > 0 ? gone(T) : 0), o;
     if (set) pose = mix(pose, T > 0 ? away(T) : POSE.coil, set); o = strides(stood(UP, s, pose), s, T); o.phase = 'wait'; o.v = 0; return o;
   };
   // where everything is, `shown` seconds into the show
@@ -231,7 +238,9 @@
      The skis meet the snow on every phone at once, but word of the tap needs a moment to go round. Until it has, everybody sees the same thing, and it is a real one: they land low, deep in the
      knees, and slide on down the hill in their own powder, and nobody can say yet whether they will stand up. When the word is there that same crouch turns into whichever of the six it was,
      without a cut and without stopping. gone: seconds since the touch. out: since the word was here, or less than 0. held: how long they had been sliding then. */
-  J.drift = function (t) { var on = Math.max(7, this.vOut * 0.52), k = 0.6; return { s: on * t + (this.vOut - on) * k * (1 - Math.exp(-t / k)), v: on + (this.vOut - on) * Math.exp(-t / k) }; };        // powder slows a crouched skier, but only so far
+  J.since = function (g) { return slid_(g, this.least); };        // the true seconds on the snow, g seconds as shown after the touch
+  J.until = function (e) { if (e <= 0) return e; var a = 0, b = e + 2, m, i; for (i = 0; i < 24; i++) { m = (a + b) / 2; if (this.since(m) < e) a = m; else b = m; } return b; };
+  J.drift = function (g) { var on = Math.max(7, this.vOut * 0.52), k = 0.6, t = this.since(g), p = (this.since(g + 0.005) - t) / 0.005; return { s: on * t + (this.vOut - on) * k * (1 - Math.exp(-t / k)), v: p * (on + (this.vOut - on) * Math.exp(-t / k)) }; };        // powder slows a crouched skier, but only so far
   function begun(out) { return out + 0.2 * (1 - smooth(out / 1.4)); }          // they are down in their knees already, so the landing takes up from there
   J.lead = function (out, held) {                     // how much farther down the hill the slide has carried them than the jump's own sums say; it is given back little by little on the way to the finish
     var d = this.drift(held), r = row(this.out, 0.2), T = this.rest, u = clamp(out / T, 0, 1), a = this.hit.s + d.s - r.s, b = (d.v - r.v) * T; return a * (1 - u) * (1 - u) * (1 + 2 * u) + b * u * (1 - u) * (1 - u);
@@ -242,8 +251,8 @@
   };
   J.crouch = function (g) { var w = Math.sin(g * 5.1 + 0.4) * smooth(g / 0.5), q = 1 - 0.16 * smooth((g - 0.2) / 0.35) * (0.6 + 0.4 * Math.cos(g * 4.3)), p = mix(POSE.meet, POSE.low, Math.sin(clamp(g / 0.20, 0, 1) * Math.PI / 2) * q); p.a0 += 9 * w; p.a1 -= 9 * w; p.e0 += 10 * w; p.e1 += 14 * w; p.hd += 4 * w; return p; };
   J.live = function (gone, out, held) {
-    var way = this.way(gone, out, held), o = stood(DOWN, way.s, this.crouch(gone), 4.5 * D * Math.sin(gone * 3.7) * smooth(gone / 0.6)), q, k, t, g, u, d, c, S; o.phase = 'out'; o.v = way.v; o.s = way.s; if (out < 0) return this.meet(o, gone);
-    t = begun(out); g = this.grade(); k = smooth(out / (g > 2 ? 0.14 : 0.30)); u = out; S = this.crouch(gone); q = g === 5 ? this.fall(t, u, this.told && this.err !== null && this.err < 0, S) : g > 2 ? this.stumble(t, u, this.err, g, S) : this.truth(t);
+    var way = this.way(gone, out, held), o = stood(DOWN, way.s, this.crouch(this.since(gone)), 4.5 * D * Math.sin(gone * 3.7) * smooth(gone / 0.6)), q, k, t, g, u, d, c, S; o.phase = 'out'; o.v = way.v; o.s = way.s; if (out < 0) return this.meet(o, this.since(gone));
+    t = begun(out); g = this.grade(); k = smooth(out / (g > 2 ? 0.14 : 0.30)); u = out; S = this.crouch(this.since(gone)); q = g === 5 ? this.fall(t, u, this.told && this.err !== null && this.err < 0, S) : g > 2 ? this.stumble(t, u, this.err, g, S) : this.truth(t);
     S = q.s === undefined ? row(this.out, t).s : q.s; g = at(DOWN, 's', way.s); d = q.ground; c = turn(g.a - d.a, [q.x - d.x, q.y - d.y]); q.x = g.x + c[0]; q.y = g.y + c[1]; q.phi += g.a - d.a; q.ground = g; if (q.ski) { q.ski = this.stray(t, u, this.lead(out, held)); q.left = this.left(this.way(held + out - u + OFF, out - u + OFF, held).s, u, this.told && this.err !== null && this.err < 0); }
     if (k < 1) q = blend(o, q, k); q.v = way.v; q.s = way.s; return q;
   };

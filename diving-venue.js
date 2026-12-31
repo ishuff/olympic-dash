@@ -360,7 +360,7 @@
     var hang = Math.sqrt(2 * c.H / FALLS), past = clamp((u - hang * 0.55) / hang, 0, 1.4), thrown = c.lean * c.H * 1.15 * Math.min(1.9, u / hang);          // hang: seconds to the top. Outward they keep going, whatever the height does
     function at(a, h, out) { var q = base + out; return self.at3(c.x + Math.cos(a) * q * (c.flat ? 1.25 : 1), Math.max(0, h), c.z + Math.sin(a) * q * (c.flat ? 0.75 : 1)); }
     function P(f, p, side) {         // a point of one tongue: p 0 at its foot, 1 at its end; side -1 or 1. Past the top the end leans out over and comes down first
-      var w = TAU / N, half = w * (0.46 * Math.pow(1 - p, 1.8) + lerp(0.085, 0.15, f.f) * (1 + 0.55 * p) * (1 - 0.65 * past * Math.exp(-Math.pow((p - 0.72) / 0.13, 2)))), h = Math.max(f.h * (p + past * 1.15 * p * (1 - p)), top * 0.30 * (1 - past / 1.4) * (1 - p)); var out = thrown * f.o * Math.pow(p, 1.5), foot = c.r * 0.9 + 0.12; half *= lerp(1, foot / (foot + out + (base - c.r)), smooth(p / 0.45)); return at(clamp(f.a + side * half, from, from + Math.PI), h, out);          // it goes out, it does not grow wider: a tongue stays as thick as it was thrown
+      var w = TAU / N, half = w * (0.46 * Math.pow(Math.max(0, 1 - p), 1.8) + lerp(0.085, 0.15, f.f) * (1 + 0.55 * p) * (1 - 0.65 * past * Math.exp(-Math.pow((p - 0.72) / 0.13, 2)))), h = Math.max(f.h * (p + past * 1.15 * p * (1 - p)), top * 0.30 * (1 - past / 1.4) * (1 - p)); var out = thrown * f.o * Math.pow(p, 1.5), foot = c.r * 0.9 + 0.12; half *= lerp(1, foot / (foot + out + (base - c.r)), smooth(p / 0.45)); return at(clamp(f.a + side * half, from, from + Math.PI), h, out);          // it goes out, it does not grow wider: a tongue stays as thick as it was thrown
     }
     // the torn edge, all the way along this half: up one side of each tongue, round its end, and down the other
     var from = behind ? 0 : Math.PI, L = [['m', at(from, 0, 0)]], WET = self.spray(), q0, q1;
@@ -394,7 +394,7 @@
   V.jet = function (x, c, u) {         // the hole closing: one tongue of water straight up out of the middle, and a bead that leaves the end of it. It is never a post: it bends, and as it comes down it necks and lets go
     var self = this, WET = this.spray(), s = this.eye.s, h = toss(c.jet, u), w = c.w * (1 - 0.35 * smooth(u / 1.1)), hang = Math.sqrt(2 * c.jet / FALLS), past = smooth((u / hang - 0.62) / 0.8), ph = hash(c.k + 51) * TAU, side = hash(c.k + 50) < 0.5 ? -1 : 1, P = function (a, b) { return self.at3(c.x + a, b, c.z); };
     var bend = function (p) { return c.jet * (0.05 + 0.11 * past) * side * p * p + w * 0.22 * Math.sin(p * 7 + ph) * p; }, half = function (p) { return w * (0.72 * Math.pow(1 - p, 5) + 0.30 - 0.08 * p + 0.13 * past * p * Math.sin(p * 17 + ph) - 0.24 * past * Math.exp(-Math.pow((p - 0.74) / 0.075, 2))) * (p > 0.93 ? Math.sqrt(Math.max(0, 1 - Math.pow((p - 0.93) / 0.07, 2))) : 1); };
-    if (h > 0.02) [[0, 1], [0.10, 0.68], [0.20, 0.32]].forEach(function (o, i) { var L = [], n, p, q; x.fillStyle = WET[0][i]; x.beginPath(); for (n = 0; n <= 16; n++) { p = n < 13 ? n / 13 * 0.93 : [0, 0.965, 0.99, 1][n - 12]; p *= i ? 0.985 : 1; q = Math.max(0, half(p)) * o[1]; L.push(P(bend(p) + w * o[0] + q, h * p)); q = P(bend(p) + w * o[0] - q, h * p); if (n) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); } for (n = 16; n >= 0; n--) x.lineTo(L[n][0], L[n][1]); x.closePath(); x.fill(); });
+    if (h > 0.02) [[0, 1], [0.10, 0.68], [0.20, 0.32]].forEach(function (o, i) { var L = [], n, p, q; x.fillStyle = WET[0][i]; x.beginPath(); for (n = 0; n <= 16; n++) { p = n < 13 ? n / 13 * 0.93 : [0.93, 0.965, 0.99, 1][n - 13]; p *= i ? 0.985 : 1; q = Math.max(0, half(p)) * o[1]; L.push(P(bend(p) + w * o[0] + q, h * p)); q = P(bend(p) + w * o[0] - q, h * p); if (n) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); } for (n = 16; n >= 0; n--) x.lineTo(L[n][0], L[n][1]); x.closePath(); x.fill(); });
     var y = toss(c.jet * 1.28, u), p = P(bend(1.1), y), r = Math.max(0.8, c.w * 0.30 * s); if (y > Math.max(0, h)) { x.fillStyle = WET[0][2]; x.beginPath(); x.ellipse(p[0], p[1], r, r * 1.15, 0, 0, TAU); x.fill(); }
   };
   V.drops = function (x, c, u, behind) {        // they leave the points of the sheet and go their own way, a little higher and a little wider
@@ -411,7 +411,7 @@
 
   /* ---------- the diver: the sculler's dark figure and cream cap, in a plain suit of the player's colour ---------- */
   V.diver = function (x, o, who, m) {
-    var s = this.eye.s, gy = this.gy; if (m && o.com && o.com[1] < -1.6) return; x.save(); x.beginPath(); if (m) x.rect(0, gy, this.W, this.H - gy); else x.rect(0, 0, this.W, gy + (o.floats || 0) * 0.10 * s); x.clip(); if (m) x.globalAlpha = 0.62; this.athlete(x, o, who, m); x.restore();
+    var s = this.eye.s, gy = m ? this.gy : this.at3(o.com ? o.com[0] : o.x, 0, 0)[1]; if (m && o.com && o.com[1] < -1.6) return; x.save(); x.beginPath(); if (m) x.rect(0, gy, this.W, this.H - gy); else x.rect(0, 0, this.W, gy + (o.floats || 0) * 0.10 * s); x.clip(); if (m) x.globalAlpha = 0.62; this.athlete(x, o, who, m); x.restore();
   };
   V.athlete = function (x, o, who, m) {
     var self = this, pr = this.pr, J = o.J, b = A.basis(o), body = this.diverIn[m ? 1 : 0], main = who.main, t = this.reduced ? 0 : this.t, sink = this.sunk, s = this.eye.s, R_ = B * s * (pr.near ? 1 / (1 - clamp(o.y, -6, 20) / pr.near) : 1);

@@ -86,9 +86,9 @@
   /* ---------- the entry ----------
      err: the tap, in seconds before (minus) or after (plus) the moment the arms point at the water. It opens them out of the spin into one long line. Too soon and the
      turn runs out before they are upright; too late and it has already carried them past. With no tap they never open at all. */
-  var GRADES = [{ id: 'perfect', say: 'Perfect entry', in: 0.085 }, { id: 'clean', say: 'Clean entry', in: 0.16 }, { id: 'good', say: 'Good entry', in: 0.26 }, { id: 'deep', say: 'A little splash', in: 0.38 }, { id: 'hand', say: 'A big splash', in: 0.56 }, { id: 'fall', say: 'A glorious flop', in: 1e9 }];
+  var GRADES = [{ id: 'perfect', say: 'Perfect entry', in: 0.035 }, { id: 'clean', say: 'Clean entry', in: 0.055 }, { id: 'good', say: 'Good entry', in: 0.07 }, { id: 'deep', say: 'A little splash', in: 0.08 }, { id: 'hand', say: 'A big splash', in: 0.09 }, { id: 'fall', say: 'A glorious flop', in: 1e9 }];
   function grade(err) { if (err === null || err === undefined || err > LATE) return 5; var a = even(err), i = 0; while (a > GRADES[i].in) i++; return i; }
-  function even(err) { return err > 0.085 ? 0.085 + (err - 0.085) * 0.475 / (LATE - 0.085) : Math.abs(err); }         // late has less room than early, so it counts for more
+  function even(err) { return Math.abs(err); }         // How hard it is lies in the numbers above, as in aerials-jump.js: four in ten should flop. Here the moment goes by at true speed, a thumb strays by some 0.115 s, and so there is a little less room
 
   function Dive(plan) {
     var self = this, k = this.trick = Object.assign({}, typeof plan.trick === 'string' ? TRICKS[plan.trick] : plan.trick), i, t, arm = k.from === 'hands';
@@ -165,7 +165,7 @@
   // the first step answers the finger, the second comes on the next beat; and then they stand at the edge, quite still, until the go. That is where word of the start has time to go round
   var BEAT = 1 / 0.36 / 5, BEATS = 4, GLIDE = 0.42; function step(T) { return clamp(T / GLIDE, 0, 1); }
   J.ready = function (shown) {
-    var t = shown - this.wait, near = smooth((t + 0.5) / 0.5), breath = this.air === undefined ? shown : this.air, set = Math.max(this.set || 0, smooth(shown / 0.2)), T = t + BEATS * BEAT, u = [step(T), step(T - BEAT)], w = [smooth(u[0]), smooth(u[1])], half = (w[0] + w[1]) / 2, far = this.psi0 ? 0.42 : 0.74, i, o, pose, hip, an, off, q, dip = 0, push = 0, b;
+    var t = shown - this.wait, near = smooth((t + 0.5) / 0.5), breath = this.breath === undefined ? shown : this.breath, set = Math.max(this.set || 0, smooth(shown / 0.2)), T = t + BEATS * BEAT, u = [step(T), step(T - BEAT)], w = [smooth(u[0]), smooth(u[1])], half = (w[0] + w[1]) / 2, far = this.psi0 ? 0.42 : 0.74, i, o, pose, hip, an, off, q, dip = 0, push = 0, b;
     if (this.arm) { o = this.stood(mix(POSE.fold, POSE.hand, 0.04 * (Math.sin(u[0] * Math.PI) + Math.sin(u[1] * Math.PI))), 0, 'hand'); o.phase = 'wait'; o.t = t; return o; }
     pose = mix(POSE.stand, POSE.breath, lerp(0.35 + 0.35 * Math.sin(breath * 1.7), 1, near)); if (set) pose = mix(pose, POSE.crouch, 0.24 * set * (1 - w[0])); o = this.stood(pose, 0); o.phase = 'wait'; o.t = t; hip = [o.x - far * (1 - half), o.y];
     if (half > 0 && half < 1) {

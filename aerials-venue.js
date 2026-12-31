@@ -113,7 +113,7 @@
     var foot = hill_(j.hit.s), off = j.com(j.time(j.touch) - j.wait - j.runs); off = [off[0] - foot.x, off[1] - foot.y];          // one point of them, before the touch and after it
     var where = function (e) { if (e < 0) { q = j.com(j.time(j.touch + e) - j.wait - j.runs); return q; } var o = on.out < 0 ? -1 : e - late, h = hill_(j.way(e, o, self.held).s), z = Math.exp(-e / 0.6); return [h.x + off[0] * z, h.y + lerp(1.0, off[1], z)]; };
     var x0 = 0, y0 = 0; for (i = -4; i <= 4; i++) { q = where(g + i * 0.035); w = (5 - Math.abs(i)) / 25; p[0] += q[0] * w; p[1] += q[1] * w; if (k < 1) { q = where(i * 0.035); x0 += q[0] * w; y0 += q[1] * w; } }          // x0, y0: where they were at the touch
-    var an = hill_(j.hit.s).a || 0, lag = j.vOut * 0.10 * (1 - Math.exp(-g / 0.10)) * c.s, fx = 0.5 + ((x0 - c.x) * c.s + lag * Math.cos(an)) / W, fy = 0.5 - ((y0 - c.y) * c.s + lag * Math.sin(an)) / H;          // where in the picture they are: at first the camera only takes up their speed, in a tenth of a second or so
+    var an = hill_(j.hit.s).a || 0, lag = j.vOut * j.least * 0.10 * (1 - Math.exp(-g / 0.10)) * c.s, fx = 0.5 + ((x0 - c.x) * c.s + lag * Math.cos(an)) / W, fy = 0.5 - ((y0 - c.y) * c.s + lag * Math.sin(an)) / H;          // where in the picture they are: at first the camera only takes up their speed, in a tenth of a second or so
     var s = c.s * Math.pow(px * NEXT.z / c.s, k), in_ = smooth(g / 0.85); fx = lerp(fx, NEXT.x, in_); fy = lerp(fy, NEXT.y, in_);          // and then it comes round to its own place beside them
     // Where they are going the judges are waiting, and there the picture for the mark is made already (V.stage). The camera reaches that place before they do, and they come to a stop in it: nothing is left to happen, and only then does anybody look away
     var r = Math.max(0, on.out), T = j.rest, u = clamp((r - 0.25) / (T - 0.45), 0, 1), home = u * u * u * (u * (u * 6 - 15) + 10), e = this.stage(), z = Math.pow(e.s / s, home), x = p[0] + (0.5 - fx) * W / s, y = p[1] + (fy - 0.5) * H / s; x = lerp(x, e.x, home); y = lerp(y, e.y, home); s *= z;
@@ -354,10 +354,10 @@
   function luck() { var N = 9000, t = new Float32Array(N * 9), i; for (i = 0; i < N * 9; i++) t[i] = chance(i / 9 | 0, i % 9 + 1); return t; }          // nine numbers for each grain, worked out once
   function floorAt(x) { if (!HILL) { HILL = new Float32Array(1200); for (var i = 0; i < 1200; i++) HILL[i] = groundY(i / 10 - 20); } var u = clamp((x + 20) * 10, 0, 1198), k = u | 0; return HILL[k] + (HILL[k + 1] - HILL[k]) * (u - k); }
   V.thrown = function (t, gone, out) {
-    var j = this.jump, live = gone !== undefined, g = live ? gone : j.time(t) - j.wait - j.runs - j.air, S = [[], []], H = [[], []], held = live && out >= 0 ? this.held : 0, late = live && out >= 0 ? gone - out : 0, told = !live || out >= 0, grade = told ? j.grade() : 1, i, k, B2; if (g <= 0) return null; LUCK = LUCK || luck();
+    var j = this.jump, live = gone !== undefined, g = live ? j.since(gone) : j.time(t) - j.wait - j.runs - j.air, S = [[], []], H = [[], []], told_ = live && out >= 0 ? this.held : 0, held = j.since(told_), late = live && out >= 0 ? gone - out : 0, told = !live || out >= 0, grade = told ? j.grade() : 1, i, k, B2; if (g <= 0) return null; LUCK = LUCK || luck();
     if (this.reduced && live) g = Math.min(g, 0.5);
     var fell = grade === 5, end = j.rest, since = held, down = since + 0.68, unsure = told && grade > 2;
-    function where(e) { var q = told ? e - held : -1; return live ? j.way(e, told ? Math.max(e >= held ? 0 : -1, e - late) : -1, held) : j.trail(e); }
+    function where(e) { var q = told ? e - held : -1; if (!live) return j.trail(e); e = j.until(e); return j.way(e, told ? Math.max(e >= told_ ? 0 : -1, e - late) : -1, told_); }
     // one grain. e: when it was thrown; w: from where, and how fast the skis were; hard: how hard; n: its own number
     function grain(e, w, hard, n) {
       var T = LUCK, o = n * 9, a = g - e, r1 = T[o], r2 = T[o + 1], r3 = T[o + 2], r4 = T[o + 3], kind = r1 < 0.30 ? 0 : r1 < 0.76 ? 1 : 2, life = LIFE[kind] * (0.55 + 0.45 * r2); if (a > life || kind === 2 && r4 > 0.72) return;          // 0 clods, 1 grains, 2 dust

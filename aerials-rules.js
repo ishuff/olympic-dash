@@ -75,7 +75,7 @@
   function trim(m, less) { m.from += less * 0.25 * m.rate; m.to -= less * 0.75 * m.rate; m.long -= less; return m; }        // most of it from the rest at the end
   function full(j, seen) { var L = SPORT.moments(j).filter(function (m) { return !m.live && fits(m); });        // the best, and with it one of the other kind: the flight and the landing
     function two(L) { var a = L[0], b = L.filter(function (m) { return a && m.view !== a.view; }); return a ? [a].concat(b.filter(function (m) { return !!m.land !== !!a.land; })[0] || b[0] || []) : []; }
-    var other = seen && j.grade() !== 5 ? two(L.filter(function (m) { return m.view !== seen; })) : []; L = other.length > 1 ? other : two(L);        // a second look comes from places the turn has not shown. A fall is always shown as a fall
+    var other = seen && j.grade() !== 5 ? two(L.filter(function (m) { return m.view !== seen; })) : []; L = other.length > 1 && !!other[0].land !== !!other[1].land ? other : two(L);        // a second look comes from places the turn has not shown. A fall is always shown as a fall
     return run(L.sort(function (a, b) { return a.from - b.from; })); }
   /* While the standings are up: the round again, one jump after another, for as long as anybody watches. Everybody gets a turn before anybody comes back, the best of the round first, and
      whoever comes back is seen from another place. Every phone plays the same one at the same moment. */

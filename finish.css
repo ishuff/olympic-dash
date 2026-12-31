@@ -56,3 +56,10 @@
 @media (max-height: 610px) { .mode, #together { min-height: 50px; padding-top: 2px; padding-bottom: 2px; } .bview { height: 78px; } }
 @media (orientation: landscape) and (max-height: 500px) { #modes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; } #together { margin-top: 0; } #who, #hello { grid-column: 1 / -1; } #title h1 .oly { display: none; } .bview { height: 0; } }
 .dial i { background: #15243f; }
+/* The way out, in every game: two bars at the top, and behind them on, the waiting room, or the start screen */
+.bars svg, #stop svg { display: block; width: 24px; height: 24px; margin: auto; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; } .bars svg { filter: drop-shadow(0 0 3px rgba(10, 20, 45, .6)); }
+#stop { flex: none; align-self: center; width: 44px; height: 44px; margin: -12px 0 -10px -10px; padding: 0; color: #fff; } .hudrow #qno { flex: 1; }
+#stopped { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: #14244a; } #stopped div { width: min(100% - 48px, 320px); text-align: center; color: #fff; } #stopped p { font-size: 40px; font-weight: 600; line-height: 1.1; margin-bottom: 28px; } #stopped .primary { background: var(--paper); color: #15243f; } #stopped .second { width: 100%; margin-top: 8px; color: #fff; background: none; }
+#tgquit .second + .second { margin-top: 2px; } #held { overflow-y: auto; }
+/* the page that explains a game leaves the signs at the top where they are */
+.aerials.briefed header { z-index: 9; color: #fff; text-shadow: none; } .aerials.briefed header .rnd { visibility: hidden; } body.briefed #tgout { z-index: 9; } .aerials.briefed header::before { display: none !important; } #tgquit { z-index: 10; }

@@ -293,6 +293,9 @@
       layout();
     });
   }
+  // A stop in the middle: the question and its clock wait behind the cover. On or out
+  $('stop').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>'; function stopped(v) { $('stopped').hidden = !v; $('panel').inert = v; if (v) $('goon').focus({ preventScroll: true }); }
+  $('stop').onclick = function () { if (race && !race.done) stopped(true); }; $('goon').onclick = function () { stopped(false); }; $('gohome').onclick = function () { stopped(false); home(); };
   function home(clear) { fadeThrough(function () { race = null; if (clear) { player = ''; store.set('name', ''); } scene.reset(); drawPlayer(); drawLeads(); show('home'); layout(true); refresh(); }); }
   // The room screen: make one, invite people to it, or say that a link does not work.
   var GATE = {
@@ -369,7 +372,7 @@
   var last = 0;
   function loop(now) { // the question clock stops while the page is hidden
     requestAnimationFrame(loop); var dt = Math.min(0.25, (now - last) / 1000 || 0); last = now;
-    if (race && race.open && screen === 'ask') { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= secs()) answer(false, null); }
+    if (race && race.open && screen === 'ask' && $('stopped').hidden) { race.used += dt; clock(Math.max(0, race.used)); if (race.used >= secs()) answer(false, null); }
     if (!window.__od.away) scene.frame(now);       // racing together covers the landscape
   }
   var force = /[?&]w=(winter|summer)&s=(\d)/.exec(location.search);                 // for looking at one landscape: ?w=winter&s=2
