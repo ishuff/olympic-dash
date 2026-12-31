@@ -1,6 +1,7 @@
 /* Olympics Dash: the soundtrack. Two original pieces, played by the phone itself, note by note; there are no recordings.
    Rowing: "Across the Lake", a slow rolling six-beat in D for piano and strings. Skiing: "First Light on the Mountain", a bright brass march in B flat.
-   The band grows with a run of right answers; a surge brings everybody in. The button at the top left turns it off, and the phone remembers. */
+   The band grows with a run of right answers; a surge brings everybody in. On the title screen the season's piece is played softly, with its tune and without drums.
+   The sound's button turns it off, and the phone remembers. */
 (function () {
   'use strict';
   /* Each piece: 16 bars. beat = one step in seconds, steps in a bar. chords: bass note, then the notes above. tune: [step, length, note], bar by bar. */
@@ -58,7 +59,7 @@
   };
   Band.prototype.drum = function (t, v, f) { var o = this.c.createOscillator(), g = this.c.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.36, t + 0.16); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34); o.connect(g); this.to(g, 0.25); o.start(t); o.stop(t + 0.36); };
 
-  /* ---------- one bar. e: 0 waiting, 1 racing, 2 two in a row, 3 a run of three or more ---------- */
+  /* ---------- one bar. e: 0 waiting, a half on the title screen, 1 racing, 2 two in a row, 3 a run of three or more ---------- */
   Band.prototype.bar = function (world, i, t, e) {
     var P = world === 'winter' ? PEAK : LAKE, s = P.step, L = s * P.steps, b = i % 16, ch = P.chords[b], up = ch.slice(1), self = this, k, tune = e > 0 && (i >= 2 || e > 1);
     if (world !== 'winter') {
@@ -73,7 +74,7 @@
       [0, 1, 2, 3, 1, 2, 3, 2].forEach(function (q, j) { self.piano((q ? ch[q] : ch[1]) + 12, t + j * s, s, e > 1 ? 0.040 : 0.032, j % 2 ? 0.35 : -0.35); });
       this.strings(up, t, L, 0.022, e > 1 ? 1900 : 1100);
       if (tune) P.tune[b].forEach(function (n) { self.brass(n[2], t + n[0] * s, n[1] * s, 0.050, 0.12); if (e > 1) self.brass(up.filter(function (u) { return u < n[2] - 2; }).pop() || n[2] - 12, t + n[0] * s, n[1] * s, 0.028, -0.2); if (e > 2) self.brass(n[2] + 12, t + n[0] * s, n[1] * s, 0.016, 0); });
-      if (e > 0) { this.drum(t, 0.38, 120); this.drum(t + 4 * s, 0.32, 120); if (e > 1) this.drum(t + 7 * s, 0.20, 120); [2, 6].forEach(function (q) { self.hiss(t + q * s, 0.22, e > 1 ? 0.13 : 0.08, 'bandpass', 2100, 1200, 0.8); }); }
+      if (e >= 1) { this.drum(t, 0.38, 120); this.drum(t + 4 * s, 0.32, 120); if (e > 1) this.drum(t + 7 * s, 0.20, 120); [2, 6].forEach(function (q) { self.hiss(t + q * s, 0.22, e > 1 ? 0.13 : 0.08, 'bandpass', 2100, 1200, 0.8); }); }
       if (e > 1) for (k = 0; k < 8; k++) this.hiss(t + k * s, 0.05, k % 2 ? 0.030 : 0.018, 'highpass', 8000, 7000);
       if (e > 2 && b % 4 === 3) [4, 5, 6, 7].forEach(function (q) { self.drum(t + q * s, 0.26, 210 - q * 14); });
     }
@@ -99,9 +100,9 @@
   Band.prototype.hush = function () { this.tones.forEach(function (o) { try { o.stop(); } catch (e) { /* already over */ } }); this.tones = []; this.low.gain.cancelScheduledValues(0); this.low.gain.setValueAtTime(1, this.c.currentTime); };
 
   /* ---------- when to play ---------- */
-  var KIT = window.__od && window.__od.kit, band = null, on = !KIT || KIT.store.get('sound', true) !== false, playing = null, bar = 0, next = 0, seen = 0, quiet = 0, counted = 0, b = document.getElementById('sound');
+  var KIT = window.__od && window.__od.kit, band = null, on = !KIT || KIT.store.get('sound', true) !== false, playing = null, bar = 0, next = 0, seen = 0, quiet = 0, counted = 0, b = document.getElementById('sound'), home = document.getElementById('stage'), cold = false, said = null;
   function now() {                      // what is on the screen: which world, how much band, and the last answer
-    var g = window.__tg && window.__tg.beat && window.__tg.beat(); if (g) return g; var r = window.__od.race(); if (!r || document.getElementById('hud').hidden) return null; var h = r.hits || [], run = 0, i = h.length; while (i && h[i - 1]) { run++; i--; }
+    var g = window.__tg && window.__tg.beat && window.__tg.beat(); if (g) return g; if (home && !window.__od.away && home.classList.contains('athome')) return { home: true, world: window.__od.scene.world === 'winter' ? 'winter' : 'summer', e: 0.5, n: 0, kind: 0 }; var r = window.__od.race(); if (!r || document.getElementById('hud').hidden) return null; var h = r.hits || [], run = 0, i = h.length; while (i && h[i - 1]) { run++; i--; }
     return { world: r.mode === 'all' ? (r.qs[Math.max(0, r.i)].season === 'W' ? 'winter' : 'summer') : r.mode, e: Math.min(3, 1 + (run > 1 ? run - 1 : 0)), n: h.length, kind: h.length ? (h[h.length - 1] ? (run % 3 ? 1 : 2) : -1) : 0 };
   }
   // An iPhone on silent mutes a web page's own sounds unless the page says it is playing music. Newer ones take the word 'playback'; older ones
@@ -123,15 +124,18 @@
   var held = false; function hold(v) { held = v; if (!band) return; if (v) { if (playing) fade(0, 0.35); setTimeout(function () { if (held) band.c.suspend(); }, 400); return; } band.hush(); counted = 0; wake(); if (playing) fade(0.8, 0.8); }
   function fade(v, s) { var g = band.out.gain, t = band.c.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(Math.max(0.0001, g.value), t); g.linearRampToValueAtTime(v, t + s); }
   function tick() {
-    var g = now(); b.hidden = !g; if (held) return; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
+    var g = now(); b.hidden = !g; b.classList.toggle('home', !!(g && g.home)); if (said !== heard()) show(); if (held) return; if (!g || !on || !band || band.c.state !== 'running') { if (playing && band && (!g || !on)) { fade(0, on ? 1.4 : 0.15); playing = null; quiet = band.c.currentTime + 1.6; } return; }
     var t = band.c.currentTime; if (playing !== g.world) { if (playing) { fade(0, 0.5); playing = null; quiet = t + 0.6; return; } if (t < quiet) return; playing = g.world; bar = 0; next = t + 0.12; seen = g.n; fade(0.8, 0.8); }
     if (g.start && counted !== g.start.id && g.start.s > 0.05 && g.start.s < 3.7) { counted = g.start.id; band.count(g.start.s); }
     if (!g.start && counted) { counted = 0; band.hush(); }
     if (g.n !== seen) { if (g.n > seen) band.move(g.kind, g.world, t + 0.02); seen = g.n; } if (next < t) next = t + 0.05; while (next < t + 0.55) next += band.bar(g.world, bar++, next, g.e);
   }
-  function show() { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !on); }
+  // No phone lets a page play before its first tap. Until then the sign says that it is silent, and a tap on it starts the sound; it does not turn it off
+  function heard() { return on && !!band; }
+  function show() { var v = said = heard(); b.setAttribute('aria-pressed', v); b.setAttribute('aria-label', v ? 'Turn the sound off' : 'Turn the sound on'); b.classList.toggle('off', !v); }
+  function feel() { cold = on && (!band || band.c.state !== 'running') && !held; }
   window.__music = { open: context, lend: lend, back: back, running: function () { return on && band && band.c.state === 'running' ? band.c : null; }, Band: Band, now: now, play: function (k) { if (on && band && band.c.state === 'running') band.move(k, 'winter', band.c.currentTime + 0.01); }, hold: hold, state: function () { return { on: on, playing: playing, bar: bar, ctx: band ? band.c.state : null }; } };        // for testing
-  if (!b || !KIT) return; show(); b.onclick = function () { on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
-  ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
+  if (!b || !KIT) return; show(); b.onclick = function () { if (cold) { cold = false; wake(); show(); return; } on = !on; KIT.store.set('sound', on); show(); if (on) wake(); else if (band) { band.hush(); counted = 0; } tick(); if (!on) { voice(false); if (band) setTimeout(function () { if (!on) band.c.suspend(); }, 400); } };
+  ['pointerdown', 'keydown'].forEach(function (k) { document.addEventListener(k, feel, { passive: true, capture: true }); }); ['pointerup', 'touchend', 'click', 'keydown'].forEach(function (k) { document.addEventListener(k, wake, { passive: true }); }); document.addEventListener('visibilitychange', function () { if (!band) return; if (document.hidden) { band.hush(); counted = 0; band.c.suspend(); voice(false); } else wake(); });
   setInterval(tick, 120);
 })();

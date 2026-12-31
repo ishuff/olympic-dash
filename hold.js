@@ -1,4 +1,5 @@
-/* Olympics Dash, the Trivia Cup: the pause. Anybody in a cup stops it for everybody, and anybody lets it go on.
+/* Olympics Dash: the pause. Anybody in a cup, or in an event on its own, stops it for everybody, and anybody lets it go on. What is said here of a cup is true of such an event as well: the scoreboard gives it the same few figures (halt_ in Cup.js).
+   A skip comes the same way: all have read the page before a sport, or skipped it, and the clock leaps ahead. It is a pause of no length with a fifth figure, the milliseconds of the leap (skip_ in Cup.js).
    A cup has a clock of its own: the time of day, less the time it has been paused. The scoreboard keeps the pauses (cupHold_ in Cup.js), and here the same few lines make the clock out of them. Whatever goes by that clock,
    which is everything in a cup, stands still by itself and goes on where it was. So a pause changes no place, no time and no point, and a phone that slept through it needs nothing but the list of pauses to be right again.
    A phone may hear late of a pause: it slept, or had no connection. Until then it runs on, just as if there were no pauses in the world, so a cup without one is never touched by any of this. Whatever it did after the beginning of that
@@ -9,14 +10,14 @@
   'use strict';
   var KIT = window.__od.kit, el = KIT.el, NAP = 5000, o = null, cup = 0, v = 0, L = [], over = 0, held = false, seen = 0, last = 0, turn = 0, early = 0, tried = 0, ended = 0, asks = false;
   var BARS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>', sign = el('button'), cover = el('div'), soon = el('p');
-  sign.type = 'button'; sign.id = 'hold'; sign.hidden = true; sign.innerHTML = BARS; sign.setAttribute('aria-label', 'Pause the cup for everybody');
+  sign.type = 'button'; sign.id = 'hold'; sign.hidden = true; sign.innerHTML = BARS; sign.setAttribute('aria-label', 'Pause for everybody');
   cover.id = 'held'; cover.hidden = true; cover.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="heldh"><h2 id="heldh" role="status"></h2><p></p><button type="button" class="primary">Carry on</button><button type="button" class="link optsign">' + Options.sign + '<span>Options</span></button><button type="button" class="link" id="heldroom">Exit to waiting room</button><button type="button" class="link">Exit to main</button></div>';
   soon.id = 'holdsoon'; soon.hidden = true; soon.setAttribute('role', 'status'); document.getElementById('sound').after(sign, soon, cover);
   var h2 = cover.querySelector('h2'), says = cover.querySelector('p'), go = cover.querySelector('.primary'), more = cover.querySelector('.optsign'), off = cover.querySelector('.link:last-child'), lobby = cover.querySelector('#heldroom'), to = '';        // to: which way out was asked for
    says.setAttribute('aria-live', 'polite');
 
   /* ---------- the clock ---------- */
-  function map(t) { var lost = 0, i; for (i = 0; i < L.length && t > L[i][0]; i++) lost += (L[i][1] ? Math.min(t, L[i][1]) : t) - L[i][0]; return t - lost; }
+  function map(t) { var lost = 0, i; for (i = 0; i < L.length && t >= L[i][0]; i++) lost += (L[i][1] ? Math.min(t, L[i][1]) : t) - L[i][0] - (L[i][4] || 0); return t - lost; }
   // A phone that has slept asks at once whether there was a pause meanwhile: the question it had waiting at the scoreboard may be long dead
   function time(t) { if (!cup) return t; var n = Date.now(), slept = seen && n - seen > NAP; seen = n; last = map(t); if (slept) ask(); return last; }
   function stops(t) { var h = L[L.length - 1]; return !!h && t >= h[0] && (!h[1] || t < h[1]); }
@@ -28,7 +29,7 @@
     if (!q || !q.holds || !q.can || q.at === ended) return; var was = v, h; if (q.at !== cup) { if (held) leave(); cup = q.at; was = 1e9; v = -1; over = -1; }
     if (q.v < v) return; v = q.v; L = q.holds; h = L[L.length - 1]; if (o) o.news(q);        // what is asked in it may have been changed in this pause (Options), and must be known before anything is taken back
     if (early && h && !h[1] && h[0] - o.real() > 2200) early = 0;        // it has to wait for somebody after all
-    var to = Math.min.apply(null, L.filter(function (h) { return h[3] > was; }).map(function (h) { return map(h[0]); })); if (last > to) { last = to; o.back(to); }        // this phone has run on past the beginning of a pause it had not heard of: what it did there is taken back
+    var to = Math.min.apply(null, L.filter(function (h) { return h[3] > was && !h[4]; }).map(function (h) { return map(h[0]); })); if (last > to) { last = to; o.back(to); }        // this phone has run on past the beginning of a pause it had not heard of: what it did there is taken back
   }
   function ask() {
     if (!cup || !o) return; var mine = ++turn, sent = Date.now(), had = v, at = cup; o.post({ room: 'still', id: o.me(), v: had }).then(function (d) {
@@ -51,7 +52,7 @@
       if (tried !== mine) return; if (++n > 6 || Date.now() - mine > 20000) { early = 0; done(); if (n > 6) KIT.toast('No connection. Try again.'); return; }        // a phone that was put down meanwhile does not say it now
       var t = setTimeout(say, 2500); if (body.room === 'pause') { body.no = o.no(time(o.real())).map(function (n) { return n.slice(0, 2); }); body.f = o.facts(); }
       o.post(Object.assign({}, body)).then(function (d) { clearTimeout(t); if (tried !== mine) return; if (!d.ok || d.again) { setTimeout(say, 700); return; }        // again: a replay was asked for that this phone had not heard of, so what it said of the jumps no longer holds
-        done(); if (d.cup) hear(d.cup); if (body.room === 'pause' && !(L.length && !L[L.length - 1][1])) early = 0; if (o) show(); }, function () { clearTimeout(t); setTimeout(say, 500); });
+        done(); hear(d.cup || d.hold); if (body.room === 'pause' && !(L.length && !L[L.length - 1][1])) early = 0; if (o) show(); }, function () { clearTimeout(t); setTimeout(say, 500); });
     })();
   }
   more.onclick = function () { o.options(); };
@@ -71,15 +72,15 @@
     put(sign, on && !up); if (on && home && sign.parentNode !== home.parentNode) home.before(sign); else if (!home && sign.parentNode !== cover.parentNode) cover.parentNode.insertBefore(sign, soon); sign.classList.toggle('on', !!coming || !!tried);
     put(soon, !!w); if (w) text(soon, w); if (up !== !cover.hidden) { put(cover, up); asks = off.disabled = false; if (o) o.cover(up); if (up) go.focus({ preventScroll: true }); else Options.close(); }
     if (!up) return; if (left) { asks = false; Options.close(); } put(more, !!o.asked() && !asks); more.style.visibility = left ? 'hidden' : ''; more.disabled = !still || !!tried;        // when it goes on, whoever is still choosing is done
-    text(go, asks ? 'Stay' : 'Carry on'); text(off, asks ? 'Leave' : 'Exit to main'); off.style.visibility = lobby.style.visibility = left ? 'hidden' : ''; put(lobby, !asks); var by = h && !h[1] ? h[2] : early ? o.me() : h ? h[2] : ''; text(h2, left ? left > 3000 ? 'Ready' : String(Math.ceil(left / 1000)) : asks ? 'Leave the cup?' : 'Paused'); h2.classList.toggle('ask', asks); h2.classList.toggle('n', left > 0 && left <= 3000);
-    text(says, left ? 'Carrying on' : asks ? (to === 'room' ? 'To the waiting room. ' : 'To the start screen. ') + 'The others can go on without you' : h && !h[1] && o.changed(map(h[0])) || (by === o.me() ? 'You' : o.name(by) || 'Somebody') + ' paused the cup'); go.style.visibility = left ? 'hidden' : ''; go.disabled = !asks && (!still || !!tried);
+    text(go, asks ? 'Stay' : 'Carry on'); text(off, asks ? 'Leave' : 'Exit to main'); off.style.visibility = lobby.style.visibility = left ? 'hidden' : ''; put(lobby, !asks); var by = h && !h[1] ? h[2] : early ? o.me() : h ? h[2] : ''; text(h2, left ? left > 3000 ? 'Ready' : String(Math.ceil(left / 1000)) : asks ? 'Leave the ' + o.what() + '?' : 'Paused'); h2.classList.toggle('ask', asks); h2.classList.toggle('n', left > 0 && left <= 3000);
+    text(says, left ? 'Carrying on' : asks ? (to === 'room' ? 'To the waiting room.' : 'To the start screen.') + (o.alone() ? '' : ' The others can go on without you') : h && !h[1] && o.changed(map(h[0])) || (by === o.me() ? 'You' : o.name(by) || 'Somebody') + ' paused the ' + o.what()); go.style.visibility = left ? 'hidden' : ''; go.disabled = !asks && (!still || !!tried);
   }
   function step() {
-    if (!o || !cup) return; time(o.real()); var t = o.real(), s = stops(t), done = L.filter(function (h) { return h[1] && h[1] <= t; }).length, h = L[L.length - 1];
+    if (!o || !cup) return; time(o.real()); var t = o.real(), s = stops(t), done = L.filter(function (h) { return h[1] && !h[4] && h[1] <= t; }).length, h = L[L.length - 1];
     if (s && !held) enter(); var off_ = !s && held && h && !h[1]; if (!s && held) leave(); if (off_) o.go(); if (over < 0 || done < over) over = done; if (early && v >= early && !s && h && h[1] && t >= h[1]) early = 0; if (done > over) { over = done; o.go(); } show();        // done: also for a phone that has missed the whole of it; and fewer than before when a pause was taken up again before it was over. off_: somebody had just started a jump, and it waits for them after all (cupUp_). early: this phone's own pause, over before it has seen any of it
   }
   window.Hold = { bars: BARS,
-    // o: post, me, real (the scoreboard's time of day), on (there is something to pause), no(now) (when it must not begin: [from, to, what is said meanwhile, it is this phone's own]), facts (what no() went by), told, name, home (where the sign goes), news(q) (the scoreboard's word on this cup), asked (what is asked in it: the list, or null for a cup without Options), options (opens them), changed(t) (who changed them in the pause that began at t), stop, go, leave, cover, back(t) (what was done after t did not happen)
+    // o: post, me, real (the scoreboard's time of day), on (there is something to pause), no(now) (when it must not begin: [from, to, what is said meanwhile, it is this phone's own]), facts (what no() went by), told, name, what (a cup, a race or a game), alone, home (where the sign goes), news(q) (the scoreboard's word on this cup), asked (what is asked in it: the list, or null for a cup without Options), options (opens them), changed(t) (who changed them in the pause that began at t), stop, go, leave, cover, back(t) (what was done after t did not happen)
     open: function (x) { o = x; setInterval(step, 30); }, hear: function (q) { var was = cup; hear(q); if (cup && cup !== was) wait(60); }, time: time, at: map, stopped: stopped, clear: clear, show: function () { if (o) show(); },
     word: function () { return cup ? { at: cup, can: true, v: v, holds: L, opts: o.asked() || undefined } : null; },
     see: function () { return { cup: cup, v: v, holds: L, held: held, early: early, tried: !!tried }; } };

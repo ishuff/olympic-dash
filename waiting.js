@@ -1,7 +1,7 @@
-/* Olympics Dash, waiting for an event: everybody at the edge of the pool, or at the top of the hill beside the gate, the moment before.
-   The two places are the events' own pictures (diving-venue.js, aerials-venue.js), used as they are; only the people, their names and where we stand are added here, on a canvas of its own
+/* Olympics Dash, waiting for an event: everybody at the edge of the pool, at the top of the hill beside the gate, or on the near side of the basketball court, the moment before.
+   The three places are the events' own pictures (diving-venue.js, aerials-venue.js, hoops-venue.js), used as they are; only the people, their names and where we stand are added here, on a canvas of its own
    over the one the races use, so the other four sports are not touched.
-     Waiting.frame(world, dt, st)   draws if world is one of the two and says so; otherwise steps aside. st: { boats: [{ id, lane, name, own, main }], y0, y1 }, as the races have it
+     Waiting.frame(world, dt, st)   draws if world is one of the three and says so; otherwise steps aside. st: { boats: [{ id, lane, name, own, main }], y0, y1 }, as the races have it
      Waiting.skin(world)            the colours of the words and buttons below
      Waiting.rest()                 gives the memory back
      Waiting.x0, lw, head, foot, bar   where the people are, their names go and the start bar lies, as in above.js */
@@ -11,11 +11,13 @@
   // top: the deeper sky behind the heading. One for each hour, in the order of the skies
   var SKIN = { diving: [{ ink: 'light', panel: '#0e4a60', veil: 'rgba(8,40,54,.74)', top: '#2a527a' }, { ink: 'light', panel: '#22336a', veil: 'rgba(18,24,58,.74)', top: '#2a2458' }, { ink: 'light', panel: '#0e4a60', veil: 'rgba(8,40,54,.74)', top: '#1f5a88' }],
     aerials: [{ ink: 'light', panel: '#182350', veil: 'rgba(15,23,56,.74)', top: '#1a2657' }, { ink: 'light', panel: '#23536f', veil: 'rgba(16,48,70,.74)', top: '#23608f' }, { ink: 'light', panel: '#0d1c3c', veil: 'rgba(7,16,38,.74)', top: '#091431' }] };
+  SKIN.basketball = [{ ink: 'light', panel: '#26404f', veil: 'rgba(20,38,50,.78)', top: '#2a527a' }, { ink: 'light', panel: '#252e5e', veil: 'rgba(18,24,58,.78)', top: '#2a2458' }, { ink: 'light', panel: '#26404f', veil: 'rgba(20,38,50,.78)', top: '#1f5a88' }];
   var W_ = { x0: 0, lw: 72, cy: 0, S: 60 }, c = null, v = null, at = '', sky = 0, folk = [], cam = null, t = 0, slow = 0.016, n = 0, cap = 2, sheet = null, glass = null, H0 = 0, still = false;
 
   /* ---------- the two places ---------- */
-  var BIG = { diving: DiveJump.B / 2.05, aerials: AerialJump.B / 2.05 }, Z = 9.46, LIP = 0.32, STEP = { diving: [0.86 * BIG.diving, 1.42 * BIG.diving], aerials: [1.0 * BIG.aerials, 1.5 * BIG.aerials] }, TALL = { diving: 2.28 * BIG.diving, aerials: 2.60 * BIG.aerials };       // metres: how far back from us the divers stand; the deck above the water; from one person to the next, at least and at most; how tall they are drawn, cap and all
+  var BIG = { diving: DiveJump.B / 2.05, aerials: AerialJump.B / 2.05, basketball: DiveJump.B / 2.05 }, Z = 9.46, LIP = 0.32, STEP = { diving: [0.86 * BIG.diving, 1.42 * BIG.diving], aerials: [1.0 * BIG.aerials, 1.5 * BIG.aerials], basketball: [0.94 * BIG.basketball, 1.5 * BIG.basketball] }, TALL = { diving: 2.28 * BIG.diving, aerials: 2.60 * BIG.aerials, basketball: 2.28 * BIG.basketball };       // metres: how far back from us the divers stand; the deck above the water; from one person to the next, at least and at most; how tall they are drawn, cap and all
   // (BIG: the events draw their athletes a little larger than life, and may change by how much; everything about the people here goes by that)
+  var NEAR = 7.30, BRINK = 8.1, LEAN = 0.21, SLIDE = 0.104, CORNER = 1.66;        // the court (hoops-venue.js), in metres from the ring: how far on our side they stand, and where the floor ends; how much lower and further right the picture has something for every metre it is nearer; where the floor ends behind the basket
   var GATE, TOPY, HEAD = { '#e8623f': '#cfe3f7' };
   function ground(x) { return TOPY + Math.max(0, -34.8 - x) * 1.5 / 25.2; }         // the top of the run-up is level, and rises a very little behind
   function open(world, hour) {
@@ -23,7 +25,8 @@
     if (world === 'diving') {
       v = new DiveVenue(c, { reduced: still, hour: sky }); v.cap = cap; v.cheering = function () { return 0; }; v.judges = pool; v.shine = function (x, t) { DiveVenue.prototype.shine.call(this, x, t); mirror(this, x); }; v.coping = wall;
       var shades = v.shades; v.shades = function (x, L) { shades.call(this, x, L.filter(function (q) { return q[4] !== 10.4; })); };       // the judges have not come out yet, nor has their table
-    } else { var g = AerialJump.hill.along(AerialJump.hill.gate); GATE = g.x; TOPY = g.y; v = new Venue(c, { reduced: still, hour: sky }); v.cap = cap; v.front = function () {}; v.woodsBehind = trees; v.hut = shelter; v.snowFront = brow; v.guests = hill; v.moon = 12; }
+    } else if (world === 'basketball') { v = new HoopVenue(c, { reduced: still, hour: sky }); v.cap = cap; v.CAMS = Object.assign({}, v.CAMS, { wait: court }); }
+    else { var g = AerialJump.hill.along(AerialJump.hill.gate); GATE = g.x; TOPY = g.y; v = new Venue(c, { reduced: still, hour: sky }); v.cap = cap; v.front = function () {}; v.woodsBehind = trees; v.hut = shelter; v.snowFront = brow; v.guests = hill; v.moon = 12; }
     H0 = v.H;
   }
   function rest() { v = null; at = ''; folk = []; sheet = glass = null; if (c) { c.width = c.height = 1; c.style.display = 'none'; } }
@@ -42,12 +45,12 @@
   // the people are always whole, between the header (or their tags) and their names; when there are few of them we see more of the place they are in
   // LOBBY: they stand on the start bar. At the pool it is the wall under the edge; on the hill, the board that holds the snow at the top of the run
   function stand(st, dt) {
-    var W = v.W, N = Math.max(1, st.boats.length), dive = at === 'diving', G = STEP[at], T = TALL[at], top = st.y0 + 10, room = Math.min(W, 760) - 112, high = st.y1 - st.y0, line = st.y1 - Above.LOW(high) - Above.HIGH, drop = dive ? LIP + (Z - 9) * v.home.k : 0.12, want, k, d, far, s;
-    s = Math.min(W / 8.8 / BIG[at], room / Math.max((N - 1) * G[0], 0.1), 72 / BIG[at]); if (!dive) T += ground(GATE - 0.5 - (N - 1) * clamp(room / Math.max(N - 1, 1) / s, G[0], G[1])) - TOPY; s = Math.max(12, Math.min(s, (line - top) / (T + drop)));
+    var W = v.W, N = Math.max(1, st.boats.length), hoop = at === 'basketball', dive = at === 'diving', G = STEP[at], T = TALL[at], top = st.y0 + 10, room = Math.min(W, 760) - 112, high = st.y1 - st.y0, line = st.y1 - Above.LOW(high) - Above.HIGH, drop = dive ? LIP + (Z - 9) * v.home.k : hoop ? LEAN * (BRINK - NEAR) + 0.07 : 0.12, want, k, d, far, s;
+    s = Math.min(W / 8.8 / BIG[at], room / Math.max((N - 1) * G[0], 0.1), 72 / BIG[at]); if (!dive && !hoop) T += ground(GATE - 0.5 - (N - 1) * clamp(room / Math.max(N - 1, 1) / s, G[0], G[1])) - TOPY; s = Math.max(12, Math.min(s, (line - top) / (T + drop)));
     d = N < 2 ? G[1] : clamp(room / (N - 1) / s, G[0], Math.max(G[1], 33 / s)); far = (N - 1) * d; var q = clamp(far * s / room, 0, 1);
-    want = dive ? { xa: Math.max(1.35, 0.35 + far / 2) - far / 2, mid: lerp(0.68, 0.5, q) } : { xa: GATE - 0.5 - far, mid: 0 }; if (dive && W > 700) want.mid = 0.5; want.s = s; want.y = line - drop * s; want.d = d; want.x = want.xa + far / 2; if (!dive) want.mid = (Math.max(Math.min(0.80 * W, 0.5 * W + 330), 56 + (far + 0.5) * s) - (0.5 + far / 2) * s) / W;
+    want = dive ? { xa: Math.max(1.35, 0.35 + far / 2) - far / 2, mid: lerp(0.68, 0.5, q) } : hoop ? { xa: 0, mid: W > 700 ? 0.5 : lerp(0.40, 0.5, q) } : { xa: GATE - 0.5 - far, mid: 0 }; if (dive && W > 700) want.mid = 0.5; want.s = s; want.y = line - drop * s; want.d = d; want.x = want.xa + far / 2; if (!dive && !hoop) want.mid = (Math.max(Math.min(0.80 * W, 0.5 * W + 330), 56 + (far + 0.5) * s) - (0.5 + far / 2) * s) / W;
     if (!cam || still || cam.W !== W) cam = want; else { k = 1 - Math.exp(-dt * 2.6); ['x', 'mid', 's', 'y', 'xa', 'd'].forEach(function (f) { cam[f] += (want[f] - cam[f]) * k; }); } cam.W = W;
-    s = cam.s; W_.lw = cam.d * s; W_.x0 = W * cam.mid - (cam.x - cam.xa) * s - W_.lw / 2; W_.head = cam.y - T * s; W_.bar = [0, cam.y + drop * s, dive ? W : W * cam.mid + (0.5 + (cam.xa + (N - 1) * cam.d - cam.x)) * s, Above.HIGH]; W_.foot = W_.bar[1] + Above.HIGH + 8; W_.state = st.bar;
+    s = cam.s; W_.lw = cam.d * s; W_.x0 = W * cam.mid - (cam.x - cam.xa) * s - W_.lw / 2; W_.head = cam.y - T * s; W_.bar = [0, cam.y + drop * s, dive || hoop ? W : W * cam.mid + (0.5 + (cam.xa + (N - 1) * cam.d - cam.x)) * s, Above.HIGH]; W_.foot = W_.bar[1] + Above.HIGH + 8; W_.state = st.bar;
   }
 
   /* ---------- at the pool ---------- */
@@ -67,6 +70,20 @@
     if (glass.width !== w || glass.height < g) { glass.width = w; glass.height = g; glass.left = 0; }
     if (glass.y0 !== y0 || !(glass.left-- > 0)) { glass.y0 = y0; glass.left = 2; q = glass.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, w, glass.height); q.setTransform(d, 0, 0, d, 0, -y0 * d); folk.forEach(function (p) { var o = diver(p); q.save(); q.globalAlpha = p.a; q.translate(0, -2 * o.z * v.pr.u[2] * s); v.athlete(q, o, p, true); q.restore(); }); }
     x.save(); for (i = 0; i < g; i += 3) { u = i / g; x.globalAlpha = 0.66 * (1 - 0.55 * u); x.drawImage(glass, 0, i, w, Math.min(3, g - i), Math.sin(i / d * 0.19 - (still ? 0 : t) * 1.5) * (0.3 + 1.6 * u) * s / 46, y0 + i / d, w / d, Math.min(3, g - i) / d); } x.restore();
+  }
+
+  /* ---------- on the court ----------
+     Seen as in the three-pointers, from the side: they stand on our side of it, before the basket, the stand and the city. The start bar is the face of the floor, under its near edge, and the corner of the floor lies in the corner of the picture */
+  function court(v) { var s = cam.s, W = v.W; return { par: true, r: [SLIDE, 0, 1], u: [-LEAN, 1, 0], d: [-1, 0, 0], s: s, cx: W - (SLIDE * BRINK + CORNER) * s + 5, gy: cam.y - LEAN * NEAR * s, low: [0.35, 0.95], seats: clamp(0.36 * s, 12 * v.u, 21 * v.u), sun: [0.30, 0.69] }; }
+  function across(p) { var s = cam.s, W = v.W; return (W * cam.mid + (place(p) - cam.x) * s - v.C.cx) / s - SLIDE * NEAR; }        // where they stand along the court: under their names
+  function player(p) {              // every other one has a ball, held at the side, where it can be told from any suit
+    var P = HoopShot.POSE, k = now(p, 15, 4.4), b = breath(p), has = p.want % 2 === 0, pose = HoopShot.mixed(P.easy, P.dip, 0.05 + 0.03 * b), z = across(p), side = clamp((cam.x - place(p)) * 5, -13, 13), o;
+    pose.hd = -2 + 9 * now(p, 23, 5); if (has) { pose.a1 = 27 + b; pose.k1 = 30; pose.e1 = 10; } else { pose.a0 += 4 * k; pose.a1 += 4 * k; } o = { x: NEAR, z: z, y: HoopShot.legs(pose), turn: side, phi: 0, psi: 0, pose: pose, hand: has ? 0 : null }; return o;
+  }
+  function courtside(x) {
+    v.stand_('wait'); v.reader = false; v.place_(x, still ? 0 : t); x.fillStyle = SKIN.basketball[sky].panel; x.fillRect(0, W_.bar[1], v.W, v.H - W_.bar[1] + 1); if (W_.state) { x.fillStyle = 'rgba(16,26,44,.30)'; x.fillRect(0, W_.bar[1] + W_.bar[3], W_.bar[2], 5); Above.bar(x, W_.bar, W_.state, '#1c2c3a'); }
+    var L = folk.map(function (p) { return { p: p, o: player(p) }; }); v.onFloor(x, function (y) { L.forEach(function (q) { v.player(y, q.o, { main: q.p.main, sport: true }); if (q.o.hand !== null) v.ball(y, v.inHand(q.o), 0); }); }); v.hoop(x, {});
+    L.forEach(function (q) { veil(x, q.p, function (y) { v.player(y, q.o, { main: q.p.main, sport: true }); if (q.o.hand !== null) v.ball(y, v.inHand(q.o), 0); }); });
   }
 
   /* ---------- at the top of the hill ---------- */
@@ -108,6 +125,7 @@
     dt = Math.min(dt, 0.05); if (!still) t += dt; v.H = st.y1; gather(st, dt); stand(st, dt);
     x = v.x;          // the picture ends where the words begin
     if (world === 'diving') { k = v.home.k; var e = { view: 'live', s: cam.s }; e.x = cam.x + Z * 0.32 * k + (0.5 - cam.mid) * v.W / cam.s; e.y = LIP + Z * k + (cam.y - v.H / 2) / cam.s; v.draw(t, null, e, true); }
+    else if (world === 'basketball') { v.begin(); courtside(x); }
     else v.draw(t, null, { x: cam.x + (0.5 - cam.mid) * v.W / cam.s, y: TOPY + (cam.y - v.H / 2) / cam.s, s: cam.s }, true);
     k = look.top; g = x.createLinearGradient(0, 0, 0, st.y0 + 56); g.addColorStop(0, rgba(k, 0.94)); g.addColorStop(0.45, rgba(k, 0.84)); g.addColorStop(1, rgba(k, 0)); x.fillStyle = g; x.fillRect(0, 0, v.W, st.y0 + 56);        // deeper at the top, for the heading and the two buttons
     k = W_.bar[1] + W_.bar[3] + (world === 'diving' ? 4 : 0); g = x.createLinearGradient(0, k, 0, k + 172); b = world === 'diving' ? 0.72 : sky === 1 ? 0.80 : 0.42; g.addColorStop(0, rgba(P, world === 'diving' ? b : 0)); g.addColorStop(0.05, rgba(P, b)); g.addColorStop(0.76, rgba(P, b)); g.addColorStop(1, rgba(P, 0)); x.save(); if (world === 'diving') v.inPool(x); x.fillStyle = g; x.fillRect(0, k, v.W, 172); x.restore();        // the shade under the bar, where the names, and for a moment the key to the signs, are read

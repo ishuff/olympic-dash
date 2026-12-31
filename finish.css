@@ -49,7 +49,7 @@
 
 #tgquit div { border-radius: var(--r); background: var(--paper); }
 
-#sound { top: calc(env(safe-area-inset-top, 0px) + 51px); } body:has(#tg:not([hidden]) #tghead:not([hidden])) #sound { top: calc(env(safe-area-inset-top, 0px) + 7px); }
+#sound { top: calc(env(safe-area-inset-top, 0px) + 51px); } #sound.home { left: auto; right: 4px; top: calc(env(safe-area-inset-top, 0px) + 7px); filter: drop-shadow(0 0 2px rgba(10, 20, 45, .8)) drop-shadow(0 0 6px rgba(10, 20, 45, .6)); } .reading #sound.home { visibility: hidden; } body:has(#tg:not([hidden]) #tghead:not([hidden])) #sound { top: calc(env(safe-area-inset-top, 0px) + 7px); }
 @media (max-width: 359px) { #rows.tally li { grid-template-columns: 22px 1fr 42px 38px 38px; } .hang b { width: 33px; height: 33px; font-size: 17px; } .hang .gold { width: 38px; height: 38px; font-size: 20px; } }
 @media (max-width: 319px) { #rows.tally small { white-space: normal; } }        /* large text on a small phone: a long best time goes on, instead of under the medals */
 @media (max-height: 600px) { #title h1 .oly { font-size: 16px; letter-spacing: .68em; margin-right: -.68em; } }
