@@ -192,7 +192,7 @@
 
   /* ---------- screens ---------- */
   function show(id) {
-    screen = id; $('pick').hidden = true; stage.classList.remove('picking'); ['home', 'ask', 'told', 'result', 'gate'].forEach(function (s) { $(s).hidden = s !== id; });
+    screen = id; if (stage.classList.contains('picking')) { $('pick').hidden = true; stage.classList.remove('picking'); $('title').inert = $('panel').inert = false; } ['home', 'ask', 'told', 'result', 'gate'].forEach(function (s) { $(s).hidden = s !== id; });
     $('options').hidden = id !== 'home'; stage.classList.toggle('athome', id === 'home' || id === 'gate'); $('hud').hidden = id === 'home' || id === 'gate' || id === 'result'; layout();
   }
   function layout(now) { // the landscape takes whatever height the words leave
