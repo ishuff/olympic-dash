@@ -38,15 +38,17 @@
   Slot.prototype.show = function (key, left, make, w) {
     var self = this, e, s, p, away = function () { if (self.e !== e) return; self.off(); if (self.skip) self.skip(key); };
     if (key && key !== this.key && left > FULL) { if (this.key) { this.off(); this.key = ''; } return; }
-    if (key !== this.key) { this.off(); if (key && left <= GONE + WORTH) return; this.key = key; if (!key || !(e = make())) return; this.e = e; this.w = w; e.querySelector('button').onclick = away; swipe(e, away); this.root.append(e); void e.offsetHeight; e.classList.add('up'); this.root.classList.add('briefed'); document.body.classList.add('briefed'); }
+    if (key !== this.key) { this.off(); if (key && left <= GONE + WORTH) return; this.key = key; if (!key || !(e = make())) return; this.e = e; up = this; this.w = w; e.querySelector('button').onclick = away; swipe(e, away); this.root.append(e); void e.offsetHeight; e.classList.add('up'); this.root.classList.add('briefed'); document.body.classList.add('briefed'); }
     if (!this.e) return; if (left <= GONE) return this.off(); s = 'Starts in ' + Math.ceil(left); p = this.e.querySelector('.left'); if (p.textContent !== s) p.textContent = s;
   };
-  Slot.prototype.off = function () { var e = this.e; this.e = null; if (!e) return; e.style.transform = e.style.transition = ''; e.classList.remove('up'); e.classList.add('gone'); this.root.classList.remove('briefed'); document.body.classList.remove('briefed'); setTimeout(function () { e.remove(); }, 640); learn(this.w); };
+  // Whoever leaves a game while its page is up leaves the page too. It is not counted as read, and it comes again
+  var up = null; function clear() { var s = up; up = null; if (s && s.e) { s.off(true); s.key = ''; } }
+  Slot.prototype.off = function (unread) { var e = this.e; this.e = null; if (!e) return; e.style.transform = e.style.transition = ''; e.classList.remove('up'); e.classList.add('gone'); this.root.classList.remove('briefed'); document.body.classList.remove('briefed'); setTimeout(function () { e.remove(); }, 640); if (!unread) learn(this.w); };
   // a finger takes it back down, as it came
   function swipe(e, away) {
     var y0 = null, t0, d = 0; e.addEventListener('pointerdown', function (v) { v.stopPropagation(); if (v.target.tagName === 'BUTTON') return; y0 = v.clientY; t0 = v.timeStamp; d = 0; try { e.setPointerCapture(v.pointerId); } catch (x) { /* a finger that is already gone */ } });
     e.addEventListener('pointermove', function (v) { if (y0 === null) return; d = Math.max(0, v.clientY - y0); e.style.transition = 'none'; e.style.transform = 'translateY(' + d + 'px)'; });
     ['pointerup', 'pointercancel'].forEach(function (k) { e.addEventListener(k, function (v) { v.stopPropagation(); if (y0 === null) return; var fast = d > 24 && d / Math.max(1, v.timeStamp - t0) > 0.45; y0 = null; e.style.transition = e.style.transform = ''; if (d > e.offsetHeight * 0.22 || fast) away(); }); }); e.addEventListener('click', function (v) { v.stopPropagation(); });
   }
-  var Howto = window.Howto = { page: page, Slot: Slot, known: known, knows: knows, learn: learn, told: null };
+  var Howto = window.Howto = { page: page, Slot: Slot, known: known, knows: knows, learn: learn, clear: clear, told: null };
 })();

@@ -25,12 +25,12 @@
   // the phone is being put away in the middle of the questions: what they have right so far goes at once, in case it does not come back in time
   W.leaving = function () {
     if (this.off_ || root.document.visibilityState !== 'hidden' || !this.first) return; var w = R.where(this.ev, this.now(), null), m = w && w.phase === 'sprint' && this.mine[w.r]; if (!m || this.sent === w.r + '|' + m[0]) return; this.sent = w.r + '|' + m[0];
-    var b = { room: 'air', id: this.o.me, race: this.o.id, r: w.r, right: m[0], all: m[1] }; if (this.o.hold) b.v = this.o.hold.see().v; if (this.o.group) b.g = this.o.group; try { (this.o.fetch || root.fetch.bind(root))(this.o.url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).catch(function () { /* the last regular report stands */ }); } catch (e) { /* as above */ }
+    var b = { room: 'air', id: this.o.me, race: this.o.id, r: w.r, right: m[0], all: m[1] }; if (this.o.hold) b.v = this.o.hold.see().v; if (this.o.group) b.g = this.o.group; if (this.o.solo) b.solo = 1; try { (this.o.fetch || root.fetch.bind(root))(this.o.url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b) }).catch(function () { /* the last regular report stands */ }); } catch (e) { /* as above */ }
   };
 
   W.post = function (body, wait) {
     var self = this, o = this.o, ctl = root.AbortController ? new AbortController() : null, t1 = this.clock(), t = setTimeout(function () { if (ctl) ctl.abort(); }, (wait || 0) + 9000); body = Object.assign({ room: 'air', id: o.me, race: o.id }, o.hold ? { v: o.hold.see().v } : null, body);        // v: the last this phone has heard of pauses
-    if (o.group) body.g = o.group;
+    if (o.group) body.g = o.group; if (o.solo) body.solo = 1;        // solo: a room of one's own (One Player)
     this.beat = t1; this.calls.push(body.w ? 'hold ' + body.w[0] : body.tap !== undefined ? 'tap' : body.start !== undefined ? 'start' : body.ask ? 'ask' : body.sum ? 'end' : body.right !== undefined ? 'so far' : 'look'); var opt = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }; if (body.tap !== undefined || body.start !== undefined || body.shot !== undefined) opt.keepalive = true; if (ctl) opt.signal = ctl.signal;
     return (o.fetch || root.fetch.bind(root))(o.url, opt).then(function (r) { if (!r.ok) throw new Error('reply'); return r.json(); }).then(function (d) {
       clearTimeout(t); if (!d.ok || !d.now) throw new Error(d.error || 'reply'); var t2 = self.clock(), lo = d.now - t2, hi = d.in - t1; self.lo = Math.max(self.lo, lo); self.hi = Math.min(self.hi, hi); if (self.lo > self.hi) { self.lo = lo; self.hi = hi; }        // one of the clocks was moved: begin again from this one
